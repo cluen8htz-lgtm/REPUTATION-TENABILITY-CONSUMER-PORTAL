@@ -90,6 +90,32 @@ app.use("*", async (c, next) => {
 // rebuild throw `TypeError: Cannot read private member #state ...`, so every
 // bodyless request (DELETE/PATCH on the app's own REST routes) 500s at dispatch.
 // /api/log keeps its own 64KB caps in lib/clientlog.ts, so it needs no middleware.
+// One canonical address. When PUBLIC_URL names the custom domain, page loads
+// and sign-in starts on any other host (e.g. the old *.up.railway.app address)
+// get a permanent redirect there, so the Google sign-in cookie and callback stay
+// on one domain. API calls are never redirected: older app installs keep working.
+const canonical = (() => {
+  try {
+    return env.publicUrl ? new URL(env.publicUrl) : null;
+  } catch {
+    return null;
+  }
+})();
+app.use("*", async (c, next) => {
+  const host = (c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "").split(",")[0].trim().toLowerCase();
+  const path = c.req.path;
+  const redirectable = (c.req.method === "GET" || c.req.method === "HEAD") && (!path.startsWith("/api/") || path === "/api/oauth/google/start");
+  const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  if (canonical && host && !local && host !== canonical.host && redirectable) {
+    const target = new URL(c.req.url);
+    return c.redirect(`${canonical.origin}${path}${target.search}`, 301);
+  }
+  await next();
+});
+
+/** Short, shareable download link for the RT Scanner Android app. */
+app.get("/app", (c) => c.redirect(env.scannerAppUrl, 302));
+
 app.use("/api/trpc/*", bodyLimit({ maxSize: 25 * 1024 * 1024 }));
 app.get(Paths.oauthCallback, createOAuthCallbackHandler());
 app.get("/api/health", (c) => c.json({ ok: true, ts: Date.now() }));
