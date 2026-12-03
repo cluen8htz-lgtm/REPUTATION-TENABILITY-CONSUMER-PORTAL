@@ -135,6 +135,17 @@ try {
   assert.equal((await httpApp.request(`/api/mobile/calls/${callId}`, { method: "DELETE", headers: auth })).status, 200);
   assert.equal((await httpApp.request(`/api/mobile/calls/${callId}`, { method: "DELETE", headers: auth })).status, 404);
 
+  // Website call log: edit + delete, owner only.
+  const webCaller = appRouter.createCaller({ req: new Request("http://localhost"), resHeaders: new Headers(), user: mobileUser });
+  const { id: webCallId } = await webCaller.portal.createCall({ collectorName: "Beta Collections", calledAt: "2026-11-05T14:00", direction: "outgoing", summary: "Asked for written validation", consentAcknowledged: true });
+  await assert.rejects(caller(other).portal.updateCall({ id: webCallId, collectorName: "Hijack", calledAt: "2026-11-05T14:00", direction: "incoming", summary: "nope nope" }), /not found/i);
+  await assert.rejects(caller(other).portal.deleteCall({ id: webCallId }), /not found/i);
+  await webCaller.portal.updateCall({ id: webCallId, collectorName: "Beta Collections Inc", phoneNumber: "", calledAt: "2026-11-05T15:30", direction: "incoming", summary: "Asked for written validation again" });
+  const editedWeb = (await webCaller.portal.listCalls()).find((c) => c.id === webCallId)!;
+  assert.deepEqual([editedWeb.collectorName, editedWeb.phoneNumber, editedWeb.calledAt, editedWeb.direction], ["Beta Collections Inc", null, "2026-11-05T15:30", "incoming"]);
+  await webCaller.portal.deleteCall({ id: webCallId });
+  assert.equal((await webCaller.portal.listCalls()).some((c) => c.id === webCallId), false);
+
   // Google sign-in handed back to the app: one-time code + verifier → bearer token.
   const { challengeFor, issueAppCode } = await import("../api/auth/app-handoff");
   const appVerifier = "v".repeat(20) + String(stamp).padEnd(43, "0");
@@ -149,7 +160,7 @@ try {
   assert.equal((await httpApp.request("/api/oauth/google/start?app_challenge=bad")).status, 400);
 
   passed = true;
-  console.log(JSON.stringify({ status: "passed", checks: ["intake", "case + cross-account rejection", "private upload", "admin boundary", "FCBA engine + annotation + template letter", "repo screening + draft", "username sign-up + sign-in, Google account linking", "mobile API: login, scan upload as Exhibit A/B, website sees them, isolation", "app Google handoff exchange", "app call log CRUD + isolation"] }, null, 2));
+  console.log(JSON.stringify({ status: "passed", checks: ["intake", "case + cross-account rejection", "private upload", "admin boundary", "FCBA engine + annotation + template letter", "repo screening + draft", "username sign-up + sign-in, Google account linking", "mobile API: login, scan upload as Exhibit A/B, website sees them, isolation", "app Google handoff exchange", "app call log CRUD + isolation", "web call log edit/delete + isolation"] }, null, 2));
 } catch (error) {
   console.error("Integration test failed:", error);
 } finally {

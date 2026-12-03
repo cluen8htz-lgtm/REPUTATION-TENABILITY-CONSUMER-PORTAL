@@ -199,6 +199,42 @@ export const portalRouter = createRouter({
       return { id };
     }),
 
+  updateCall: authedQuery
+    .input(z.object({
+      id: z.number().int().positive(),
+      caseId: z.number().int().positive().nullable().optional(),
+      collectorName: z.string().trim().min(2).max(255),
+      phoneNumber: z.string().trim().max(40).optional(),
+      calledAt: z.string().min(4).max(25),
+      direction: z.enum(["incoming", "outgoing"]),
+      summary: z.string().trim().min(3).max(4000),
+      notes: z.string().trim().max(4000).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const { id, ...fields } = input;
+      const own = and(eq(callLogs.id, id), eq(callLogs.userId, ctx.user.id));
+      const existing = await getDb().query.callLogs.findFirst({ where: own });
+      if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "That call record was not found." });
+      if (fields.caseId) {
+        const ownedCase = await getDb().query.courtCases.findFirst({
+          where: and(eq(courtCases.id, fields.caseId), eq(courtCases.userId, ctx.user.id)),
+        });
+        if (!ownedCase) throw new TRPCError({ code: "BAD_REQUEST", message: "The selected case was not found." });
+      }
+      await getDb().update(callLogs).set({ ...fields, caseId: fields.caseId ?? null, phoneNumber: fields.phoneNumber || null, notes: fields.notes || null }).where(own);
+      return { id };
+    }),
+
+  deleteCall: authedQuery
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const own = and(eq(callLogs.id, input.id), eq(callLogs.userId, ctx.user.id));
+      const existing = await getDb().query.callLogs.findFirst({ where: own });
+      if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "That call record was not found." });
+      await getDb().delete(callLogs).where(own);
+      return { ok: true };
+    }),
+
   listVideos: authedQuery.query(() =>
     getDb().select().from(videoLessons).where(eq(videoLessons.published, true)).orderBy(desc(videoLessons.createdAt))),
 

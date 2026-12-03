@@ -1,8 +1,9 @@
-import { ArrowRight, BookOpen, FileSearch, FileStack, Landmark, Scale, MessageCircle, ShieldCheck, Smartphone, Upload } from "lucide-react";
+import { ArrowRight, BookOpen, FileSearch, FileStack, Landmark, Scale, ShieldCheck, Smartphone, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { useState } from "react";
 import { BRAND, SERVICE_AREAS } from "@contracts/portal";
 import HeroBackdrop from "@/components/HeroBackdrop";
+import { ContactMenu, MAIL_HREF, TEL_HREF } from "@/components/ContactMenu";
 
 const services = [
   { title: "Debt-collection case organization", text: "Keep the complaint, service papers, pleadings, court dates, and case notes together." },
@@ -167,12 +168,12 @@ export default function Home() {
         </section>
       </main>
 
-      <a className="float-contact" href={`mailto:${BRAND.email}`} aria-label="Contact Reputation Tenability"><MessageCircle aria-hidden="true" /></a>
+      <ContactMenu />
 
       <footer className="public-footer">
         <div><strong>{BRAND.name}</strong><p>Credit repair · Financial consultancy · Consumer education</p></div>
-        <div><a href={`mailto:${BRAND.email}`}>{BRAND.email}</a><a href={`tel:${BRAND.phone}`}>{BRAND.phone}</a><span>{BRAND.website}</span></div>
-        <p className="legal-note">Reputation Tenability is a credit-repair and financial-consulting business, not a law firm. Information is general education, not legal advice. No credit-report deletion, score improvement, debt elimination, or lawsuit outcome is guaranteed. Contact details supplied in company materials should be confirmed before public launch.</p>
+        <div><a href={MAIL_HREF}>{BRAND.email}</a><a href={TEL_HREF}>{BRAND.phone}</a><a href={`https://${BRAND.website}`}>{BRAND.website}</a></div>
+        <p className="legal-note">Reputation Tenability is a credit-repair and financial-consulting business, not a law firm. Information is general education, not legal advice. No credit-report deletion, score improvement, debt elimination, or lawsuit outcome is guaranteed.</p>
       </footer>
     </div>
   );
