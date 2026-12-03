@@ -16,7 +16,7 @@ export default defineConfig({
         return { server: { allowedHosts: ["3000.proxy.internal"] } };
       },
     },
-    devServer({ entry: "api/boot.ts", exclude: [/^\/(?!api\/).*$/] }),
+    devServer({ entry: "api/boot.ts", exclude: [/^\/(?!api\/|app(\/|$)).*$/] }),
     react(),
     VitePWA({
       registerType: "autoUpdate",
@@ -37,7 +37,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/app(\/|$)/],
         globPatterns: ["**/*.{js,css,html,png,webp,svg,woff2}"],
         // The text reader (~15 MB) loads only when someone taps Extract text; don't precache it.
         globIgnores: ["ocr/**"],

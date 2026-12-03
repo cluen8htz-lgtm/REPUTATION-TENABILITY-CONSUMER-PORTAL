@@ -1,3 +1,4 @@
+import { APP_PATH } from "./app-download";
 import * as cookie from "cookie";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -53,7 +54,8 @@ export const authRouter = createRouter({
     kimiOAuth: kimiOAuthEnabled,
     google: googleSignInEnabled,
     ai: aiConfigured(),
-    scannerAppUrl: env.scannerAppUrl,
+    // Served from our own domain so phones never have to reach GitHub.
+    scannerAppUrl: APP_PATH,
   })),
 
   register: publicQuery

@@ -14,7 +14,7 @@ export function AppDownloadCard({ compact = false }: { compact?: boolean }) {
         <strong>Get the scanner app</strong>
         {!compact && <p>Auto-crop, de-skew and multi-page scanning with your phone camera. Sign in with the same account (or Google) and every scan is filed here as the next lettered exhibit.</p>}
       </div>
-      <a className="gold-button" href={url} target="_blank" rel="noopener noreferrer"><Download />Download for Android</a>
+      <a className="gold-button" href={url} download="RT-Scanner.apk"><Download />Download for Android</a>
     </aside>
   );
 }
