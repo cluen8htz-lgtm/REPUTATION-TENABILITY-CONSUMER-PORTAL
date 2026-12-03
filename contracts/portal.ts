@@ -28,6 +28,6 @@ export const BRAND = {
   name: "Reputation Tenability",
   tagline: "Financial intervention. Restoration. Forward motion.",
   email: "admin@reputation-tenability.com",
-  phone: "310-614-1037",
+  phone: "305-610-5923",
   website: "www.reputation-tenability.com",
 } as const;
