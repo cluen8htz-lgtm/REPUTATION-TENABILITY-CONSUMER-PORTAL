@@ -1,4 +1,5 @@
 import { registerAppDownload } from "./app-download";
+import { registerVoiceRoutes } from "./voice-route";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
@@ -123,6 +124,7 @@ app.get("/api/health", (c) => c.json({ ok: true, ts: Date.now() }));
 registerFileRoutes(app);
 registerGoogleRoutes(app);
 registerMobileRoutes(app);
+registerVoiceRoutes(app);
 app.use("/api/trpc/*", async (c) => {
   return fetchRequestHandler({
     endpoint: "/api/trpc",

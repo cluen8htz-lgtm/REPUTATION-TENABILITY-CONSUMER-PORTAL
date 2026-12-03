@@ -58,8 +58,17 @@ export const env = {
   // Claude (AI analysis + drafting). Credentials resolve through the SDK.
   anthropicModel: optional("ANTHROPIC_MODEL", "claude-opus-5-5"),
   aiDisabled: optional("AI_DISABLED") === "true",
+
+  // RT Call Recorder (Twilio recording line). Off until all three are set.
+  twilioAccountSid: optional("TWILIO_ACCOUNT_SID"),
+  twilioAuthToken: optional("TWILIO_AUTH_TOKEN"),
+  /** The recording line people merge into calls, E.164, e.g. +13055550123. */
+  twilioRecordingNumber: optional("TWILIO_RECORDING_NUMBER"),
+  /** Optional: Twilio Voice Intelligence service for written transcripts. */
+  twilioIntelligenceServiceSid: optional("TWILIO_INTELLIGENCE_SERVICE_SID"),
 };
 
 export const usingDevSecret = env.appSecret === DEV_SECRET;
 export const googleSignInEnabled = Boolean(env.googleClientId && env.googleClientSecret);
 export const kimiOAuthEnabled = Boolean(env.kimiAuthUrl && env.kimiOpenUrl);
+export const recorderEnabled = Boolean(env.twilioAccountSid && env.twilioAuthToken && env.twilioRecordingNumber);

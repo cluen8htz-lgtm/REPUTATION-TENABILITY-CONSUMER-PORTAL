@@ -15,6 +15,13 @@
       "when": 1795654126404,
       "tag": "0001_usernames",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796339558436,
+      "tag": "0002_call_recorder",
+      "breakpoints": true
     }
   ]
 }

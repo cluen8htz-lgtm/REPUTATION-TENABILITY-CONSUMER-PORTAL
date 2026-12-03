@@ -18,6 +18,17 @@ import {
 import { DOCUMENT_CATEGORIES, SERVICE_AREAS } from "@contracts/portal";
 import { blob, decodeUpload, makeKey, sniffContentType } from "./lib/blob";
 import { AiUnavailable, generateDraft } from "./ai/llm";
+import * as recorder from "./voice/recorder";
+
+/** Recorder errors are user-facing messages; everything else stays generic. */
+async function recorderCall<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof recorder.RecorderError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+    throw e;
+  }
+}
 
 const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).optional();
 const countySchema = z.string().min(2).max(80);
@@ -234,6 +245,25 @@ export const portalRouter = createRouter({
       await getDb().delete(callLogs).where(own);
       return { ok: true };
     }),
+
+  // ── RT Call Recorder ──
+  recorderState: authedQuery.query(({ ctx }) => recorder.recorderState(ctx.user.id)),
+
+  addRecorderPhone: authedQuery
+    .input(z.object({ phone: z.string().min(7).max(30), consentAcknowledged: z.literal(true) }))
+    .mutation(({ ctx, input }) => recorderCall(() => recorder.addPhone(ctx.user.id, input.phone))),
+
+  removeRecorderPhone: authedQuery
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => { await recorder.removePhone(ctx.user.id, input.id); return { ok: true }; }),
+
+  updateRecording: authedQuery
+    .input(z.object({ id: z.number().int().positive(), title: z.string().max(255).nullable().optional(), callLogId: z.number().int().positive().nullable().optional() }))
+    .mutation(({ ctx, input }) => recorderCall(() => recorder.updateRecording(ctx.user.id, input.id, { title: input.title, callLogId: input.callLogId }))),
+
+  deleteRecording: authedQuery
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(({ ctx, input }) => recorderCall(async () => { await recorder.deleteRecording(ctx.user.id, input.id); return { ok: true }; })),
 
   listVideos: authedQuery.query(() =>
     getDb().select().from(videoLessons).where(eq(videoLessons.published, true)).orderBy(desc(videoLessons.createdAt))),

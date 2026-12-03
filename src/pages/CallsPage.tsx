@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, Pencil, PhoneCall, Plus, Save, ShieldAlert, Trash2, X } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
+import { CallRecorder } from "@/components/CallRecorder";
 
 function localDateTime() {
   const now = new Date();
@@ -109,7 +110,8 @@ export default function CallsPage() {
   return <>
     <PageTitle eyebrow="COLLECTION CALL LOG" title="Preserve what was said, while it is fresh." description="Build a factual timeline of incoming and outgoing calls. Keep allegations, requests, and your own notes distinct." action={<button className="gold-button" type="button" onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? <X /> : <Plus />}{showForm ? "Close form" : "Log a call"}</button>} />
 
-    <div className="privacy-strip"><ShieldAlert /><p><strong>No automatic recording.</strong> This release stores your notes only. Recording laws vary by state and circumstance; obtain any required consent before recording or sharing a call.</p></div>
+    <div className="privacy-strip"><ShieldAlert /><p><strong>Nothing is recorded automatically.</strong> Call notes are text only. The RT Call Recorder below records only when you merge the recording line and press 1, and it announces the recording to everyone first. Recording laws vary by state; Florida and California require every person's consent.</p></div>
+    <CallRecorder calls={calls} />
     {message && <p className="form-message" role="status">{message}</p>}
 
     {showForm && <form className="form-layout inset-form" onSubmit={submit}>
@@ -124,7 +126,7 @@ export default function CallsPage() {
         <label className="field-wide">Factual summary<textarea required minLength={3} rows={5} value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} placeholder="Example: Caller identified the company, referenced an account ending in 1234, and requested a payment. I asked for written validation." /></label>
         <label className="field-wide">Private follow-up notes<textarea rows={4} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Questions to ask, documents to compare, or items for staff review" /></label>
       </div></section>
-      {!editingId && <label className="check-consent"><input type="checkbox" checked={form.consentAcknowledged} onChange={(event) => setForm({ ...form, consentAcknowledged: event.target.checked })} /><span>I understand this form does not record audio, and I will not record or share a call unless consent and applicable law permit it.</span></label>}
+      {!editingId && <label className="check-consent"><input type="checkbox" checked={form.consentAcknowledged} onChange={(event) => setForm({ ...form, consentAcknowledged: event.target.checked })} /><span>I understand this form saves notes, not audio, and I will not record or share a call unless consent and applicable law permit it.</span></label>}
       <div className="form-actions">{editingId && <button type="button" className="outline-button" onClick={closeForm}>Cancel</button>}<button className="gold-button" disabled={saving}><Save />{saving ? "Saving…" : editingId ? "Save changes" : "Save call record"}</button></div>
     </form>}
 
