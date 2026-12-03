@@ -1,3 +1,4 @@
+import { registerAppDownload } from "./app-download";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
@@ -113,8 +114,8 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-/** Short, shareable download link for the RT Scanner Android app. */
-app.get("/app", (c) => c.redirect(env.scannerAppUrl, 302));
+/** RT Scanner Android app, served from our own domain (/app → /app/RT-Scanner.apk). */
+registerAppDownload(app, env.scannerAppUrl);
 
 app.use("/api/trpc/*", bodyLimit({ maxSize: 25 * 1024 * 1024 }));
 app.get(Paths.oauthCallback, createOAuthCallbackHandler());
