@@ -39,6 +39,8 @@ export default defineConfig({
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ["**/*.{js,css,html,png,webp,svg,woff2}"],
+        // The text reader (~15 MB) loads only when someone taps Extract text; don't precache it.
+        globIgnores: ["ocr/**"],
         maximumFileSizeToCacheInBytes: 3_000_000,
       },
     }),
