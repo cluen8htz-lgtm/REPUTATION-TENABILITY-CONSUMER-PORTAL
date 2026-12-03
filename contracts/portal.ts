@@ -27,7 +27,7 @@ export const SERVICE_INTERESTS = [
 export const BRAND = {
   name: "Reputation Tenability",
   tagline: "Financial intervention. Restoration. Forward motion.",
-  email: "val@reputation-tenability.com",
-  phone: "310-614-1037",
+  email: "admin@reputation-tenability.com",
+  phone: "305-610-5923",
   website: "www.reputation-tenability.com",
 } as const;
