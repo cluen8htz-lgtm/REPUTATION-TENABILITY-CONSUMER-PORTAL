@@ -9,6 +9,7 @@ import IntakePage from "@/pages/IntakePage";
 import CasesPage from "@/pages/CasesPage";
 import DocumentsPage from "@/pages/DocumentsPage";
 import CallsPage from "@/pages/CallsPage";
+import { ScannerPage } from "@/pages/ScannerPage";
 import LearningPage from "@/pages/LearningPage";
 import AdminPage from "@/pages/AdminPage";
 import FcbaPage from "@/pages/FcbaPage";
@@ -30,6 +31,7 @@ export default function App() {
       <Route path="cases" element={<CasesPage />} />
       <Route path="documents" element={<DocumentsPage />} />
       <Route path="calls" element={<CallsPage />} />
+      <Route path="scanner" element={<ScannerPage />} />
       <Route path="learn" element={<LearningPage />} />
       <Route path="admin" element={<AdminPage />} />
       <Route path="billing-error" element={<FcbaPage />} />

@@ -41,3 +41,4 @@ coverage/
 
 # Local file storage
 .data
+public/ocr/

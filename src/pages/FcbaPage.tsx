@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { CalendarPlus, Camera, Download, FileCheck2, FileText, Gavel, Play, RefreshCw, Save, Send, Sparkles, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
-import { CameraScan } from "@/components/CameraScan";
+import { Scanner } from "@/components/scanner/Scanner";
 import { AppDownloadCard } from "@/components/AppDownloadCard";
 import { DeadlineChip, FileDrop, MarkIcon, Notice, ScoreGauge, SeverityBadge, Steps, Tabs } from "@/components/ModuleKit";
 import { fileToBase64, todayIso } from "@/lib/files";
@@ -108,7 +108,7 @@ function UploadPanel({ onDone, onError, aiEnabled }: { onDone: (message: string,
       ? <FileDrop file={file} onFile={(f, err) => { setFile(f); setScanned(null); if (err) onError(err); }} hint="PDF statements work best (text layer is used to place marks) · images and text accepted · up to 15 MB" accept=".pdf,image/*,.txt" />
       : file && scanned
         ? <div className="file-drop has-file"><FileCheck2 aria-hidden="true" /><span><strong>{file.name}</strong><small>{scanned} page(s) · {(file.size / 1024).toFixed(0)} KB · ready to file</small></span><button type="button" className="text-switch" onClick={() => { setFile(null); setScanned(null); }}>Rescan</button></div>
-        : <CameraScan onReady={(f, n) => { setFile(f); setScanned(n); }} onError={onError} />}
+        : <Scanner useLabel="Use for this exhibit" onUse={(f, n) => { setFile(f); setScanned(n); }} onError={onError} />}
     <div className="field-grid three-columns">
       <label>Exhibit category<select value={category} onChange={(e) => setCategory(e.target.value)}>{EXHIBIT_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
       <label>Billing cycle<input placeholder="07/15/25–08/05/25" value={cycle} onChange={(e) => setCycle(e.target.value)} /></label>
