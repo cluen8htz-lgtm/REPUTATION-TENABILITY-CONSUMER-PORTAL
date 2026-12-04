@@ -19,7 +19,9 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { authedQuery, createRouter } from "./middleware";
 import { getDb } from "./queries/connection";
-import { fcbaDisputes, fcbaEvents, fcbaStatements, fcbaViolations } from "@db/schema";
+import { fcbaCaseInfo, fcbaDisputes, fcbaEvents, fcbaStatements, fcbaViolationLog, fcbaViolations } from "@db/schema";
+import { EXHIBIT_SERIES, FILING_STATUSES, datedFileName, listOfExhibits, solDeadline, type ExhibitSeries, type FilingStatus } from "@contracts/evidence";
+import { allocateExhibitLabel, saveCaseInfo } from "./fcba/evidence";
 import { EXHIBIT_CATEGORIES } from "@contracts/fcba";
 import {
   StatementFactsSchema,
@@ -28,7 +30,6 @@ import {
   complianceScore,
   disputeDeadlines,
   evaluateStatement,
-  exhibitLabel,
   type ResponseClass,
   type StatementFacts,
 } from "@contracts/fcba-engine";
@@ -38,6 +39,12 @@ import { annotateStatement } from "./fcba/annotate";
 import { log } from "./lib/logger";
 
 const today = () => new Date().toISOString().slice(0, 10);
+/** Drop the internal owner id from rows that go into a client's backup file. */
+function withoutUser<T extends { userId: number }>(row: T): Omit<T, "userId"> {
+  const copy: Partial<T> = { ...row };
+  delete copy.userId;
+  return copy as Omit<T, "userId">;
+}
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const categoryValues = EXHIBIT_CATEGORIES.map((c) => c.value) as [string, ...string[]];
 
@@ -125,6 +132,14 @@ export type ExhibitUpload = {
   category: string;
   cycle?: string;
   isFirstStatement: boolean;
+  // Evidence-log columns (all optional; the app sends none of them).
+  series?: ExhibitSeries;
+  parentId?: number | null;
+  docDate?: string;
+  source?: string;
+  proves?: string;
+  statute?: string;
+  filingStatus?: FilingStatus;
 };
 
 /** File one exhibit: sniff type, store privately, assign the next exhibit label, log the receipt. */
@@ -133,8 +148,8 @@ export async function fileFcbaExhibit(userId: number, input: ExhibitUpload) {
   const cat = EXHIBIT_CATEGORIES.find((c) => c.value === input.category);
   if (!cat) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown exhibit category." });
   const contentType = sniffContentType(input.bytes, input.contentType);
-  const existing = await db.select({ id: fcbaStatements.id }).from(fcbaStatements).where(eq(fcbaStatements.userId, userId));
-  const label = exhibitLabel(existing.length);
+  const { label, series, parentId } = await allocateExhibitLabel(userId, input.series ?? "letter", input.parentId);
+  const docDate = input.docDate || today();
   const saved = await blob().put(makeKey(`fcba/${userId}`, input.name), input.bytes, contentType);
   const [{ id }] = await db.insert(fcbaStatements).values({
     userId,
@@ -148,14 +163,22 @@ export async function fileFcbaExhibit(userId: number, input: ExhibitUpload) {
     contentType,
     size: saved.size,
     analysisStatus: "pending",
+    series,
+    parentId,
+    docDate,
+    source: input.source || null,
+    proves: input.proves || null,
+    statute: input.statute || null,
+    filingStatus: input.filingStatus ?? "filed",
+    storedAs: datedFileName(docDate, label, cat.folder, input.name),
   }).$returningId();
-  await db.insert(fcbaEvents).values({ userId, statementId: id, type: "uploaded", message: `${label} received and filed in "${cat.folder}".` });
+  await db.insert(fcbaEvents).values({ userId, statementId: id, type: "uploaded", message: `${label} filed in "${cat.folder}"${parentId ? " as an addendum" : ""}.` });
   return {
     id,
     exhibitLabel: label,
     folder: cat.folder,
     analyzable: cat.value === "statements" || cat.value === "credit_reports",
-    message: `Receipt confirmed. ${input.name} is filed as ${label} under ${cat.folder}.`,
+    message: `Filed. ${input.name} is ${label} under ${cat.folder}.`,
   };
 }
 
@@ -193,6 +216,13 @@ export const fcbaRouter = createRouter({
       category: z.enum(categoryValues),
       cycle: z.string().max(40).optional(),
       isFirstStatement: z.boolean().default(false),
+      series: z.enum(EXHIBIT_SERIES).default("letter"),
+      parentId: z.number().int().positive().nullish(),
+      docDate: isoDay.optional(),
+      source: z.string().max(255).optional(),
+      proves: z.string().max(4000).optional(),
+      statute: z.string().max(255).optional(),
+      filingStatus: z.enum(FILING_STATUSES).default("filed"),
     }))
     .mutation(async ({ ctx, input }) => {
       let bytes: Uint8Array;
@@ -201,7 +231,10 @@ export const fcbaRouter = createRouter({
       } catch (error) {
         throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: (error as Error).message });
       }
-      return fileFcbaExhibit(ctx.user.id, { name: input.name, bytes, contentType: input.contentType, category: input.category, cycle: input.cycle, isFirstStatement: input.isFirstStatement });
+      return fileFcbaExhibit(ctx.user.id, {
+        name: input.name, bytes, contentType: input.contentType, category: input.category, cycle: input.cycle, isFirstStatement: input.isFirstStatement,
+        series: input.series, parentId: input.parentId, docDate: input.docDate, source: input.source, proves: input.proves, statute: input.statute, filingStatus: input.filingStatus,
+      });
     }),
 
   /** AI extraction → deterministic engine → annotated PDF. */
@@ -245,6 +278,8 @@ export const fcbaRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
       const stmt = await ownStatement(ctx.user.id, input.id);
+      const children = await db.select({ id: fcbaStatements.id }).from(fcbaStatements).where(and(eq(fcbaStatements.userId, ctx.user.id), eq(fcbaStatements.parentId, stmt.id)));
+      if (children.length) throw new TRPCError({ code: "BAD_REQUEST", message: `${stmt.exhibitLabel} has ${children.length} addend${children.length === 1 ? "um" : "a"}. Remove those first.` });
       await db.delete(fcbaViolations).where(eq(fcbaViolations.statementId, stmt.id));
       await db.delete(fcbaStatements).where(eq(fcbaStatements.id, stmt.id));
       await Promise.all([stmt.fileKey, stmt.annotatedFileKey].filter(Boolean).map((key) => blob().remove(key!).catch(() => undefined)));
@@ -385,12 +420,13 @@ export const fcbaRouter = createRouter({
       const bytes = decodeUpload(input.contentBase64);
       const contentType = sniffContentType(bytes, input.contentType);
       const cat = EXHIBIT_CATEGORIES.find((c) => c.value === "responses")!;
-      const count = (await db.select({ id: fcbaStatements.id }).from(fcbaStatements).where(eq(fcbaStatements.userId, ctx.user.id))).length;
-      const label = exhibitLabel(count);
+      const { label } = await allocateExhibitLabel(ctx.user.id, "letter");
       const saved = await blob().put(makeKey(`fcba/${ctx.user.id}/responses`, input.name), bytes, contentType);
       await db.insert(fcbaStatements).values({
         userId: ctx.user.id, fileKey: saved.key, fileName: input.name, exhibitLabel: label, category: cat.value, folder: cat.folder,
         cycle: `received ${input.receivedDate}`, contentType, size: saved.size, analysisStatus: "complete",
+        docDate: input.receivedDate, source: `${dispute.creditorName} reply`, filingStatus: "received",
+        storedAs: datedFileName(input.receivedDate, label, cat.folder, input.name),
       });
 
       let classification: ResponseClass;
@@ -433,6 +469,112 @@ export const fcbaRouter = createRouter({
       });
       return { classification, reasoning, escalated: escalate, late, exhibitLabel: label };
     }),
+
+  // ── Evidence engine: case folder, evidence-log edits, violation log, list of exhibits, backup ──
+  caseInfo: authedQuery.query(async ({ ctx }) => {
+    const info = await getDb().query.fcbaCaseInfo.findFirst({ where: eq(fcbaCaseInfo.userId, ctx.user.id) });
+    return { defendant: info?.defendant ?? "", matter: info?.matter ?? "" };
+  }),
+
+  saveCase: authedQuery
+    .input(z.object({ defendant: z.string().trim().max(255), matter: z.string().trim().max(255) }))
+    .mutation(({ ctx, input }) => saveCaseInfo(ctx.user.id, input.defendant, input.matter)),
+
+  /** Edit an exhibit's evidence-log columns or mark it served/received. */
+  updateExhibit: authedQuery
+    .input(z.object({
+      id: z.number().int().positive(),
+      docDate: isoDay.optional(),
+      source: z.string().max(255).optional(),
+      proves: z.string().max(4000).optional(),
+      statute: z.string().max(255).optional(),
+      filingStatus: z.enum(FILING_STATUSES).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = getDb();
+      const stmt = await ownStatement(ctx.user.id, input.id);
+      const docDate = input.docDate ?? stmt.docDate ?? stmt.createdAt.toISOString().slice(0, 10);
+      await db.update(fcbaStatements).set({
+        docDate,
+        ...(input.source !== undefined ? { source: input.source || null } : {}),
+        ...(input.proves !== undefined ? { proves: input.proves || null } : {}),
+        ...(input.statute !== undefined ? { statute: input.statute || null } : {}),
+        ...(input.filingStatus ? { filingStatus: input.filingStatus } : {}),
+        storedAs: datedFileName(docDate, stmt.exhibitLabel, stmt.folder, stmt.fileName),
+      }).where(eq(fcbaStatements.id, stmt.id));
+      if (input.filingStatus && input.filingStatus !== stmt.filingStatus) {
+        await db.insert(fcbaEvents).values({ userId: ctx.user.id, statementId: stmt.id, type: "status", message: `${stmt.exhibitLabel} marked ${input.filingStatus}.` });
+      }
+      return { ok: true };
+    }),
+
+  violationLog: authedQuery.query(({ ctx }) =>
+    getDb().select().from(fcbaViolationLog).where(eq(fcbaViolationLog.userId, ctx.user.id)).orderBy(asc(fcbaViolationLog.violationDate), asc(fcbaViolationLog.id))),
+
+  addViolation: authedQuery
+    .input(z.object({
+      violationDate: isoDay,
+      discoveryDate: isoDay.optional(),
+      defendant: z.string().trim().min(1).max(255),
+      statute: z.string().trim().min(1).max(255),
+      basis: z.string().trim().min(1).max(4000),
+      solDeadline: isoDay.optional(),
+      exhibitId: z.number().int().positive().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.exhibitId) await ownStatement(ctx.user.id, input.exhibitId);
+      const estimate = solDeadline({ statute: input.statute, violationDate: input.violationDate, discoveryDate: input.discoveryDate });
+      const deadline = input.solDeadline ?? estimate.deadline;
+      const rule = input.solDeadline ? "Entered by you" : estimate.rule;
+      await getDb().insert(fcbaViolationLog).values({
+        userId: ctx.user.id, violationDate: input.violationDate, discoveryDate: input.discoveryDate ?? null, defendant: input.defendant,
+        statute: input.statute, basis: input.basis, solDeadline: deadline, solRule: rule, exhibitId: input.exhibitId ?? null,
+      });
+      return { solDeadline: deadline, solRule: rule };
+    }),
+
+  removeViolation: authedQuery
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      await getDb().delete(fcbaViolationLog).where(and(eq(fcbaViolationLog.id, input.id), eq(fcbaViolationLog.userId, ctx.user.id)));
+      return { ok: true };
+    }),
+
+  listOfExhibits: authedQuery.query(async ({ ctx }) => {
+    const db = getDb();
+    const info = await db.query.fcbaCaseInfo.findFirst({ where: eq(fcbaCaseInfo.userId, ctx.user.id) });
+    const stmts = await db.select().from(fcbaStatements).where(eq(fcbaStatements.userId, ctx.user.id));
+    return { text: listOfExhibits({ matter: info?.matter, defendant: info?.defendant }, stmts) };
+  }),
+
+  /** Everything except the files themselves (those are in the ZIP bundle), for an off-site copy. */
+  backup: authedQuery.query(async ({ ctx }) => {
+    const db = getDb();
+    const userId = ctx.user.id;
+    const [info, stmts, violationLog, findings, disputes, events] = await Promise.all([
+      db.query.fcbaCaseInfo.findFirst({ where: eq(fcbaCaseInfo.userId, userId) }),
+      db.select().from(fcbaStatements).where(eq(fcbaStatements.userId, userId)).orderBy(asc(fcbaStatements.createdAt)),
+      db.select().from(fcbaViolationLog).where(eq(fcbaViolationLog.userId, userId)),
+      db.select().from(fcbaViolations).where(eq(fcbaViolations.userId, userId)),
+      db.select().from(fcbaDisputes).where(eq(fcbaDisputes.userId, userId)),
+      db.select().from(fcbaEvents).where(eq(fcbaEvents.userId, userId)).orderBy(asc(fcbaEvents.createdAt)),
+    ]);
+    return {
+      format: "rt-fcba-backup-v1",
+      exportedAt: new Date().toISOString(),
+      case: { defendant: info?.defendant ?? null, matter: info?.matter ?? null },
+      exhibits: stmts.map((s) => ({
+        designation: s.exhibitLabel, series: s.series, addendumOf: stmts.find((p) => p.id === s.parentId)?.exhibitLabel ?? null,
+        fileName: s.fileName, storedAs: s.storedAs, folder: s.folder, date: s.docDate, source: s.source, proves: s.proves, statute: s.statute,
+        status: s.filingStatus, filedAt: s.createdAt, cycle: s.cycle, screeningScore: s.complianceScore, facts: s.extractedFacts ? JSON.parse(s.extractedFacts) : null,
+        download: `/api/files/fcba/${s.id}`,
+      })),
+      violationLog: violationLog.map(withoutUser),
+      ruleFindings: findings.map(withoutUser),
+      disputes: disputes.map(withoutUser),
+      activity: events.map((e) => ({ at: e.createdAt, message: e.message })),
+    };
+  }),
 
   listDisputes: authedQuery.query(({ ctx }) =>
     getDb().select().from(fcbaDisputes).where(eq(fcbaDisputes.userId, ctx.user.id)).orderBy(desc(fcbaDisputes.createdAt))),

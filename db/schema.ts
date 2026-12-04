@@ -150,6 +150,42 @@ export const fcbaStatements = mysqlTable("fcbaStatements", {
   annotatedFileKey: varchar("annotatedFileKey", { length: 700 }),
   complianceScore: int("complianceScore"),
   analyzedAt: timestamp("analyzedAt"),
+  // Evidence engine (blueprint log columns). Every exhibit is "filed" on arrival — no pending state.
+  series: mysqlEnum("series", ["letter", "number"]).default("letter").notNull(),
+  parentId: bigint("parentId", { mode: "number", unsigned: true }),
+  addendumSeq: int("addendumSeq").default(0).notNull(),
+  docDate: varchar("docDate", { length: 10 }),
+  source: varchar("source", { length: 255 }),
+  proves: text("proves"),
+  statute: varchar("statute", { length: 255 }),
+  filingStatus: mysqlEnum("filingStatus", ["filed", "served", "received"]).default("filed").notNull(),
+  storedAs: varchar("storedAs", { length: 512 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+/** One case / defendant master folder per client, plus the never-reused exhibit counters. */
+export const fcbaCaseInfo = mysqlTable("fcbaCaseInfo", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull().unique(),
+  defendant: varchar("defendant", { length: 255 }),
+  matter: varchar("matter", { length: 255 }),
+  letterSeq: int("letterSeq").default(0).notNull(),
+  numberSeq: int("numberSeq").default(0).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+/** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */
+export const fcbaViolationLog = mysqlTable("fcbaViolationLog", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  violationDate: varchar("violationDate", { length: 10 }).notNull(),
+  discoveryDate: varchar("discoveryDate", { length: 10 }),
+  defendant: varchar("defendant", { length: 255 }).notNull(),
+  statute: varchar("statute", { length: 255 }).notNull(),
+  basis: text("basis").notNull(),
+  solDeadline: varchar("solDeadline", { length: 10 }),
+  solRule: varchar("solRule", { length: 160 }).notNull(),
+  exhibitId: bigint("exhibitId", { mode: "number", unsigned: true }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

@@ -15,8 +15,10 @@ import { DeadlineChip, FileDrop, MarkIcon, Notice, ScoreGauge, SeverityBadge, St
 import { fileToBase64, todayIso } from "@/lib/files";
 import { EXHIBIT_CATEGORIES, FCBA_RULES } from "@contracts/fcba";
 import { EMPTY_FACTS, complianceScore, disputeWindowCloses, evaluateStatement, type StatementFacts } from "@contracts/fcba-engine";
+import { FILING_STATUSES, FILING_STATUS_LABEL, filedAt, type FilingStatus } from "@contracts/evidence";
+import { CaseCard, EvidenceLog, ListOfExhibitsPanel, ViolationLogPanel, type EvidenceRow } from "@/components/EvidenceEngine";
 
-type Tab = "exhibits" | "map" | "disputes";
+type Tab = "exhibits" | "evidence" | "vlog" | "list" | "map" | "disputes";
 type NoticeType = "billing_error" | "noncompliance_notice" | "arbitration_demand";
 
 export default function FcbaPage() {
@@ -26,6 +28,8 @@ export default function FcbaPage() {
   const violations = trpc.fcba.listViolations.useQuery();
   const disputes = trpc.fcba.listDisputes.useQuery();
   const timeline = trpc.fcba.timeline.useQuery();
+  const caseInfo = trpc.fcba.caseInfo.useQuery();
+  const vlog = trpc.fcba.violationLog.useQuery();
   const [tab, setTab] = useState<Tab>("exhibits");
   const [notice, setNotice] = useState<{ tone: "info" | "success" | "warn"; text: string } | null>(null);
   const [reviewId, setReviewId] = useState<number | null>(null);
@@ -51,10 +55,23 @@ export default function FcbaPage() {
       <div className="metric"><span>DISPUTES</span><strong>{disputes.data?.length ?? 0}</strong><a href="/api/calendar/deadlines.ics"><CalendarPlus />Add deadlines to calendar</a></div>
     </section>
 
-    <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ value: "exhibits", label: "Exhibits", count: stmts.length }, { value: "map", label: "Violation map", count: hits.length }, { value: "disputes", label: "Disputes & letters", count: disputes.data?.length ?? 0 }]} />
+    <CaseCard onNotice={setNotice} />
+
+    <Tabs<Tab> value={tab} onChange={setTab} tabs={[
+      { value: "exhibits", label: "Exhibits", count: stmts.length },
+      { value: "evidence", label: "Evidence log", count: stmts.length },
+      { value: "vlog", label: "Violation log", count: vlog.data?.length ?? 0 },
+      { value: "list", label: "List of exhibits" },
+      { value: "map", label: "Rule findings", count: hits.length },
+      { value: "disputes", label: "Disputes & letters", count: disputes.data?.length ?? 0 },
+    ]} />
+
+    {tab === "evidence" && <EvidenceLog rows={stmts as EvidenceRow[]} onNotice={setNotice} />}
+    {tab === "vlog" && <ViolationLogPanel exhibits={stmts as EvidenceRow[]} defendant={caseInfo.data?.defendant ?? ""} onNotice={setNotice} />}
+    {tab === "list" && <ListOfExhibitsPanel onNotice={setNotice} />}
 
     {tab === "exhibits" && <>
-      <UploadPanel onDone={async (message, id, analyzable) => {
+      <UploadPanel exhibits={stmts} onDone={async (message, id, analyzable) => {
         setNotice({ tone: "success", text: message });
         await refresh();
         if (id && analyzable && config.data?.ai) setReviewId(null);
@@ -79,20 +96,26 @@ export default function FcbaPage() {
   </div>;
 }
 
-function UploadPanel({ onDone, onError, aiEnabled }: { onDone: (message: string, id?: number, analyzable?: boolean) => void; onError: (text: string) => void; aiEnabled: boolean }) {
+function UploadPanel({ exhibits, onDone, onError, aiEnabled }: { exhibits: StatementRow[]; onDone: (message: string, id?: number, analyzable?: boolean) => void; onError: (text: string) => void; aiEnabled: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<"scan" | "file">("scan");
   const [scanned, setScanned] = useState<number | null>(null);
   const [category, setCategory] = useState("statements");
   const [cycle, setCycle] = useState("");
   const [isFirst, setIsFirst] = useState(false);
+  const blankLog = { series: "letter" as "letter" | "number", parentId: "", docDate: todayIso(), source: "", proves: "", statute: "", filingStatus: "filed" as FilingStatus };
+  const [logFields, setLogFields] = useState(blankLog);
   const analyze = trpc.fcba.analyzeStatement.useMutation();
   const upload = trpc.fcba.uploadStatement.useMutation({ onError: (e) => onError(e.message) });
   const busy = upload.isPending || analyze.isPending;
   const submit = async () => {
     if (!file) return;
-    const result = await upload.mutateAsync({ name: file.name, contentBase64: await fileToBase64(file), contentType: file.type || undefined, category: category as "statements", cycle: cycle || undefined, isFirstStatement: isFirst });
-    setFile(null); setScanned(null); setCycle(""); setIsFirst(false);
+    const result = await upload.mutateAsync({
+      name: file.name, contentBase64: await fileToBase64(file), contentType: file.type || undefined, category: category as "statements", cycle: cycle || undefined, isFirstStatement: isFirst,
+      series: logFields.series, parentId: logFields.parentId ? Number(logFields.parentId) : undefined, docDate: logFields.docDate || undefined,
+      source: logFields.source || undefined, proves: logFields.proves || undefined, statute: logFields.statute || undefined, filingStatus: logFields.filingStatus,
+    });
+    setFile(null); setScanned(null); setCycle(""); setIsFirst(false); setLogFields(blankLog);
     onDone(result.message + (result.analyzable && aiEnabled ? " Reading the statement now…" : ""), result.id, result.analyzable);
     if (result.analyzable && aiEnabled) {
       const analysis = await analyze.mutateAsync({ id: result.id });
@@ -114,33 +137,44 @@ function UploadPanel({ onDone, onError, aiEnabled }: { onDone: (message: string,
       <label>Billing cycle<input placeholder="07/15/25–08/05/25" value={cycle} onChange={(e) => setCycle(e.target.value)} /></label>
       <label className="check-inline"><input type="checkbox" checked={isFirst} onChange={(e) => setIsFirst(e.target.checked)} />First periodic statement on the account</label>
     </div>
+    <div className="field-grid three-columns">
+      <label>Exhibit series<select value={logFields.series} disabled={Boolean(logFields.parentId)} onChange={(e) => setLogFields({ ...logFields, series: e.target.value as "letter" | "number" })}><option value="letter">Complaint: letters (A, B, C…)</option><option value="number">Deposition / trial: numbers (1, 2, 3…)</option></select></label>
+      <label>Addendum to (optional)<select value={logFields.parentId} onChange={(e) => setLogFields({ ...logFields, parentId: e.target.value })}><option value="">New standalone exhibit</option>{exhibits.filter((x) => !x.parentId).map((x) => <option key={x.id} value={x.id}>{x.exhibitLabel} · {x.fileName}</option>)}</select></label>
+      <label>Document date<input type="date" value={logFields.docDate} onChange={(e) => setLogFields({ ...logFields, docDate: e.target.value })} /></label>
+      <label>Source<input value={logFields.source} maxLength={255} placeholder="Certified mail, issuer website, bank portal…" onChange={(e) => setLogFields({ ...logFields, source: e.target.value })} /></label>
+      <label>Statute (optional)<input value={logFields.statute} maxLength={255} placeholder="e.g. 15 U.S.C. §1666(a)" onChange={(e) => setLogFields({ ...logFields, statute: e.target.value })} /></label>
+      <label>Status<select value={logFields.filingStatus} onChange={(e) => setLogFields({ ...logFields, filingStatus: e.target.value as FilingStatus })}>{FILING_STATUSES.map((st) => <option key={st} value={st}>{FILING_STATUS_LABEL[st]}</option>)}</select></label>
+    </div>
+    <label className="wide">What it proves<textarea rows={2} maxLength={4000} value={logFields.proves} placeholder="Be specific: the exact fact and the statute it supports." onChange={(e) => setLogFields({ ...logFields, proves: e.target.value })} /></label>
     <div className="form-actions"><button className="gold-button" disabled={!file || busy} onClick={submit}><Upload />{upload.isPending ? "Filing…" : analyze.isPending ? "Analyzing…" : "File exhibit"}</button></div>
   </section>;
 }
 
-type StatementRow = { id: number; exhibitLabel: string; fileName: string; folder: string; cycle: string | null; category: string; analysisStatus: string; analysisError: string | null; complianceScore: number | null; annotatedFileKey: string | null; factsSource: string | null };
+type StatementRow = { id: number; exhibitLabel: string; fileName: string; folder: string; cycle: string | null; category: string; analysisStatus: string; analysisError: string | null; complianceScore: number | null; annotatedFileKey: string | null; factsSource: string | null; parentId: number | null; filingStatus: string; storedAs: string | null; createdAt: string | Date };
 
 function ExhibitRow({ stmt, findings, aiEnabled, onReview, onChanged, onNotice }: { stmt: StatementRow; findings: number; aiEnabled: boolean; onReview: () => void; onChanged: () => void; onNotice: (n: { tone: "info" | "success" | "warn"; text: string }) => void }) {
   const analyze = trpc.fcba.analyzeStatement.useMutation({
     onSuccess: (r) => { onNotice("error" in r && r.error ? { tone: "warn", text: r.error } : { tone: "success", text: `${stmt.exhibitLabel}: ${r.hits.length} finding(s), score ${r.complianceScore}/100.` }); onChanged(); },
   });
-  const remove = trpc.fcba.removeStatement.useMutation({ onSuccess: onChanged });
+  const remove = trpc.fcba.removeStatement.useMutation({ onSuccess: onChanged, onError: (e) => onNotice({ tone: "warn", text: e.message }) });
   const analyzable = stmt.category === "statements" || stmt.category === "credit_reports";
   return <div className="exhibit-row" role="row">
     <span className="exhibit-label">{stmt.exhibitLabel.replace("Exhibit ", "")}</span>
     <div className="exhibit-main">
       <strong>{stmt.fileName}</strong>
+      <small><span className={`evidence-badge ${stmt.filingStatus}`}>{FILING_STATUS_LABEL[stmt.filingStatus as FilingStatus] ?? stmt.filingStatus} {filedAt(stmt.createdAt)}</span>{stmt.parentId ? <span className="evidence-badge addendum">Addendum</span> : null}</small>
+      {stmt.storedAs && <small className="evidence-mono">{stmt.storedAs}</small>}
       <small>{stmt.folder}{stmt.cycle ? ` · ${stmt.cycle}` : ""}{stmt.factsSource ? ` · facts: ${stmt.factsSource.replace("_", " ")}` : ""}</small>
       {stmt.analysisStatus === "failed" && stmt.analysisError && <small className="error-text">{stmt.analysisError}</small>}
     </div>
-    <span className={`analysis-status ${stmt.analysisStatus}`}>{analyze.isPending ? "analyzing" : stmt.analysisStatus}</span>
+    <span className={`analysis-status ${stmt.analysisStatus}`}>{analyze.isPending ? "analyzing" : stmt.analysisStatus === "pending" ? (analyzable ? "not analyzed" : "") : stmt.analysisStatus}</span>
     <span className="exhibit-score">{stmt.complianceScore !== null ? `${stmt.complianceScore}/100` : "—"}<small>{findings} finding(s)</small></span>
     <div className="row-actions">
       <a href={`/api/files/fcba/${stmt.id}`} target="_blank" rel="noreferrer" title="Open original"><FileText />Original</a>
       {stmt.annotatedFileKey && <a className="annotated-link" href={`/api/files/fcba-annotated/${stmt.id}`} target="_blank" rel="noreferrer" title="Open annotated statement"><TriangleAlert />Annotated</a>}
       {analyzable && aiEnabled && <button type="button" onClick={() => analyze.mutate({ id: stmt.id })} disabled={analyze.isPending}>{stmt.analysisStatus === "complete" ? <RefreshCw /> : <Play />}{stmt.analysisStatus === "complete" ? "Re-read" : "Analyze"}</button>}
       {analyzable && <button type="button" onClick={onReview}><Sparkles />Review facts</button>}
-      <button type="button" className="danger" onClick={() => { if (confirm(`Remove ${stmt.exhibitLabel}? Its findings are deleted too.`)) remove.mutate({ id: stmt.id }); }}><Trash2 /></button>
+      <button type="button" className="danger" onClick={() => { if (confirm(`Remove ${stmt.exhibitLabel}? Its findings are deleted too. Its letter is not reused.`)) remove.mutate({ id: stmt.id }); }}><Trash2 /></button>
     </div>
   </div>;
 }
