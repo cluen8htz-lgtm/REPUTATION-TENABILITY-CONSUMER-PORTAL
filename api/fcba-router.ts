@@ -207,6 +207,42 @@ export async function analyzeFcbaExhibit(userId: number, statementId: number) {
   }
 }
 
+export const ExhibitUpdateSchema = z.object({
+  id: z.number().int().positive(),
+  docDate: isoDay.optional(),
+  source: z.string().max(255).optional(),
+  proves: z.string().max(4000).optional(),
+  statute: z.string().max(255).optional(),
+  filingStatus: z.enum(FILING_STATUSES).optional(),
+});
+
+/** Edit an exhibit's evidence-log columns or mark it served/received. Shared by the website and the app. */
+export async function updateFcbaExhibit(userId: number, input: z.infer<typeof ExhibitUpdateSchema>) {
+  const db = getDb();
+  const stmt = await ownStatement(userId, input.id);
+  const docDate = input.docDate ?? stmt.docDate ?? stmt.createdAt.toISOString().slice(0, 10);
+  await db.update(fcbaStatements).set({
+    docDate,
+    ...(input.source !== undefined ? { source: input.source || null } : {}),
+    ...(input.proves !== undefined ? { proves: input.proves || null } : {}),
+    ...(input.statute !== undefined ? { statute: input.statute || null } : {}),
+    ...(input.filingStatus ? { filingStatus: input.filingStatus } : {}),
+    storedAs: datedFileName(docDate, stmt.exhibitLabel, stmt.folder, stmt.fileName),
+  }).where(eq(fcbaStatements.id, stmt.id));
+  if (input.filingStatus && input.filingStatus !== stmt.filingStatus) {
+    await db.insert(fcbaEvents).values({ userId, statementId: stmt.id, type: "status", message: `${stmt.exhibitLabel} marked ${input.filingStatus}.` });
+  }
+  return { ok: true };
+}
+
+/** Complaint-ready list of exhibits for this client. */
+export async function fcbaListOfExhibits(userId: number) {
+  const db = getDb();
+  const info = await db.query.fcbaCaseInfo.findFirst({ where: eq(fcbaCaseInfo.userId, userId) });
+  const stmts = await db.select().from(fcbaStatements).where(eq(fcbaStatements.userId, userId));
+  return { text: listOfExhibits({ matter: info?.matter, defendant: info?.defendant }, stmts), defendant: info?.defendant ?? "", matter: info?.matter ?? "" };
+}
+
 export const fcbaRouter = createRouter({
   uploadStatement: authedQuery
     .input(z.object({
@@ -482,31 +518,8 @@ export const fcbaRouter = createRouter({
 
   /** Edit an exhibit's evidence-log columns or mark it served/received. */
   updateExhibit: authedQuery
-    .input(z.object({
-      id: z.number().int().positive(),
-      docDate: isoDay.optional(),
-      source: z.string().max(255).optional(),
-      proves: z.string().max(4000).optional(),
-      statute: z.string().max(255).optional(),
-      filingStatus: z.enum(FILING_STATUSES).optional(),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      const db = getDb();
-      const stmt = await ownStatement(ctx.user.id, input.id);
-      const docDate = input.docDate ?? stmt.docDate ?? stmt.createdAt.toISOString().slice(0, 10);
-      await db.update(fcbaStatements).set({
-        docDate,
-        ...(input.source !== undefined ? { source: input.source || null } : {}),
-        ...(input.proves !== undefined ? { proves: input.proves || null } : {}),
-        ...(input.statute !== undefined ? { statute: input.statute || null } : {}),
-        ...(input.filingStatus ? { filingStatus: input.filingStatus } : {}),
-        storedAs: datedFileName(docDate, stmt.exhibitLabel, stmt.folder, stmt.fileName),
-      }).where(eq(fcbaStatements.id, stmt.id));
-      if (input.filingStatus && input.filingStatus !== stmt.filingStatus) {
-        await db.insert(fcbaEvents).values({ userId: ctx.user.id, statementId: stmt.id, type: "status", message: `${stmt.exhibitLabel} marked ${input.filingStatus}.` });
-      }
-      return { ok: true };
-    }),
+    .input(ExhibitUpdateSchema)
+    .mutation(({ ctx, input }) => updateFcbaExhibit(ctx.user.id, input)),
 
   violationLog: authedQuery.query(({ ctx }) =>
     getDb().select().from(fcbaViolationLog).where(eq(fcbaViolationLog.userId, ctx.user.id)).orderBy(asc(fcbaViolationLog.violationDate), asc(fcbaViolationLog.id))),
@@ -540,12 +553,7 @@ export const fcbaRouter = createRouter({
       return { ok: true };
     }),
 
-  listOfExhibits: authedQuery.query(async ({ ctx }) => {
-    const db = getDb();
-    const info = await db.query.fcbaCaseInfo.findFirst({ where: eq(fcbaCaseInfo.userId, ctx.user.id) });
-    const stmts = await db.select().from(fcbaStatements).where(eq(fcbaStatements.userId, ctx.user.id));
-    return { text: listOfExhibits({ matter: info?.matter, defendant: info?.defendant }, stmts) };
-  }),
+  listOfExhibits: authedQuery.query(({ ctx }) => fcbaListOfExhibits(ctx.user.id)),
 
   /** Everything except the files themselves (those are in the ZIP bundle), for an off-site copy. */
   backup: authedQuery.query(async ({ ctx }) => {

@@ -8,7 +8,10 @@
  *   GET  /api/mobile/categories       → exhibit categories for the billing-error file
  *   POST /api/mobile/fcba/exhibits    multipart: file, category, cycle?, isFirstStatement?
  *                                     → files the scan as the next exhibit (A, B, C…)
- *   GET  /api/mobile/fcba/exhibits    → the client's exhibits, newest first
+ *   GET  /api/mobile/fcba/exhibits    → the client's exhibits, newest first (with evidence-log columns)
+ *   PATCH /api/mobile/fcba/exhibits/:id {docDate?, source?, proves?, statute?, filingStatus?}
+ *   GET  /api/mobile/fcba/list-of-exhibits → {text, defendant, matter}
+ *   PUT  /api/mobile/fcba/case        {defendant, matter} → same as list-of-exhibits
  *   GET  /api/mobile/calls            → the client's collection-call log, newest first
  *   POST /api/mobile/calls            {collectorName, phoneNumber?, calledAt, direction, summary, notes?, consentAcknowledged: true}
  *   PATCH  /api/mobile/calls/:id      edit name / number / date & time / summary / notes
@@ -35,7 +38,8 @@ import { signSessionToken } from "./kimi/session";
 import { getDb } from "./queries/connection";
 import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
-import { analyzeFcbaExhibit, fileFcbaExhibit } from "./fcba-router";
+import { ExhibitUpdateSchema, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, updateFcbaExhibit } from "./fcba-router";
+import { saveCaseInfo } from "./fcba/evidence";
 import { log } from "./lib/logger";
 import { redeemAppCode } from "./auth/app-handoff";
 
@@ -124,8 +128,47 @@ export function registerMobileRoutes(app: App) {
         analysisStatus: r.analysisStatus,
         complianceScore: r.complianceScore,
         createdAt: r.createdAt,
+        // Evidence log (every exhibit is filed on arrival; no pending state)
+        filingStatus: r.filingStatus,
+        storedAs: r.storedAs,
+        docDate: r.docDate,
+        parentId: r.parentId,
+        source: r.source,
+        proves: r.proves,
+        statute: r.statute,
       })),
     });
+  });
+
+  /** Evidence-log columns and Filed / Served / Received. */
+  app.patch("/api/mobile/fcba/exhibits/:id", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = ExhibitUpdateSchema.safeParse({ ...(await c.req.json().catch(() => ({}))), id: Number(c.req.param("id")) });
+    if (!parsed.success) return c.json({ error: "Check the date and fields and try again." }, 400);
+    try {
+      await updateFcbaExhibit(user.id, parsed.data);
+      return c.json({ ok: true });
+    } catch (error) {
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+  });
+
+  /** Case info and the complaint-ready List of Exhibits. */
+  app.get("/api/mobile/fcba/list-of-exhibits", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    return c.json(await fcbaListOfExhibits(user.id));
+  });
+
+  app.put("/api/mobile/fcba/case", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = z.object({ defendant: z.string().trim().max(255), matter: z.string().trim().max(255) }).safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: "Names must be under 255 characters." }, 400);
+    await saveCaseInfo(user.id, parsed.data.defendant, parsed.data.matter);
+    return c.json(await fcbaListOfExhibits(user.id));
   });
 
   app.post(

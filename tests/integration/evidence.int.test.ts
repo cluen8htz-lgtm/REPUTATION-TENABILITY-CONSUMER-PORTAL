@@ -106,3 +106,38 @@ describe.skipIf(!run)("evidence engine (integration)", () => {
     expect(JSON.stringify(backup)).not.toContain('"userId"');
   });
 });
+
+describe.skipIf(!run)("evidence engine through the app API (integration)", () => {
+  it("lists Filed exhibits, edits evidence columns, saves the case and returns the list", async () => {
+    const { Hono } = await import("hono");
+    const { registerMobileRoutes } = await import("../../api/mobile-route");
+    const app = new Hono();
+    registerMobileRoutes(app as never);
+    const login = await app.request("/api/mobile/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: "scantest", password: "Scan-Test-Pass-1" }) });
+    expect(login.status).toBe(200);
+    const { token } = (await login.json()) as { token: string };
+    const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+    const form = new FormData();
+    form.append("file", new File([Buffer.from("%PDF-1.4\n%app\n%%EOF\n")], "app scan.pdf", { type: "application/pdf" }));
+    form.append("category", "statements");
+    const filed = await app.request("/api/mobile/fcba/exhibits", { method: "POST", headers: { Authorization: auth.Authorization }, body: form });
+    expect(filed.status).toBe(201);
+
+    const list = (await (await app.request("/api/mobile/fcba/exhibits", { headers: auth })).json()) as { exhibits: Array<{ id: number; fileName: string; filingStatus: string; storedAs: string }> };
+    const mine = list.exhibits.find((e) => e.fileName === "app scan.pdf")!;
+    expect(mine.filingStatus).toBe("filed");
+    expect(mine.storedAs).toMatch(/^\d{4}-\d{2}-\d{2}_Exhibit[A-Z]+_Exhibits-Periodic-Statements_app_scan.pdf$/);
+
+    const patch = await app.request(`/api/mobile/fcba/exhibits/${mine.id}`, { method: "PATCH", headers: auth, body: JSON.stringify({ source: "Issuer website", proves: "No itemized credits", filingStatus: "served" }) });
+    expect(patch.status).toBe(200);
+    expect((await app.request(`/api/mobile/fcba/exhibits/999999999`, { method: "PATCH", headers: auth, body: "{}" })).status).toBe(404);
+    expect((await app.request(`/api/mobile/fcba/exhibits/${mine.id}`, { method: "PATCH", headers: auth, body: JSON.stringify({ docDate: "yesterday" }) })).status).toBe(400);
+
+    const saved = await app.request("/api/mobile/fcba/case", { method: "PUT", headers: auth, body: JSON.stringify({ defendant: "App Bank", matter: "Doe v. App Bank" }) });
+    const body = (await saved.json()) as { text: string; defendant: string };
+    expect(body.defendant).toBe("App Bank");
+    expect(body.text).toContain("app scan.pdf");
+    expect((await app.request("/api/mobile/fcba/list-of-exhibits")).status).toBe(401);
+  });
+});
