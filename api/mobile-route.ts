@@ -12,6 +12,10 @@
  *   PATCH /api/mobile/fcba/exhibits/:id {docDate?, source?, proves?, statute?, filingStatus?}
  *   GET  /api/mobile/fcba/list-of-exhibits → {text, defendant, matter}
  *   PUT  /api/mobile/fcba/case        {defendant, matter} → same as list-of-exhibits
+ *   GET  /api/mobile/fcba/violations  → {violations}
+ *   POST /api/mobile/fcba/violations  {violationDate, discoveryDate?, defendant, statute, basis, solDeadline?, exhibitId?}
+ *                                     → 201 {solDeadline, solRule, violations}
+ *   DELETE /api/mobile/fcba/violations/:id → {violations}
  *   GET  /api/mobile/calls            → the client's collection-call log, newest first
  *   POST /api/mobile/calls            {collectorName, phoneNumber?, calledAt, direction, summary, notes?, consentAcknowledged: true}
  *   PATCH  /api/mobile/calls/:id      edit name / number / date & time / summary / notes
@@ -38,7 +42,7 @@ import { signSessionToken } from "./kimi/session";
 import { getDb } from "./queries/connection";
 import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
-import { ExhibitUpdateSchema, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, updateFcbaExhibit } from "./fcba-router";
+import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
 import { log } from "./lib/logger";
 import { redeemAppCode } from "./auth/app-handoff";
@@ -160,6 +164,36 @@ export function registerMobileRoutes(app: App) {
     const user = await requireUser(c);
     if (user instanceof Response) return user;
     return c.json(await fcbaListOfExhibits(user.id));
+  });
+
+  /** Violation log: one row per violation, each with its own estimated deadline to sue. */
+  app.get("/api/mobile/fcba/violations", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    return c.json({ violations: await listFcbaViolations(user.id) });
+  });
+
+  app.post("/api/mobile/fcba/violations", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = ViolationInputSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: "Fill in the date (YYYY-MM-DD), defendant, statute and factual basis." }, 400);
+    try {
+      const result = await addFcbaViolation(user.id, parsed.data);
+      return c.json({ ...result, violations: await listFcbaViolations(user.id) }, 201);
+    } catch (error) {
+      if (error instanceof TRPCError) return c.json({ error: error.message }, 400);
+      throw error;
+    }
+  });
+
+  app.delete("/api/mobile/fcba/violations/:id", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Unknown violation." }, 400);
+    await removeFcbaViolation(user.id, id);
+    return c.json({ violations: await listFcbaViolations(user.id) });
   });
 
   app.put("/api/mobile/fcba/case", async (c) => {

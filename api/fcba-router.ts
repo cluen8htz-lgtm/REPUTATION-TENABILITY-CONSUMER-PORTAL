@@ -235,6 +235,38 @@ export async function updateFcbaExhibit(userId: number, input: z.infer<typeof Ex
   return { ok: true };
 }
 
+export const ViolationInputSchema = z.object({
+  violationDate: isoDay,
+  discoveryDate: isoDay.optional(),
+  defendant: z.string().trim().min(1).max(255),
+  statute: z.string().trim().min(1).max(255),
+  basis: z.string().trim().min(1).max(4000),
+  solDeadline: isoDay.optional(),
+  exhibitId: z.number().int().positive().optional(),
+});
+
+/** Violation log (one row per violation, each with its own deadline). Shared by the website and the app. */
+export function listFcbaViolations(userId: number) {
+  return getDb().select().from(fcbaViolationLog).where(eq(fcbaViolationLog.userId, userId)).orderBy(asc(fcbaViolationLog.violationDate), asc(fcbaViolationLog.id));
+}
+
+export async function addFcbaViolation(userId: number, input: z.infer<typeof ViolationInputSchema>) {
+  if (input.exhibitId) await ownStatement(userId, input.exhibitId);
+  const estimate = solDeadline({ statute: input.statute, violationDate: input.violationDate, discoveryDate: input.discoveryDate });
+  const deadline = input.solDeadline ?? estimate.deadline;
+  const rule = input.solDeadline ? "Entered by you" : estimate.rule;
+  await getDb().insert(fcbaViolationLog).values({
+    userId, violationDate: input.violationDate, discoveryDate: input.discoveryDate ?? null, defendant: input.defendant,
+    statute: input.statute, basis: input.basis, solDeadline: deadline, solRule: rule, exhibitId: input.exhibitId ?? null,
+  });
+  return { solDeadline: deadline, solRule: rule };
+}
+
+export async function removeFcbaViolation(userId: number, id: number) {
+  await getDb().delete(fcbaViolationLog).where(and(eq(fcbaViolationLog.id, id), eq(fcbaViolationLog.userId, userId)));
+  return { ok: true };
+}
+
 /** Complaint-ready list of exhibits for this client. */
 export async function fcbaListOfExhibits(userId: number) {
   const db = getDb();
@@ -521,37 +553,13 @@ export const fcbaRouter = createRouter({
     .input(ExhibitUpdateSchema)
     .mutation(({ ctx, input }) => updateFcbaExhibit(ctx.user.id, input)),
 
-  violationLog: authedQuery.query(({ ctx }) =>
-    getDb().select().from(fcbaViolationLog).where(eq(fcbaViolationLog.userId, ctx.user.id)).orderBy(asc(fcbaViolationLog.violationDate), asc(fcbaViolationLog.id))),
+  violationLog: authedQuery.query(({ ctx }) => listFcbaViolations(ctx.user.id)),
 
-  addViolation: authedQuery
-    .input(z.object({
-      violationDate: isoDay,
-      discoveryDate: isoDay.optional(),
-      defendant: z.string().trim().min(1).max(255),
-      statute: z.string().trim().min(1).max(255),
-      basis: z.string().trim().min(1).max(4000),
-      solDeadline: isoDay.optional(),
-      exhibitId: z.number().int().positive().optional(),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      if (input.exhibitId) await ownStatement(ctx.user.id, input.exhibitId);
-      const estimate = solDeadline({ statute: input.statute, violationDate: input.violationDate, discoveryDate: input.discoveryDate });
-      const deadline = input.solDeadline ?? estimate.deadline;
-      const rule = input.solDeadline ? "Entered by you" : estimate.rule;
-      await getDb().insert(fcbaViolationLog).values({
-        userId: ctx.user.id, violationDate: input.violationDate, discoveryDate: input.discoveryDate ?? null, defendant: input.defendant,
-        statute: input.statute, basis: input.basis, solDeadline: deadline, solRule: rule, exhibitId: input.exhibitId ?? null,
-      });
-      return { solDeadline: deadline, solRule: rule };
-    }),
+  addViolation: authedQuery.input(ViolationInputSchema).mutation(({ ctx, input }) => addFcbaViolation(ctx.user.id, input)),
 
   removeViolation: authedQuery
     .input(z.object({ id: z.number().int().positive() }))
-    .mutation(async ({ ctx, input }) => {
-      await getDb().delete(fcbaViolationLog).where(and(eq(fcbaViolationLog.id, input.id), eq(fcbaViolationLog.userId, ctx.user.id)));
-      return { ok: true };
-    }),
+    .mutation(({ ctx, input }) => removeFcbaViolation(ctx.user.id, input.id)),
 
   listOfExhibits: authedQuery.query(({ ctx }) => fcbaListOfExhibits(ctx.user.id)),
 
