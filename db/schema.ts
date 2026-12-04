@@ -87,6 +87,37 @@ export const callLogs = mysqlTable("callLogs", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+/** Phone numbers allowed to use the RT recording line (matched on caller ID). One owner per number. */
+export const recorderPhones = mysqlTable("recorderPhones", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  phone: varchar("phone", { length: 20 }).notNull().unique(),
+  consentAcknowledgedAt: timestamp("consentAcknowledgedAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+/** One call to the RT recording line. Audio is stored privately; Twilio's copy is deleted after download. */
+export const callRecordings = mysqlTable("callRecordings", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  callLogId: bigint("callLogId", { mode: "number", unsigned: true }),
+  callSid: varchar("callSid", { length: 64 }).notNull().unique(),
+  recordingSid: varchar("recordingSid", { length: 64 }).unique(),
+  fromNumber: varchar("fromNumber", { length: 20 }).notNull(),
+  status: mysqlEnum("status", ["waiting", "recording", "processing", "ready", "failed", "not_recorded"]).default("waiting").notNull(),
+  announcedAt: timestamp("announcedAt"),
+  durationSec: int("durationSec"),
+  fileKey: varchar("fileKey", { length: 700 }),
+  size: int("size"),
+  transcriptStatus: mysqlEnum("transcriptStatus", ["none", "pending", "ready", "failed"]).default("none").notNull(),
+  transcriptSid: varchar("transcriptSid", { length: 64 }),
+  transcript: text("transcript"),
+  transcriptCheckedAt: timestamp("transcriptCheckedAt"),
+  title: varchar("title", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
 export const videoLessons = mysqlTable("videoLessons", {
   id: serial("id").primaryKey(),
   title: varchar("title", { length: 255 }).notNull(),
@@ -243,6 +274,8 @@ export type ClientProfile = typeof clientProfiles.$inferSelect;
 export type CourtCase = typeof courtCases.$inferSelect;
 export type DocumentRecord = typeof documents.$inferSelect;
 export type CallLog = typeof callLogs.$inferSelect;
+export type CallRecording = typeof callRecordings.$inferSelect;
+export type RecorderPhone = typeof recorderPhones.$inferSelect;
 export type VideoLesson = typeof videoLessons.$inferSelect;
 export type FcbaStatement = typeof fcbaStatements.$inferSelect;
 export type FcbaViolation = typeof fcbaViolations.$inferSelect;

@@ -392,6 +392,33 @@ select { appearance: auto; }
 .call-content details { margin-top: 17px; padding-top: 13px; border-top: 1px solid var(--line); }
 .call-content summary { color: #876a40; font-size: 9px; cursor: pointer; }
 .call-content details p { margin: 10px 0 0; color: var(--muted-ink); font-size: 10px; white-space: pre-wrap; }
+.recorder-panel { margin-bottom: 40px; padding: clamp(22px, 4vw, 40px); color: #ece4d8; background: #13120f; }
+.recorder-heading { display: flex; align-items: center; gap: 10px; color: var(--gold); font-size: 8px; font-weight: 700; letter-spacing: .16em; }
+.recorder-heading svg { width: 18px; }
+.recorder-panel h2 { margin: 16px 0 10px; font-family: var(--font-sans); font-size: clamp(26px, 3.4vw, 38px); font-weight: 500; line-height: 1.1; }
+.recorder-muted { color: #a49b8d; font-size: 12px; line-height: 1.7; }
+.recorder-line { color: var(--gold); white-space: nowrap; }
+.recorder-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+.recorder-steps > div { padding: 16px; border: 1px solid #3a342a; }
+.recorder-steps svg { width: 18px; color: var(--gold); display: block; margin-bottom: 6px; }
+.recorder-steps ol { margin: 8px 0 0; padding-left: 18px; color: #c9c0b2; font-size: 12px; line-height: 1.8; }
+.recorder-phones { display: grid; gap: 10px; margin-top: 8px; }
+.recorder-chip { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 6px 12px; border: 1px solid #5a4a30; color: var(--gold); font-size: 13px; }
+.recorder-chip button { border: 0; color: #a49b8d; background: none; font-size: 16px; cursor: pointer; }
+.recorder-add { display: grid; gap: 10px; max-width: 520px; }
+.recorder-add input[inputmode] { padding: 12px; border: 1px solid #4a4235; background: #1c1a16; color: #f1eadf; font-size: 15px; }
+.recorder-add .check-consent span { color: #c9c0b2; }
+.recorder-list { display: grid; gap: 14px; margin-top: 24px; }
+.recording { padding: 18px; border: 1px solid #3a342a; background: #1a1814; }
+.recording audio { width: 100%; margin: 10px 0; }
+.recording-title { width: 100%; margin-top: 8px; padding: 6px 0; border: 0; border-bottom: 1px dashed #4a4235; color: #f1eadf; background: transparent; font-size: 17px; }
+.recording-transcript { white-space: pre-wrap; color: #d6cdbf; font-size: 13px; line-height: 1.7; }
+.recording-link { display: inline-flex; align-items: center; gap: 6px; color: #a49b8d; font-size: 12px; }
+.recording-link svg { width: 15px; }
+.recording-link select { max-width: 240px; padding: 4px; color: #ece4d8; background: #1c1a16; border: 1px solid #3a342a; }
+.recorder-fine { display: flex; gap: 8px; margin: 22px 0 0; color: #8a8174; font-size: 10px; line-height: 1.7; }
+.recorder-fine svg { width: 15px; flex: 0 0 auto; color: var(--gold); }
+@media (max-width: 700px) { .recorder-steps { grid-template-columns: 1fr; } }
 .call-tip, .research-note { display: flex; align-items: flex-start; gap: 17px; max-width: 920px; margin-top: 20px; padding: 24px; color: #ded5c7; background: #1c1a16; }
 .call-tip > svg, .research-note > svg { width: 24px; flex: 0 0 auto; color: var(--gold); }
 .call-tip strong { font-family: var(--font-sans); font-size: 21px; font-weight: 500; }
