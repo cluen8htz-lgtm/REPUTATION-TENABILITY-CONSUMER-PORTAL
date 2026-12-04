@@ -140,4 +140,30 @@ describe.skipIf(!run)("evidence engine through the app API (integration)", () =>
     expect(body.text).toContain("app scan.pdf");
     expect((await app.request("/api/mobile/fcba/list-of-exhibits")).status).toBe(401);
   });
+
+  it("adds, lists and deletes violation-log rows through the app API", async () => {
+    const { Hono } = await import("hono");
+    const { registerMobileRoutes } = await import("../../api/mobile-route");
+    const app = new Hono();
+    registerMobileRoutes(app as never);
+    const login = await app.request("/api/mobile/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: "scantest", password: "Scan-Test-Pass-1" }) });
+    const { token } = (await login.json()) as { token: string };
+    const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const before = ((await (await app.request("/api/mobile/fcba/violations", { headers: auth })).json()) as { violations: unknown[] }).violations.length;
+
+    const added = await app.request("/api/mobile/fcba/violations", { method: "POST", headers: auth, body: JSON.stringify({ violationDate: "2026-02-01", defendant: "App Bank", statute: "15 U.S.C. §1692g(a)", basis: "No validation notice within 5 days." }) });
+    expect(added.status).toBe(201);
+    const body = (await added.json()) as { solDeadline: string; solRule: string; violations: Array<{ id: number; basis: string }> };
+    expect(body.solDeadline).toBe("2027-02-01");
+    expect(body.solRule).toMatch(/FDCPA/);
+    expect(body.violations).toHaveLength(before + 1);
+
+    expect((await app.request("/api/mobile/fcba/violations", { method: "POST", headers: auth, body: JSON.stringify({ violationDate: "Feb 1", defendant: "x", statute: "y", basis: "z" }) })).status).toBe(400);
+    expect((await app.request("/api/mobile/fcba/violations", { method: "POST", headers: auth, body: JSON.stringify({ violationDate: "2026-02-01", defendant: "x", statute: "y", basis: "z", exhibitId: 999999999 }) })).status).toBe(400);
+
+    const row = body.violations.find((v) => v.basis.startsWith("No validation"))!;
+    const del = await app.request(`/api/mobile/fcba/violations/${row.id}`, { method: "DELETE", headers: auth });
+    expect(((await del.json()) as { violations: unknown[] }).violations).toHaveLength(before);
+    expect((await app.request("/api/mobile/fcba/violations")).status).toBe(401);
+  });
 });
