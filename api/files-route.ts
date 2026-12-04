@@ -86,7 +86,7 @@ export function registerFileRoutes(app: App) {
             return send(c, await blob().get(stmt.annotatedFileKey), "application/pdf", `${stmt.exhibitLabel} - ANNOTATED - ${stmt.fileName.replace(/\.[^.]+$/, "")}.pdf`, inline);
           }
           const ct = stmt.contentType ?? "application/octet-stream";
-          return send(c, await blob().get(stmt.fileKey), ct, `${stmt.exhibitLabel} - ${stmt.fileName}`, inline && INLINE_TYPES.test(ct));
+          return send(c, await blob().get(stmt.fileKey), ct, stmt.storedAs ?? `${stmt.exhibitLabel} - ${stmt.fileName}`, inline && INLINE_TYPES.test(ct));
         }
         case "fcba-letter": {
           const dispute = await db.query.fcbaDisputes.findFirst({ where: and(eq(fcbaDisputes.id, id), eq(fcbaDisputes.userId, user.id)) });
@@ -125,10 +125,10 @@ export function registerFileRoutes(app: App) {
     for (const [i, s] of stmts.entries()) {
       const n = String(i + 1).padStart(2, "0");
       const folder = `${n} ${s.exhibitLabel}`;
-      files[`${folder}/${safeName(s.fileName)}`] = await blob().get(s.fileKey);
+      files[`${folder}/${s.storedAs ?? safeName(s.fileName)}`] = await blob().get(s.fileKey);
       if (s.annotatedFileKey) files[`${folder}/${s.exhibitLabel} - ANNOTATED.pdf`] = await blob().get(s.annotatedFileKey);
       const own = violations.filter((v) => v.statementId === s.id);
-      manifest.push(`${n}. ${s.exhibitLabel} — ${s.folder}`, `    ${s.fileName}${s.cycle ? ` (cycle ${s.cycle})` : ""}`, `    Screening score: ${s.complianceScore ?? "not analyzed"}; findings: ${own.map((v) => v.ruleId).join(", ") || "none"}`, "");
+      manifest.push(`${n}. ${s.exhibitLabel} — ${s.folder} — ${s.filingStatus.toUpperCase()}${s.docDate ? ` — dated ${s.docDate}` : ""}`, `    ${s.fileName}${s.cycle ? ` (cycle ${s.cycle})` : ""}`, ...(s.proves ? [`    What it proves: ${s.proves}`] : []), `    Screening score: ${s.complianceScore ?? "not analyzed"}; findings: ${own.map((v) => v.ruleId).join(", ") || "none"}`, "");
     }
     manifest.push("DISPUTES");
     for (const d of disputes) {

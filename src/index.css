@@ -652,3 +652,34 @@ select { appearance: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ===== Evidence engine (billing-error file) ===== */
+.evidence-case { padding: 22px 30px 18px; }
+.evidence-case header { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.evidence-case header svg { width: 26px; height: 26px; color: var(--gold); flex: none; margin-top: 3px; }
+.evidence-case h2, .evidence-violation-form h2, .evidence-list h2 { margin: 0 0 4px; font-size: 18px; }
+.evidence-case .form-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+.evidence-violation-form, .evidence-list { padding: 22px 30px; }
+.evidence-violation-form .field-grid, .evidence-list .field-grid { margin-top: 14px; }
+label.wide { display: block; margin-top: 16px; }
+label.wide textarea { width: 100%; }
+.evidence-table-wrap { overflow-x: auto; margin-bottom: 24px; border: 1px solid var(--line); background: var(--paper-bright); }
+.evidence-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
+.evidence-table th { padding: 11px 12px; text-align: left; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #805d29; border-bottom: 1px solid var(--line); }
+.evidence-table td { padding: 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.evidence-table tr:last-child td { border-bottom: 0; }
+.evidence-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--muted-ink); word-break: break-all; }
+.evidence-statute { display: block; margin-top: 4px; font-size: 11px; color: var(--muted-ink); }
+.evidence-badge { display: inline-block; margin: 4px 6px 0 0; padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: #1f6b3a; background: rgba(34, 160, 80, .13); }
+.evidence-badge.served { color: #1d4f91; background: rgba(40, 100, 200, .12); }
+.evidence-badge.received { color: #6b4b12; background: rgba(192, 146, 78, .2); }
+.evidence-badge.addendum { color: #805d29; background: rgba(192, 146, 78, .16); }
+.evidence-pre { margin: 14px 0; padding: 16px; white-space: pre-wrap; font: 12px/1.7 ui-monospace, Menlo, Consolas, monospace; background: var(--paper); border: 1px solid var(--line); }
+.icon-button { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; }
+.icon-button svg { width: 16px; height: 16px; }
+.icon-button.danger { color: #b42318; }
+.evidence-edit { max-width: 720px; }
+.facts-body.single { display: block; padding: 22px 26px; }
+@media (max-width: 720px) {
+  .evidence-case, .evidence-violation-form, .evidence-list { padding: 18px 16px; }
+}
