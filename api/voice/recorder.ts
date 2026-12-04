@@ -12,7 +12,7 @@ import { getDb } from "../queries/connection";
 import { blob, makeKey } from "../lib/blob";
 import { env, recorderEnabled } from "../lib/env";
 import { log } from "../lib/logger";
-import { createTwilioClient, toE164, type TwilioClient } from "./twilio";
+import { createTwilioClient, toE164, transcriptsConfigured, type TwilioClient } from "./twilio";
 
 export class RecorderError extends Error {}
 
@@ -47,7 +47,7 @@ export async function recorderState(userId: number) {
   return {
     enabled: recorderEnabled,
     lineNumber: recorderEnabled ? env.twilioRecordingNumber : null,
-    transcripts: Boolean(env.twilioIntelligenceServiceSid),
+    transcripts: transcriptsConfigured(env.twilioIntelligenceServiceSid),
     phones,
     recordings: recordings.filter((r) => r.status !== "not_recorded").map(publicRecording),
   };

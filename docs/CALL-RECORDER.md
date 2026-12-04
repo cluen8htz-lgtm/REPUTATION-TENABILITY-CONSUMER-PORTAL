@@ -20,7 +20,7 @@ Recordings appear on the website's **Call log** page and in the app's **Call log
    - `TWILIO_ACCOUNT_SID` (starts with `AC`)
    - `TWILIO_AUTH_TOKEN` (secret: paste only into Railway, never into chat or code)
    - `TWILIO_RECORDING_NUMBER` (e.g. `+13055550100`)
-   - `TWILIO_INTELLIGENCE_SERVICE_SID` (optional, for transcripts)
+   - `TWILIO_INTELLIGENCE_SERVICE_SID` (optional, for transcripts): `auto` makes the server find or create a Voice Intelligence service named `rt-recorder` (auto-transcribe off), or give a `GA…` service SID. Anything else turns transcripts off.
    - `PUBLIC_URL=https://www.reputation-tenability.com` (webhook signatures are checked against this address)
 5. Redeploy. The Call log page then shows the line number; until then it says the line is being set up.
 

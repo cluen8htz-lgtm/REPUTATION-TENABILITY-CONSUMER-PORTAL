@@ -63,7 +63,20 @@ export const twiml = {
 /** How many 30-second waits before giving up on a merge (10 minutes). */
 export const MAX_WAITS = 20;
 
+/**
+ * intelligenceServiceSid: a Voice Intelligence service SID ("GA…"), or "auto" to find/create one named
+ * rt-recorder in the account (so the owner never has to dig it out of the Console). Anything else = no transcripts.
+ */
 export type TwilioConfig = { accountSid: string; authToken: string; intelligenceServiceSid?: string };
+
+export const TRANSCRIPT_SERVICE_NAME = "rt-recorder";
+const SERVICE_SID = /^GA[0-9a-f]{32}$/;
+export function transcriptsConfigured(sid: string | undefined): boolean {
+  return sid === "auto" || SERVICE_SID.test(sid ?? "");
+}
+/** Resolved "auto" service per account, so it is looked up once per server start. */
+const autoServices = new Map<string, Promise<string>>();
+export function resetAutoServiceCacheForTests() { autoServices.clear(); }
 
 export function createTwilioClient(cfg: TwilioConfig, fetcher: typeof fetch = fetch) {
   const auth = "Basic " + Buffer.from(`${cfg.accountSid}:${cfg.authToken}`).toString("base64");
@@ -73,6 +86,29 @@ export function createTwilioClient(cfg: TwilioConfig, fetcher: typeof fetch = fe
     const res = await fetcher(url, { ...init, headers: { Authorization: auth, ...(init.body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}), ...(init.headers ?? {}) } });
     if (!res.ok) throw new Error(`Twilio ${init.method ?? "GET"} ${new URL(url).pathname} failed: ${res.status}`);
     return res;
+  }
+  /** The service transcripts are made with; for "auto", finds or creates the rt-recorder service. */
+  async function transcriptService(): Promise<string> {
+    const sid = cfg.intelligenceServiceSid ?? "";
+    if (SERVICE_SID.test(sid)) return sid;
+    if (sid !== "auto") throw new Error("transcripts are not configured");
+    let found = autoServices.get(cfg.accountSid);
+    if (!found) {
+      found = (async () => {
+        const list = (await (await call("https://intelligence.twilio.com/v2/Services?PageSize=50")).json()) as { services?: { sid: string; unique_name: string }[] };
+        const existing = list.services?.find((s) => s.unique_name === TRANSCRIPT_SERVICE_NAME);
+        if (existing) return existing.sid;
+        const res = await call("https://intelligence.twilio.com/v2/Services", {
+          method: "POST",
+          // AutoTranscribe off: we ask for each transcript ourselves, so nothing is transcribed twice.
+          body: form({ UniqueName: TRANSCRIPT_SERVICE_NAME, FriendlyName: "RT Call Recorder", LanguageCode: "en-US", AutoTranscribe: "false", DataLogging: "false" }),
+        });
+        return ((await res.json()) as { sid: string }).sid;
+      })();
+      autoServices.set(cfg.accountSid, found);
+      found.catch(() => autoServices.delete(cfg.accountSid)); // try again next time
+    }
+    return found;
   }
   return {
     /** Start recording the live call (everyone on the merged line). */
@@ -90,12 +126,14 @@ export function createTwilioClient(cfg: TwilioConfig, fetcher: typeof fetch = fe
     async deleteRecording(recordingSid: string): Promise<void> {
       await call(`${api}/Recordings/${recordingSid}.json`, { method: "DELETE" });
     },
-    transcriptsEnabled: Boolean(cfg.intelligenceServiceSid),
+    transcriptsEnabled: transcriptsConfigured(cfg.intelligenceServiceSid),
+    transcriptService,
     async createTranscript(recordingSid: string): Promise<string> {
+      const serviceSid = await transcriptService();
       const res = await call("https://intelligence.twilio.com/v2/Transcripts", {
         method: "POST",
         body: form({
-          ServiceSid: cfg.intelligenceServiceSid ?? "",
+          ServiceSid: serviceSid,
           Channel: JSON.stringify({ media_properties: { source_sid: recordingSid } }),
         }),
       });

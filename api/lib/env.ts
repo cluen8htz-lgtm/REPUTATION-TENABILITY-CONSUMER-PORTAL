@@ -64,7 +64,7 @@ export const env = {
   twilioAuthToken: optional("TWILIO_AUTH_TOKEN"),
   /** The recording line people merge into calls, E.164, e.g. +13055550123. */
   twilioRecordingNumber: optional("TWILIO_RECORDING_NUMBER"),
-  /** Optional: Twilio Voice Intelligence service for written transcripts. */
+  /** Optional transcripts: "auto" (find/create the rt-recorder Voice Intelligence service) or a GA… service SID. */
   twilioIntelligenceServiceSid: optional("TWILIO_INTELLIGENCE_SERVICE_SID"),
 };
 
