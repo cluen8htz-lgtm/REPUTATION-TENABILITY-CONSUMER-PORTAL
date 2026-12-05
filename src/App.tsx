@@ -14,6 +14,7 @@ import LearningPage from "@/pages/LearningPage";
 import WorkspacePage from "@/pages/WorkspacePage";
 import AuditPage from "@/pages/AuditPage";
 import DisputesPage from "@/pages/DisputesPage";
+import CaselawPage from "@/pages/CaselawPage";
 import AdminPage from "@/pages/AdminPage";
 import FcbaPage from "@/pages/FcbaPage";
 import RepoPage from "@/pages/RepoPage";
@@ -38,6 +39,7 @@ export default function App() {
       <Route path="learn" element={<LearningPage />} />
       <Route path="audit" element={<AuditPage />} />
       <Route path="disputes" element={<DisputesPage />} />
+      <Route path="caselaw" element={<CaselawPage />} />
       <Route path="workspace" element={<WorkspacePage />} />
       <Route path="admin" element={<AdminPage />} />
       <Route path="billing-error" element={<FcbaPage />} />

@@ -35,6 +35,14 @@
  *   PATCH /api/mobile/disputes/rounds/:id     {approved, serviceEntryId, mailedDate, deliveredDate, extended, result, …} → the Dispute Center
  *   DELETE /api/mobile/disputes/rounds/:id    → the Dispute Center
  *   POST /api/mobile/disputes/:id/violations  {key} → the Dispute Center (adds the row to the violation log)
+ *   GET  /api/mobile/caselaw          → Case-law bank {entries (8-part, weight, bankLine, text), uses (PRECEDENT ATTACHED blocks), retrieval, coverage, exhibits, options}
+ *   POST /api/mobile/caselaw/entries          entry fields (+ supersedesId for a correction) → the bank (201)
+ *   PUT  /api/mobile/caselaw/entries/:id      entry fields → the bank (drafts only; reviewed entries are locked)
+ *   DELETE /api/mobile/caselaw/entries/:id    → the bank (drafts only)
+ *   POST /api/mobile/caselaw/entries/:id/review → the bank (review gate; locks the entry)
+ *   GET  /api/mobile/caselaw/retrieve?statute=&topic= → {binding, persuasive, defense, gaps}
+ *   POST /api/mobile/caselaw/uses             {entryId, quoteIndex, exhibitId, because} → the bank (201)
+ *   DELETE /api/mobile/caselaw/uses/:id       → the bank
  *   GET  /api/mobile/intake           → Intake module {questionnaire, sheetSections, params, sheets, flags, timeline, clocks, routes, …}
  *   PUT  /api/mobile/intake/params            questionnaire values → the intake
  *   POST /api/mobile/intake/sheets            {exhibitId?, title?, values} → the intake (201)
@@ -72,6 +80,8 @@ import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
+import { EntryInput, UseInput, attachPrecedent, loadCaselaw, removeEntry, removeUse, retrieveCaselaw, reviewEntry, saveEntry } from "./caselaw-router";
+import { STATUTES, TOPICS } from "@contracts/caselaw";
 import { DisputeInput, RoundPatch, acceptViolation, addRound, loadDisputes, removeDispute, removeRound, saveDispute, updateRound } from "./dispute-router";
 import { EventInput, SheetInput, addEvent, confirmSheet, loadIntake, removeEvent, removeSheet, saveParams, saveSheet } from "./intake-router";
 import { IdentitySchema, TradelineSchema, loadAudit, removeTradeline, saveIdentity, saveTradeline } from "./audit-router";
@@ -324,6 +334,36 @@ export function registerMobileRoutes(app: App) {
   app.delete("/api/mobile/disputes/:id", (c) => disputeCall(c, (u) => removeDispute(u, idParam(c))));
   app.post("/api/mobile/disputes/:id/rounds", (c) => disputeCall(c, (u, b) => addRound(u, idParam(c), z.object({ kind: z.enum(["furnisher_direct", "escalation"]) }).parse(b).kind), true));
   app.post("/api/mobile/disputes/:id/violations", (c) => disputeCall(c, (u, b) => acceptViolation(u, idParam(c), z.object({ key: z.string().max(80) }).parse(b).key)));
+
+  // ── Case-law bank ──────────────────────────────────────────────────────
+  const caselawCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const body = c.req.method === "GET" || c.req.method === "DELETE" ? {} : await c.req.json().catch(() => ({}));
+    try {
+      await work(user.id, body);
+    } catch (error) {
+      if (error instanceof z.ZodError) return c.json({ error: error.issues[0]?.message ?? "Check the details." }, 400);
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+    return c.json(await loadCaselaw(user.id), created ? 201 : 200);
+  };
+  app.get("/api/mobile/caselaw", (c) => caselawCall(c, async () => {}));
+  app.get("/api/mobile/caselaw/retrieve", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const q = z.object({ statute: z.enum(STATUTES), topic: z.enum(TOPICS).nullish().or(z.literal("").transform(() => null)) })
+      .safeParse({ statute: c.req.query("statute"), topic: c.req.query("topic") ?? null });
+    if (!q.success) return c.json({ error: "Pick a statute." }, 400);
+    return c.json(await retrieveCaselaw(user.id, q.data.statute, q.data.topic ?? null));
+  });
+  app.post("/api/mobile/caselaw/entries", (c) => caselawCall(c, (u, b) => saveEntry(u, null, EntryInput.parse(b)), true));
+  app.put("/api/mobile/caselaw/entries/:id", (c) => caselawCall(c, (u, b) => saveEntry(u, idParam(c), EntryInput.parse(b))));
+  app.delete("/api/mobile/caselaw/entries/:id", (c) => caselawCall(c, (u) => removeEntry(u, idParam(c))));
+  app.post("/api/mobile/caselaw/entries/:id/review", (c) => caselawCall(c, (u) => reviewEntry(u, idParam(c))));
+  app.post("/api/mobile/caselaw/uses", (c) => caselawCall(c, (u, b) => attachPrecedent(u, UseInput.parse(b)), true));
+  app.delete("/api/mobile/caselaw/uses/:id", (c) => caselawCall(c, (u) => removeUse(u, idParam(c))));
 
   // ── Metro 2 audit ──────────────────────────────────────────────────────
   app.get("/api/mobile/audit", async (c) => {

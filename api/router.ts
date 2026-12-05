@@ -4,6 +4,7 @@ import { fcbaRouter } from "./fcba-router";
 import { repoRouter } from "./repo-router";
 import { serviceRouter } from "./service-router";
 import { auditRouter } from "./audit-router";
+import { caselawRouter } from "./caselaw-router";
 import { intakeRouter } from "./intake-router";
 import { disputeRouter } from "./dispute-router";
 import { createRouter, publicQuery } from "./middleware";
@@ -17,6 +18,7 @@ export const appRouter = createRouter({
   audit: auditRouter, // Metro 2 credit-report audit (SOP-FCRA-001)
   disputes: disputeRouter, // Dispute Center: bureau-first packets, furnisher escalation, violation rows (Stage 03)
   intake: intakeRouter, // Intake module: questionnaire, extraction sheets, master timeline, routing
+  caselaw: caselawRouter, // Case-law bank: 8-part entries, append-only, retrieval, PRECEDENT ATTACHED blocks (Stage 09)
   service: serviceRouter, // Proof of Service: certified-mail register (workspace Stage 10)
 });
 
