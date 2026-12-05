@@ -244,6 +244,39 @@ export const m2Identities = mysqlTable("m2Identities", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 }, (t) => [uniqueIndex("m2Identities_user_bureau").on(t.userId, t.bureau)]);
 
+/** Intake module: the case-intake questionnaire (Sections A–F) as JSON, one per client. */
+export const intakeParams = mysqlTable("intakeParams", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull().unique(),
+  data: text("data").notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+/** Stage 01 extraction sheet per uploaded document (values as JSON); confirmed = the human review gate. */
+export const intakeSheets = mysqlTable("intakeSheets", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  exhibitId: bigint("exhibitId", { mode: "number", unsigned: true }),
+  title: varchar("title", { length: 255 }),
+  data: text("data").notNull(),
+  confirmed: boolean("confirmed").default(false).notNull(),
+  confirmedAt: timestamp("confirmedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+/** Master-timeline rows entered by hand (everything else on the timeline is derived). */
+export const intakeEvents = mysqlTable("intakeEvents", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  date: varchar("date", { length: 10 }).notNull(),
+  event: varchar("event", { length: 500 }).notNull(),
+  source: varchar("source", { length: 255 }),
+  statute: varchar("statute", { length: 255 }),
+  exhibitId: bigint("exhibitId", { mode: "number", unsigned: true }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 /** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */
 export const fcbaViolationLog = mysqlTable("fcbaViolationLog", {
   id: serial("id").primaryKey(),
