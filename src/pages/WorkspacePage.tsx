@@ -1,0 +1,102 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
+import { Download, Library, Search, TriangleAlert } from "lucide-react";
+import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
+
+type Section = { id: string; path: string; group: string; title: string; module: string | null; text: string };
+type Workspace = { build: string; title: string; compiled: string; pages: number; knownGaps: string[]; sections: Section[] };
+
+/** Platform modules named in the document's incorporation map, and where each one stands today. */
+const MODULES: { name: string; status: string; link?: string }[] = [
+  { name: "Evidence engine", status: "On the website and app: Billing error → Evidence log, Violation log, List of exhibits", link: "/portal/billing-error" },
+  { name: "Intake", status: "Not built yet (the current My intake page is the older form)" },
+  { name: "Dispute Center", status: "Not built yet" },
+  { name: "Proof of Service", status: "Not built yet" },
+  { name: "Audit", status: "Not built yet" },
+  { name: "Case-law bank", status: "Not built yet" },
+  { name: "The Operator", status: "Not built yet" },
+  { name: "Template revision", status: "Not built yet" },
+  { name: "Output contract", status: "Not built yet" },
+];
+
+const GROUP_ORDER = ["Workspace", "Setup", "Rules", "Stages", "References"];
+
+function count(text: string, q: string) {
+  if (!q) return 0;
+  let n = 0;
+  for (let i = text.toLowerCase().indexOf(q); i !== -1; i = text.toLowerCase().indexOf(q, i + q.length)) n++;
+  return n;
+}
+
+function Highlighted({ text, q }: { text: string; q: string }) {
+  if (!q) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"));
+  return <>{parts.map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : p))}</>;
+}
+
+/** The ICM workspace document, split into its files: read, search, download the original PDF. */
+export default function WorkspacePage() {
+  const [doc, setDoc] = useState<Workspace | null>(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState("build-header");
+
+  useEffect(() => {
+    fetch("/api/workspace", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setDoc)
+      .catch(() => setError("The workspace could not be loaded. Refresh the page to try again."));
+  }, []);
+
+  const q = query.trim().toLowerCase();
+  const hits = useMemo(() => new Map((doc?.sections ?? []).map((s) => [s.id, count(`${s.title}\n${s.text}`, q)])), [doc, q]);
+  const visible = (doc?.sections ?? []).filter((s) => !q || (hits.get(s.id) ?? 0) > 0);
+  const current = visible.find((s) => s.id === openId) ?? visible[0];
+
+  if (error) return <EmptyState title="Workspace unavailable" text={error} />;
+  if (!doc) return <LoadingPanel />;
+
+  return <>
+    <PageTitle
+      eyebrow={`WORKSPACE · BUILD ${doc.build}`}
+      title="The Litigation Counsel workspace"
+      description={`The full ${doc.pages}-page workspace document (compiled ${doc.compiled}), split into its ${doc.sections.length} files. Educational litigation-support material, not legal advice.`}
+      action={<a className="gold-button" href="/api/workspace/pdf"><Download />Original PDF</a>}
+    />
+
+    {doc.knownGaps.map((gap) => <p key={gap} className="workspace-gap"><TriangleAlert />{gap}</p>)}
+
+    <div className="workspace-doc">
+      <aside className="workspace-toc" aria-label="Workspace files">
+        <label className="workspace-search"><Search /><span className="visually-hidden">Search the workspace</span><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: DOFD, §1681i, Doctrine 3…" /></label>
+        {q && <p className="workspace-hits">{visible.length ? `${visible.reduce((n, s) => n + (hits.get(s.id) ?? 0), 0)} matches in ${visible.length} files` : "No matches"}</p>}
+        {GROUP_ORDER.map((group) => {
+          const items = visible.filter((s) => s.group === group);
+          if (!items.length) return null;
+          return <div key={group}>
+            <p className="overline">{group}</p>
+            {items.map((s) => <button key={s.id} type="button" className={s.id === current?.id ? "active" : ""} onClick={() => { setOpenId(s.id); if (window.innerWidth < 960) document.querySelector(".workspace-reader")?.scrollIntoView({ behavior: "smooth" }); }}>
+              <span>{s.title}</span>
+              <small>{s.path}{q ? ` · ${hits.get(s.id)}` : ""}</small>
+            </button>)}
+          </div>;
+        })}
+      </aside>
+
+      <article className="workspace-reader">
+        {current ? <>
+          <p className="overline">{current.path}{current.module ? ` · feeds ${current.module}` : ""}</p>
+          <h2>{current.title}</h2>
+          {current.text.split("\n\n").map((para, i) => <p key={i}><Highlighted text={para} q={q} /></p>)}
+        </> : <p>No file matches “{query}”.</p>}
+      </article>
+    </div>
+
+    <section className="learning-section">
+      <div className="section-heading"><div><p className="overline">INCORPORATION MAP</p><h2>Where each part lives on the platform</h2></div><Library /></div>
+      <ul className="workspace-modules">
+        {MODULES.map((m) => <li key={m.name}><strong>{m.name}</strong><span>{m.link ? <Link to={m.link}>{m.status}</Link> : m.status}</span></li>)}
+      </ul>
+    </section>
+  </>;
+}
