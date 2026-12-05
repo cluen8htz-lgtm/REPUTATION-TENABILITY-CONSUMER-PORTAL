@@ -754,3 +754,14 @@ label.wide textarea { width: 100%; }
 @media (max-width: 720px) {
   .evidence-case, .evidence-violation-form, .evidence-list { padding: 18px 16px; }
 }
+
+/* Intake module (questionnaire, extraction sheets) */
+.intake-section { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e3dccf; }
+.intake-section:first-of-type { border-top: 0; padding-top: 0; }
+.intake-section h3 { margin: 0 0 4px; font-size: 15px; }
+.intake-check { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-weight: 500; }
+.intake-check input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; }
+.intake-multi { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; margin: 0; padding: 10px 12px; border: 1px solid #e3dccf; border-radius: 6px; }
+.intake-multi legend { padding: 0 6px; font-size: 12px; font-weight: 700; }
+.intake-section .field-grid > label.wide { grid-column: 1 / -1; }
+.intake-section .field-grid { align-items: end; }

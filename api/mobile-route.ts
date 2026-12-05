@@ -27,6 +27,14 @@
  *   POST /api/mobile/audit/tradelines         tradeline fields → the audit
  *   PUT  /api/mobile/audit/tradelines/:id     tradeline fields → the audit
  *   DELETE /api/mobile/audit/tradelines/:id   → the audit
+ *   GET  /api/mobile/intake           → Intake module {questionnaire, sheetSections, params, sheets, flags, timeline, clocks, routes, …}
+ *   PUT  /api/mobile/intake/params            questionnaire values → the intake
+ *   POST /api/mobile/intake/sheets            {exhibitId?, title?, values} → the intake (201)
+ *   PUT  /api/mobile/intake/sheets/:id        {exhibitId?, title?, values} → the intake (clears the confirmation)
+ *   POST /api/mobile/intake/sheets/:id/confirm {confirmed} → the intake
+ *   DELETE /api/mobile/intake/sheets/:id      → the intake
+ *   POST /api/mobile/intake/events            {date, event, source?, statute?, exhibitId?} → the intake (201)
+ *   DELETE /api/mobile/intake/events/:id      → the intake
  *   PUT  /api/mobile/audit/identity           {bureau: consumer|experian|equifax|transunion, names, ssnLast4, dob, addresses} → the audit
  *   GET  /api/mobile/calls            → the client's collection-call log, newest first
  *   POST /api/mobile/calls            {collectorName, phoneNumber?, calledAt, direction, summary, notes?, consentAcknowledged: true}
@@ -56,6 +64,7 @@ import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
+import { EventInput, SheetInput, addEvent, confirmSheet, loadIntake, removeEvent, removeSheet, saveParams, saveSheet } from "./intake-router";
 import { IdentitySchema, TradelineSchema, loadAudit, removeTradeline, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 import { log } from "./lib/logger";
@@ -255,6 +264,34 @@ export function registerMobileRoutes(app: App) {
       }
     },
   );
+
+  // ── Intake module ──────────────────────────────────────────────────────
+  const intakeCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const body = c.req.method === "GET" || c.req.method === "DELETE" ? {} : await c.req.json().catch(() => ({}));
+    try {
+      await work(user.id, body);
+    } catch (error) {
+      if (error instanceof z.ZodError) return c.json({ error: error.issues[0]?.message ?? "Check the details." }, 400);
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+    return c.json(await loadIntake(user.id), created ? 201 : 200);
+  };
+  const idParam = (c: Context) => {
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown item." });
+    return id;
+  };
+  app.get("/api/mobile/intake", (c) => intakeCall(c, async () => {}));
+  app.put("/api/mobile/intake/params", (c) => intakeCall(c, (u, b) => saveParams(u, z.record(z.string(), z.unknown()).parse(b))));
+  app.post("/api/mobile/intake/sheets", (c) => intakeCall(c, (u, b) => saveSheet(u, null, SheetInput.parse(b)), true));
+  app.put("/api/mobile/intake/sheets/:id", (c) => intakeCall(c, (u, b) => saveSheet(u, idParam(c), SheetInput.parse(b))));
+  app.post("/api/mobile/intake/sheets/:id/confirm", (c) => intakeCall(c, (u, b) => confirmSheet(u, idParam(c), z.object({ confirmed: z.boolean() }).parse(b).confirmed)));
+  app.delete("/api/mobile/intake/sheets/:id", (c) => intakeCall(c, (u) => removeSheet(u, idParam(c))));
+  app.post("/api/mobile/intake/events", (c) => intakeCall(c, (u, b) => addEvent(u, EventInput.parse(b)), true));
+  app.delete("/api/mobile/intake/events/:id", (c) => intakeCall(c, (u) => removeEvent(u, idParam(c))));
 
   // ── Metro 2 audit ──────────────────────────────────────────────────────
   app.get("/api/mobile/audit", async (c) => {

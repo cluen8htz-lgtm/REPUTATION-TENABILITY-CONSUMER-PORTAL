@@ -4,6 +4,8 @@ import { useNavigate } from "react-router";
 import { SERVICE_AREAS, SERVICE_INTERESTS } from "@contracts/portal";
 import { trpc } from "@/providers/trpc";
 import { LoadingPanel, PageTitle } from "@/components/PortalComponents";
+import { Tabs } from "@/components/ModuleKit";
+import { IntakeModule, type IntakeTab } from "@/components/IntakeModule";
 
 type IntakeProfile = {
   phone: string | null;
@@ -16,11 +18,27 @@ type IntakeProfile = {
 
 type ContactPreference = "Email" | "Phone" | "Text" | "Secure message";
 
+type Tab = "contact" | IntakeTab;
+
+/** My intake: the contact form plus the workspace Intake module (questionnaire, extraction sheets, timeline, routing). */
 export default function IntakePage() {
   const { data, isLoading, error } = trpc.portal.dashboard.useQuery();
+  const intake = trpc.intake.load.useQuery();
+  const [tab, setTab] = useState<Tab>("contact");
   if (isLoading) return <LoadingPanel />;
   if (error) return <div className="error-panel">Your intake could not be loaded. Refresh the page or contact support.</div>;
-  return <IntakeForm profile={data?.profile} />;
+  const i = intake.data;
+  return <>
+    <PageTitle eyebrow="SECURE INTAKE · STAGE 01" title="Tell us what brings you here." description="Start with your contact details, then the case questionnaire. Make an extraction sheet for each document; the master timeline and routing build themselves. Do not enter a full Social Security number." />
+    <Tabs<Tab> value={tab} onChange={setTab} tabs={[
+      { value: "contact", label: "Contact" },
+      { value: "questionnaire", label: "Case questionnaire" },
+      { value: "sheets", label: "Extraction sheets", count: i?.sheets.length },
+      { value: "timeline", label: "Master timeline", count: i?.timeline.length },
+      { value: "routing", label: "Routing", count: i ? i.routes.filter((r) => r.urgent).length || undefined : undefined },
+    ]} />
+    {tab === "contact" ? <IntakeForm profile={data?.profile} /> : <IntakeModule tab={tab} />}
+  </>;
 }
 
 function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
@@ -52,7 +70,6 @@ function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
   }
 
   return <>
-    <PageTitle eyebrow="SECURE INTAKE" title="Tell us what brings you here." description="Start with what you know. You can save a draft and add source documents later. Do not enter a full Social Security number." />
     <form className="form-layout" onSubmit={(event) => { event.preventDefault(); save(true); }}>
       <section className="form-section"><div><span>01</span><h2>Contact and location</h2></div><div className="field-grid">
         <label>Phone number<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" autoComplete="tel" /></label>
