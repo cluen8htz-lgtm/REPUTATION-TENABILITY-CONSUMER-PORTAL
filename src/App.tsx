@@ -12,6 +12,7 @@ import CallsPage from "@/pages/CallsPage";
 import { ScannerPage } from "@/pages/ScannerPage";
 import LearningPage from "@/pages/LearningPage";
 import WorkspacePage from "@/pages/WorkspacePage";
+import AuditPage from "@/pages/AuditPage";
 import AdminPage from "@/pages/AdminPage";
 import FcbaPage from "@/pages/FcbaPage";
 import RepoPage from "@/pages/RepoPage";
@@ -34,6 +35,7 @@ export default function App() {
       <Route path="calls" element={<CallsPage />} />
       <Route path="scanner" element={<ScannerPage />} />
       <Route path="learn" element={<LearningPage />} />
+      <Route path="audit" element={<AuditPage />} />
       <Route path="workspace" element={<WorkspacePage />} />
       <Route path="admin" element={<AdminPage />} />
       <Route path="billing-error" element={<FcbaPage />} />

@@ -1,0 +1,220 @@
+/**
+ * AuditPage.tsx — Metro 2 credit-report audit (workspace SOP-FCRA-001): transcribe each tradeline per bureau,
+ * run the 12-flag matrix and the field-verdict rubric, and draft the § 1681s-2(a)(7) notice demands and bureau letters.
+ */
+import { useState, type FormEvent } from "react";
+import { ClipboardCopy, Download, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { trpc } from "@/providers/trpc";
+import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
+import { Notice, Tabs } from "@/components/ModuleKit";
+import { todayIso } from "@/lib/files";
+import { BUREAUS, BUREAU_LABEL, FLAG_TITLES, ROLES, ROLE_LABEL, escalation, type Bureau, type Role, type Tradeline } from "@contracts/metro2";
+
+type Tab = "tradelines" | "findings" | "verdicts" | "letters" | "identifiers" | "checklist";
+type NoticeState = { tone: "info" | "success" | "warn"; text: string } | null;
+
+const TEXT_FIELDS: { key: keyof Tradeline; label: string; hint?: string; wide?: boolean }[] = [
+  { key: "originalCreditor", label: "K1 Original creditor", hint: "As printed" },
+  { key: "accountStatus", label: "F17A Account status", hint: "e.g. Collection, Charge-off, 97" },
+  { key: "ecoa", label: "F37 ECOA / responsibility", hint: "1 Individual, 3 Authorized user…" },
+  { key: "ccc", label: "F20 Compliance code", hint: "XB, XH…" },
+  { key: "specialComment", label: "F19 Special comment / narrative" },
+  { key: "reportNumber", label: "Report number" },
+];
+const DATE_FIELDS: { key: keyof Tradeline; label: string }[] = [
+  { key: "reportDate", label: "Report date" },
+  { key: "dateOpened", label: "F10 Date opened" },
+  { key: "dofd", label: "F25 DOFD" },
+  { key: "dateClosed", label: "F26 Date closed" },
+  { key: "lastPayment", label: "F27 Last payment" },
+  { key: "dateReported", label: "F24 Date reported" },
+  { key: "balanceSince", label: "Balance unchanged since" },
+  { key: "firstReported", label: "First reported" },
+  { key: "onRecordUntil", label: "On record until" },
+  { key: "disputeDate", label: "Date you disputed it" },
+];
+const MONEY_FIELDS: { key: keyof Tradeline; label: string }[] = [
+  { key: "creditLimit", label: "F11 Credit limit" },
+  { key: "highCredit", label: "F12 High credit" },
+  { key: "currentBalance", label: "F21 Balance" },
+  { key: "pastDue", label: "F22 Past due" },
+];
+
+type Form = Record<string, string>;
+const blankForm = (): Form => ({ bureau: "experian", role: "original_creditor", furnisher: "", accountRoot: "" });
+
+function toForm(t: Tradeline): Form {
+  const f: Form = {};
+  for (const [k, v] of Object.entries(t)) if (v !== null && v !== undefined) f[k] = String(v);
+  return f;
+}
+
+function save(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function AuditPage() {
+  const utils = trpc.useUtils();
+  const data = trpc.audit.load.useQuery();
+  const [tab, setTab] = useState<Tab>("tradelines");
+  const [notice, setNotice] = useState<NoticeState>(null);
+  const [form, setForm] = useState<Form>(blankForm);
+  const [mailed, setMailed] = useState(todayIso());
+  const done = () => utils.audit.load.invalidate();
+  const saveLine = trpc.audit.saveTradeline.useMutation({
+    onSuccess: async () => { setNotice({ tone: "success", text: form.id ? "Tradeline updated. The audit re-ran." : "Tradeline added. The audit re-ran." }); setForm({ ...blankForm(), bureau: form.bureau, reportDate: form.reportDate ?? "", reportNumber: form.reportNumber ?? "" }); await done(); },
+    onError: (e) => setNotice({ tone: "warn", text: e.message }),
+  });
+  const removeLine = trpc.audit.removeTradeline.useMutation({ onSuccess: done });
+  const saveId = trpc.audit.saveIdentity.useMutation({
+    onSuccess: async () => { setNotice({ tone: "success", text: "Identifiers saved." }); await done(); },
+    onError: (e) => setNotice({ tone: "warn", text: e.message }),
+  });
+
+  const copy = async (text: string, what: string) => {
+    try { await navigator.clipboard.writeText(text); setNotice({ tone: "success", text: `${what} copied.` }); } catch { setNotice({ tone: "warn", text: "Copy was blocked by the browser. Use Download instead." }); }
+  };
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const num = (k: string) => (form[k] ? Number(String(form[k]).replace(/[$,\s]/g, "")) : null);
+    saveLine.mutate({
+      id: form.id ? Number(form.id) : null,
+      bureau: form.bureau as Bureau, role: form.role as Role, furnisher: form.furnisher, accountRoot: form.accountRoot,
+      ...Object.fromEntries(TEXT_FIELDS.map((f) => [f.key, form[f.key] || null])),
+      ...Object.fromEntries(DATE_FIELDS.map((f) => [f.key, form[f.key] || null])),
+      ...Object.fromEntries(MONEY_FIELDS.map((f) => [f.key, num(f.key)])),
+      paymentHistory: form.paymentHistory || null, excerpt: form.excerpt || null,
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  if (data.isLoading) return <LoadingPanel />;
+  if (!data.data) return <EmptyState title="Audit unavailable" text="The audit could not be loaded. Refresh the page to try again." />;
+  const a = data.data;
+  const label = new Map(a.tradelines.map((t) => [t.id, `${t.furnisher} …${t.accountRoot} (${BUREAU_LABEL[t.bureau]})`]));
+  const set = (k: string) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+
+  return <>
+    <PageTitle eyebrow="METRO 2 AUDIT · SOP-FCRA-001" title="Credit report audit" description="Transcribe each tradeline from each bureau's report. The audit runs the 12-flag cross-bureau matrix and the field-by-field rubric, quotes what you entered, and drafts a § 1681s-2(a)(7) notice demand per furnisher and one dispute letter per bureau for your review." />
+    {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+
+    <Tabs<Tab> value={tab} onChange={setTab} tabs={[
+      { value: "tradelines", label: "Tradelines", count: a.tradelines.length },
+      { value: "findings", label: "Defects", count: a.findings.length },
+      { value: "verdicts", label: "Field verdicts" },
+      { value: "letters", label: "Letters", count: a.letters.length },
+      { value: "identifiers", label: "Identifiers" },
+      { value: "checklist", label: "Checklist", count: a.qc.filter((x) => !x.ok).length },
+    ]} />
+
+    {tab === "tradelines" && <>
+      <form className="inset-form" onSubmit={submit}>
+        <h2>{form.id ? "Edit tradeline" : "Add a tradeline"}</h2>
+        <p className="muted-copy">One entry per account per bureau. Copy values exactly as printed; leave blanks blank. Dates: YYYY-MM-DD or YYYY-MM.</p>
+        <div className="field-grid three-columns">
+          <label>Bureau<select value={form.bureau} onChange={set("bureau")}>{BUREAUS.map((b) => <option key={b} value={b}>{BUREAU_LABEL[b]}</option>)}</select></label>
+          <label>Furnisher<input required maxLength={255} value={form.furnisher ?? ""} onChange={set("furnisher")} placeholder="e.g. LVNV Funding" /></label>
+          <label>Account (last digits)<input required maxLength={40} value={form.accountRoot ?? ""} onChange={set("accountRoot")} placeholder="…9363" /></label>
+          <label>Furnisher type<select value={form.role} onChange={set("role")}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>
+          {TEXT_FIELDS.map((f) => <label key={f.key}>{f.label}<input maxLength={255} value={form[f.key] ?? ""} placeholder={f.hint} onChange={set(f.key)} /></label>)}
+          {MONEY_FIELDS.map((f) => <label key={f.key}>{f.label}<input inputMode="numeric" value={form[f.key] ?? ""} placeholder="$" onChange={set(f.key)} /></label>)}
+          {DATE_FIELDS.map((f) => <label key={f.key}>{f.label}<input maxLength={10} value={form[f.key] ?? ""} placeholder="YYYY-MM-DD" onChange={set(f.key)} /></label>)}
+        </div>
+        <label className="wide">F18 Payment history (one month per entry)<textarea rows={2} maxLength={4000} value={form.paymentHistory ?? ""} onChange={set("paymentHistory")} placeholder="2023-12:30, 2024-01:60, 2024-02:90, 2024-04:150, 2024-05:CO" /></label>
+        <label className="wide">Quoted report wording (exact)<textarea rows={2} maxLength={4000} value={form.excerpt ?? ""} onChange={set("excerpt")} placeholder="Copy the tradeline's text from the report word for word." /></label>
+        <div className="form-actions">
+          {form.id && <button type="button" className="outline-button" onClick={() => setForm(blankForm())}><X />Cancel edit</button>}
+          <button className="gold-button" disabled={saveLine.isPending}>{form.id ? <Save /> : <Plus />}{saveLine.isPending ? "Saving…" : form.id ? "Save changes" : "Add tradeline"}</button>
+        </div>
+      </form>
+      {a.tradelines.length === 0 ? <EmptyState title="No tradelines yet" text="Start with every negative account on each bureau's report." /> :
+        <div className="evidence-table-wrap"><table className="evidence-table">
+          <thead><tr><th>Bureau</th><th>Account</th><th>Status</th><th>Balance</th><th>DOFD</th><th>Verdicts</th><th></th></tr></thead>
+          <tbody>{a.tradelines.map((t) => {
+            const v = a.verdicts.find((x) => x.tradelineId === t.id)!;
+            const bad = v.fields.filter((f) => f.verdict !== "COMPLIANT");
+            return <tr key={t.id}>
+              <td>{BUREAU_LABEL[t.bureau]}</td>
+              <td>{t.furnisher} …{t.accountRoot}<small className="evidence-statute">{ROLE_LABEL[t.role]}{t.originalCreditor ? ` · from ${t.originalCreditor}` : ""}</small></td>
+              <td>{t.accountStatus ?? "—"}</td>
+              <td>{t.currentBalance !== null && t.currentBalance !== undefined ? `$${t.currentBalance.toLocaleString()}` : "—"}</td>
+              <td>{t.dofd ?? "—"}</td>
+              <td>{bad.length ? <span className="audit-bad">{bad.length} issue{bad.length === 1 ? "" : "s"}</span> : <span className="audit-ok">Compliant</span>}</td>
+              <td className="audit-row-actions">
+                <button type="button" className="icon-button" aria-label="Edit tradeline" onClick={() => { setForm(toForm(t)); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil /></button>
+                <button type="button" className="icon-button danger" aria-label="Delete tradeline" onClick={() => { if (confirm("Delete this tradeline?")) removeLine.mutate({ id: t.id }); }}><Trash2 /></button>
+              </td>
+            </tr>;
+          })}</tbody>
+        </table></div>}
+    </>}
+
+    {tab === "findings" && <>
+      {a.findings.length === 0 ? <EmptyState title="No defects found yet" text="Add tradelines from at least two bureaus so the cross-bureau flags can run." /> :
+        <div className="evidence-table-wrap"><table className="evidence-table">
+          <thead><tr><th>Flag</th><th>Item</th><th>Bureau(s)</th><th>Field(s)</th><th>Defect (quoted)</th><th>Authority</th><th>Verdict</th></tr></thead>
+          <tbody>{a.findings.map((f, i) => <tr key={i}>
+            <td title={FLAG_TITLES[f.flag]}>#{f.flag}</td><td>{f.item}</td><td>{f.bureaus.map((b) => BUREAU_LABEL[b]).join(", ")}</td>
+            <td>{f.fields}</td><td>{f.defect}</td><td>{f.cite}</td><td><span className={`audit-verdict ${f.verdict.toLowerCase()}`}>{f.verdict}</span></td>
+          </tr>)}</tbody>
+        </table></div>}
+      <div className="form-actions">
+        <button type="button" className="outline-button" onClick={() => copy(a.defectTable, "Defect table")}><ClipboardCopy />Copy table</button>
+        <button type="button" className="outline-button" onClick={() => save("Metro2_Defect_Table.txt", a.defectTable)}><Download />Download .txt</button>
+      </div>
+    </>}
+
+    {tab === "verdicts" && (a.verdicts.length === 0 ? <EmptyState title="No tradelines yet" text="Add a tradeline to see its field-by-field verdicts." /> :
+      <div className="audit-verdicts">{a.verdicts.map((v) => <section key={v.tradelineId} className="inset-form">
+        <h2>{label.get(v.tradelineId)}{v.negative ? "" : " · not negative"}</h2>
+        <ul>{v.fields.map((f) => <li key={f.field}><span className={`audit-verdict ${f.verdict.toLowerCase()}`}>{f.verdict}</span><strong>{f.field}</strong> {f.note}{f.cite ? <small className="evidence-statute">{f.cite}</small> : null}</li>)}</ul>
+      </section>)}</div>)}
+
+    {tab === "letters" && <>
+      <section className="inset-form">
+        <h2>Mailing and escalation</h2>
+        <p className="muted-copy">Mail every letter the same day by certified mail, then log each one in Billing error → Proof of service. Escalation dates from the mail date:</p>
+        <label>Date mailed<input type="date" value={mailed} onChange={(e) => setMailed(e.target.value)} /></label>
+        <ul className="audit-escalation">{escalation(mailed || todayIso()).map((s) => <li key={s.day}><strong>Day {s.day} · {s.date}</strong> {s.action}</li>)}</ul>
+      </section>
+      {a.letters.length === 0 ? <EmptyState title="No letters yet" text="Letters are drafted for every negative tradeline you add." /> :
+        a.letters.map((l) => <section key={l.title} className="inset-form evidence-list">
+          <h2>{l.title}</h2>
+          <p className="muted-copy">{l.kind === "notice_demand" ? "One per furnisher per negative tradeline (Blocks 1–4)." : "One per bureau."} Fill every [BRACKET] and have it reviewed before mailing.</p>
+          <pre className="evidence-pre">{l.text}</pre>
+          <div className="form-actions">
+            <button type="button" className="outline-button" onClick={() => copy(l.text, "Letter")}><ClipboardCopy />Copy</button>
+            <button type="button" className="outline-button" onClick={() => save(`${todayIso()}_${l.to.replace(/\W+/g, "-")}_${l.kind}.txt`, l.text)}><Download />Download .txt</button>
+          </div>
+        </section>)}
+    </>}
+
+    {tab === "identifiers" && <div className="audit-ids">{(["consumer", ...BUREAUS] as const).map((b) => {
+      const cur = a.identities.find((i) => i.bureau === b);
+      return <form key={b} className="inset-form" onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        saveId.mutate({ bureau: b, names: String(f.get("names") ?? ""), ssnLast4: String(f.get("ssnLast4") ?? ""), dob: String(f.get("dob") ?? "") || null, addresses: String(f.get("addresses") ?? "") });
+      }}>
+        <h2>{b === "consumer" ? "Your true identifiers" : `What ${BUREAU_LABEL[b]} reports`}</h2>
+        <label>Names (one per line){<textarea name="names" rows={2} defaultValue={cur?.names ?? ""} />}</label>
+        <div className="field-grid three-columns">
+          <label>SSN last 4<input name="ssnLast4" inputMode="numeric" maxLength={4} defaultValue={cur?.ssnLast4 ?? ""} /></label>
+          <label>Date of birth<input name="dob" maxLength={10} placeholder="YYYY-MM-DD" defaultValue={cur?.dob ?? ""} /></label>
+        </div>
+        <label>{b === "consumer" ? "Mailing address (first line is used on letters)" : "Addresses (one per line)"}<textarea name="addresses" rows={2} defaultValue={cur?.addresses ?? ""} /></label>
+        <div className="form-actions"><button className="outline-button" disabled={saveId.isPending}><Save />Save</button></div>
+      </form>;
+    })}</div>}
+
+    {tab === "checklist" && <section className="inset-form">
+      <h2>Quality control before mailing</h2>
+      <ul className="audit-qc">{a.qc.map((x) => <li key={x.check} className={x.ok ? "ok" : "todo"}><strong>{x.ok ? "✓" : "•"} {x.check}</strong> {x.detail}</li>)}</ul>
+    </section>}
+
+    <p className="muted-copy">The audit applies fixed rules to what you transcribe; it does not read your report for you and can't confirm facts you haven't entered. Legal citations should be checked before filing. Educational litigation-support material, not legal advice. Reputation Tenability is not a law firm.</p>
+  </>;
+}

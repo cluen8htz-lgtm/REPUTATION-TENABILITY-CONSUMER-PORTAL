@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import {
+  audit, bureauLetters, defectTable, escalation, fieldVerdicts, isNegative, monthIndex, noticeDemandLetters, parsePaymentHistory,
+  qualityChecks, runFlags, statusCode, type Identity, type Tradeline,
+} from "../../contracts/metro2";
+
+const base = (t: Partial<Tradeline> & Pick<Tradeline, "id" | "bureau" | "furnisher" | "accountRoot">): Tradeline => ({ role: "original_creditor", ...t });
+
+// Modeled on the SOP's CAMPBELL case study.
+const dadeExp = base({ id: 1, bureau: "experian", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "30 days past due", paymentHistory: "2024-01:OK, 2024-02:OK, 2024-03:30, 2024-04:30", dofd: "2024-02-05", currentBalance: 800, excerpt: "30 days past due Mar 2024" , ecoa: "1" });
+const dadeEfx = base({ id: 2, bureau: "equifax", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "150 days past due", paymentHistory: "2024-01:150, 2024-02:OK", dofd: "2024-02-05", currentBalance: 800, ecoa: "1" });
+const creditOne = base({ id: 3, bureau: "experian", furnisher: "Credit One Bank", accountRoot: "4796", accountStatus: "Pays as agreed", paymentHistory: "2023-06:OK, 2023-07:OK, 2023-08:OK", currentBalance: 0, ecoa: "3 Authorized user" });
+const lvnv = base({ id: 4, bureau: "experian", furnisher: "LVNV Funding", accountRoot: "4796", role: "debt_buyer", originalCreditor: "CREDIT ONE AMERICAN EXPRESS", accountStatus: "Collection", dofd: "2023-10-18", currentBalance: 713, balanceSince: "2024-06-01", dateReported: "2026-10-01", ecoa: "1 Individual", lastPayment: "2025-01-10" });
+const jefferson = base({ id: 5, bureau: "experian", furnisher: "Jefferson Capital", accountRoot: "2112", role: "debt_buyer", accountStatus: "Closed", dofd: "2023-10-21", onRecordUntil: "2030-12", currentBalance: 2112, pastDue: 2112, dateOpened: "2025-12-12", firstReported: "2026-07" });
+const capOne = base({ id: 6, bureau: "equifax", furnisher: "Capital One", accountRoot: "8922", accountStatus: "Pays As Agreed", paymentHistory: "2020-04:60, 2020-05:90, 2020-06:120, 2020-07:150", currentBalance: 0, dateClosed: "2021-04-30", lastPayment: "2021-06-01" });
+
+describe("parsing", () => {
+  it("reads dates in report formats", () => {
+    expect(monthIndex("2024-02-05")).toBe(2024 * 12 + 1);
+    expect(monthIndex("02/2024")).toBe(2024 * 12 + 1);
+    expect(monthIndex("02/05/2024")).toBe(2024 * 12 + 1);
+    expect(monthIndex("02/24")).toBe(2024 * 12 + 1);
+    expect(monthIndex("soon")).toBeNull();
+  });
+
+  it("parses the payment grid and status wording", () => {
+    const g = parsePaymentHistory("2024-03:30, 01/2024 150; 2024-04:CO, 2024-05:ZZ");
+    expect(g.map((e) => [e.raw, e.code, e.level])).toEqual([["150", "5", 5], ["30", "1", 1], ["CO", "L", 7], ["ZZ", null, null]]);
+    expect(statusCode("Pays As Agreed")).toBe("11");
+    expect(statusCode("Collection")).toBe("93");
+    expect(statusCode("Paid collection")).toBe("62");
+    expect(statusCode("Charged off")).toBe("97");
+    expect(statusCode("97")).toBe("97");
+    expect(isNegative(creditOne)).toBe(false);
+    expect(isNegative(lvnv)).toBe(true);
+  });
+});
+
+describe("field verdicts (Phase 4)", () => {
+  const verdict = (t: Tradeline, field: string) => fieldVerdicts(t).find((v) => v.field === field);
+
+  it("flags a rating dated before the DOFD as IMPOSSIBLE", () => {
+    expect(verdict(dadeEfx, "F25 DOFD")!.verdict).toBe("IMPOSSIBLE");
+  });
+
+  it("flags a rating that jumps more than one step a month", () => {
+    const t = base({ id: 9, bureau: "experian", furnisher: "X", accountRoot: "1", paymentHistory: "2024-01:30, 2024-02:150" });
+    expect(verdict(t, "F18 Payment History")!.verdict).toBe("IMPOSSIBLE");
+  });
+
+  it("flags 'pays as agreed' with late marks, and a payment after closing", () => {
+    expect(verdict(capOne, "F17A vs F18")!.verdict).toBe("DEFECT");
+    expect(verdict(capOne, "F26/F27 Closed / Last Payment")!.verdict).toBe("DEFECT");
+  });
+
+  it("checks collection status, K1, cadence and purge date for a debt buyer", () => {
+    expect(verdict(jefferson, "F17A Account Status")!.verdict).toBe("DEFECT");
+    expect(verdict(jefferson, "K1 Original Creditor")!.verdict).toBe("MISSING");
+    expect(verdict(jefferson, "Cadence")!.verdict).toBe("DEFECT");
+    expect(verdict(jefferson, "Purge date")!.note).toContain("2030-10");
+    expect(verdict(lvnv, "K1 Original Creditor")!.verdict).toBe("DEFECT");
+    expect(verdict(lvnv, "F21 Current Balance")!.verdict).toBe("DEFECT");
+  });
+
+  it("marks a negative tradeline without a quoted excerpt [REQUIRES PROOF]", () => {
+    expect(verdict(dadeEfx, "Quoted excerpt")!.note).toMatch(/REQUIRES PROOF/);
+    expect(verdict(dadeExp, "Quoted excerpt")).toBeUndefined();
+  });
+
+  it("passes a clean current account", () => {
+    expect(fieldVerdicts(creditOne).every((v) => v.verdict === "COMPLIANT")).toBe(true);
+  });
+});
+
+describe("12-flag matrix (Phase 3)", () => {
+  const ids: Identity[] = [
+    { bureau: "consumer", names: "Dominique L Campbell", ssnLast4: "7531" },
+    { bureau: "experian", names: "Dominique L Campbell; DOPMINIQUE L CAMBELL", ssnLast4: "8531", addresses: "MIAMIMIAMI FL 33179" },
+    { bureau: "equifax", names: "Dominique L Campbell", ssnLast4: "7531" },
+  ];
+  const flags = runFlags([dadeExp, dadeEfx, creditOne, lvnv, jefferson, capOne], ids);
+  const has = (n: number, item?: RegExp) => flags.some((f) => f.flag === n && (!item || item.test(f.item)));
+
+  it("finds the case-study defects", () => {
+    expect(has(1, /Dade/)).toBe(true); // different F18 between bureaus
+    expect(has(3, /Credit One|Jefferson|LVNV|Capital One/)).toBe(true); // one bureau only
+    expect(has(4, /LVNV/)).toBe(true); // frozen balance
+    expect(has(5, /Dade/)).toBe(true); // rating before DOFD
+    expect(has(5, /Capital One/)).toBe(true); // pays as agreed with lates
+    expect(has(5, /LVNV/)).toBe(true); // buyer DOFD on a never-late OC account
+    expect(has(6, /LVNV/)).toBe(true); // OC $0 vs buyer balance
+    expect(has(7, /LVNV/)).toBe(true); // ECOA 1 on an authorized-user debt
+    expect(has(8, /LVNV/)).toBe(true); // merged K1 name
+    expect(has(9, /Capital One/)).toBe(true); // payment after closing
+    expect(has(9, /LVNV/)).toBe(true); // payment while balance frozen
+    expect(has(10, /Jefferson/)).toBe(true); // late purge date
+    expect(has(12, /Experian/)).toBe(true); // identifiers
+  });
+
+  it("quotes the transcribed values in each finding", () => {
+    const f = flags.find((x) => x.flag === 7)!;
+    expect(f.defect).toContain('"3 Authorized user"');
+    expect(f.defect).toContain('"1 Individual"');
+    const id = flags.find((x) => x.flag === 12)!;
+    expect(id.defect).toContain('SSN last 4 "8531"');
+    expect(id.defect).toContain('"DOPMINIQUE L CAMBELL"');
+    expect(id.defect).toContain('"MIAMIMIAMI FL 33179"');
+  });
+
+  it("flags stale dispute codes 45+ days after the dispute", () => {
+    const t = base({ id: 20, bureau: "equifax", furnisher: "LVNV Funding", accountRoot: "9363", role: "debt_buyer", originalCreditor: "Credit One Bank", accountStatus: "93", ccc: "XB", disputeDate: "2026-06-01", dateReported: "2026-10-01" });
+    expect(runFlags([t]).some((f) => f.flag === 11)).toBe(true);
+    expect(runFlags([{ ...t, ccc: "XH" }]).some((f) => f.flag === 11)).toBe(false);
+  });
+});
+
+describe("letters and checklists (Phases 5–8)", () => {
+  const lines = [dadeExp, dadeEfx, lvnv];
+  const findings = runFlags(lines);
+  const consumer = { name: "Dominique Campbell", address: "1 Main St, Miami, FL 33179", ssnLast4: "7531" };
+
+  it("writes one (a)(7) notice demand per furnisher per negative tradeline, with all four blocks", () => {
+    const letters = noticeDemandLetters(lines, findings, consumer, "2026-12-05");
+    expect(letters.map((l) => l.to)).toEqual(["Dade County FCU", "LVNV Funding"]);
+    const t = letters[0].text;
+    for (const block of ["BLOCK 1", "BLOCK 2", "BLOCK 3", "BLOCK 4"]) expect(t).toContain(block);
+    expect(t).toContain("prior to, or no later than 30 days after, furnishing the negative information");
+    expect(t).toContain("SSN: XXX-XX-7531");
+    expect(t).toContain('Experian: "30 days past due Mar 2024"');
+    expect(t).toContain("Equifax: [REQUIRES PROOF");
+    expect(t).toContain("Certified No. [CERTIFIED NUMBER");
+    expect(t).toContain("Not legal advice");
+  });
+
+  it("writes one dispute letter per bureau with numbered items", () => {
+    const letters = bureauLetters(lines, findings, {}, "2026-12-05");
+    expect(letters.map((l) => l.to)).toEqual(["Experian", "Equifax"]);
+    expect(letters[0].text).toContain("P.O. Box 4500");
+    expect(letters[0].text).toContain("1. Dade County FCU, account ending 0815");
+    expect(letters[0].text).toContain("§ 1681i(a)(7)");
+    expect(letters[0].text).toContain("[YOUR FULL LEGAL NAME]");
+  });
+
+  it("computes the escalation dates and the QC checklist", () => {
+    expect(escalation("2026-12-05").map((e) => e.date)).toEqual(["2026-12-05", "2027-01-04", "2027-01-05", "2027-01-19"]);
+    const qc = qualityChecks(lines, []);
+    expect(qc.find((x) => x.check.startsWith("Every negative"))!.ok).toBe(false);
+    expect(qc.find((x) => x.check.startsWith("Reports from two"))!.ok).toBe(true);
+  });
+
+  it("assembles the whole audit and the defect table", () => {
+    const a = audit(lines, [], consumer, "2026-12-05");
+    expect(a.letters.length).toBe(4);
+    expect(a.verdicts.length).toBe(3);
+    expect(defectTable(a.findings)).toContain("EXECUTIVE DEFECT TABLE");
+    expect(defectTable([])).toContain("(no defects found)");
+  });
+});

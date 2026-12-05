@@ -23,6 +23,11 @@
  *   DELETE /api/mobile/service/:id
  *   POST /api/mobile/service/:id/proof multipart: file, kind=delivery|receipt, docDate?
  *                                     → files the delivery confirmation (addendum) or return receipt (sub-exhibit)
+ *   GET  /api/mobile/audit            → Metro 2 audit {tradelines, identities, findings, verdicts, letters, qc, defectTable}
+ *   POST /api/mobile/audit/tradelines         tradeline fields → the audit
+ *   PUT  /api/mobile/audit/tradelines/:id     tradeline fields → the audit
+ *   DELETE /api/mobile/audit/tradelines/:id   → the audit
+ *   PUT  /api/mobile/audit/identity           {bureau: consumer|experian|equifax|transunion, names, ssnLast4, dob, addresses} → the audit
  *   GET  /api/mobile/calls            → the client's collection-call log, newest first
  *   POST /api/mobile/calls            {collectorName, phoneNumber?, calledAt, direction, summary, notes?, consentAcknowledged: true}
  *   PATCH  /api/mobile/calls/:id      edit name / number / date & time / summary / notes
@@ -51,6 +56,7 @@ import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
+import { IdentitySchema, TradelineSchema, loadAudit, removeTradeline, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 import { log } from "./lib/logger";
 import { redeemAppCode } from "./auth/app-handoff";
@@ -249,6 +255,48 @@ export function registerMobileRoutes(app: App) {
       }
     },
   );
+
+  // ── Metro 2 audit ──────────────────────────────────────────────────────
+  app.get("/api/mobile/audit", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    return c.json(await loadAudit(user.id));
+  });
+
+  const writeTradeline = async (c: Context, id: number | null) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = TradelineSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Check the tradeline details." }, 400);
+    try {
+      await saveTradeline(user.id, id, parsed.data);
+    } catch (error) {
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+    return c.json(await loadAudit(user.id), id ? 200 : 201);
+  };
+  app.post("/api/mobile/audit/tradelines", (c) => writeTradeline(c, null));
+  app.put("/api/mobile/audit/tradelines/:id", (c) => {
+    const id = Number(c.req.param("id"));
+    return Number.isInteger(id) && id > 0 ? writeTradeline(c, id) : c.json({ error: "Unknown tradeline." }, 400);
+  });
+  app.delete("/api/mobile/audit/tradelines/:id", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Unknown tradeline." }, 400);
+    await removeTradeline(user.id, id);
+    return c.json(await loadAudit(user.id));
+  });
+  app.put("/api/mobile/audit/identity", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = IdentitySchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Check the identifiers." }, 400);
+    await saveIdentity(user.id, parsed.data);
+    return c.json(await loadAudit(user.id));
+  });
 
   // ── Proof of Service (certified-mail register) ──────────────────────────
   const serviceError = (c: Context, error: unknown) => {

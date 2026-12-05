@@ -8,6 +8,7 @@ import {
   bigint,
   boolean,
   int,
+  uniqueIndex,
 } from "drizzle-orm/mysql-core";
 
 export const users = mysqlTable("users", {
@@ -196,6 +197,52 @@ export const serviceRegister = mysqlTable("serviceRegister", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
+
+/** Metro 2 audit (workspace SOP-FCRA-001): one row per tradeline per bureau, transcribed from the report. */
+export const m2Tradelines = mysqlTable("m2Tradelines", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  bureau: mysqlEnum("bureau", ["experian", "equifax", "transunion"]).notNull(),
+  furnisher: varchar("furnisher", { length: 255 }).notNull(),
+  accountRoot: varchar("accountRoot", { length: 40 }).notNull(),
+  role: mysqlEnum("role", ["original_creditor", "debt_buyer", "collector"]).default("original_creditor").notNull(),
+  originalCreditor: varchar("originalCreditor", { length: 255 }),
+  accountStatus: varchar("accountStatus", { length: 120 }),
+  paymentHistory: text("paymentHistory"),
+  specialComment: varchar("specialComment", { length: 255 }),
+  ccc: varchar("ccc", { length: 10 }),
+  creditLimit: int("creditLimit"),
+  highCredit: int("highCredit"),
+  currentBalance: int("currentBalance"),
+  pastDue: int("pastDue"),
+  dateOpened: varchar("dateOpened", { length: 10 }),
+  dofd: varchar("dofd", { length: 10 }),
+  dateClosed: varchar("dateClosed", { length: 10 }),
+  lastPayment: varchar("lastPayment", { length: 10 }),
+  dateReported: varchar("dateReported", { length: 10 }),
+  balanceSince: varchar("balanceSince", { length: 10 }),
+  firstReported: varchar("firstReported", { length: 10 }),
+  onRecordUntil: varchar("onRecordUntil", { length: 10 }),
+  disputeDate: varchar("disputeDate", { length: 10 }),
+  ecoa: varchar("ecoa", { length: 40 }),
+  excerpt: text("excerpt"),
+  reportDate: varchar("reportDate", { length: 10 }),
+  reportNumber: varchar("reportNumber", { length: 60 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+/** Identifier block for the audit: the client's true identifiers ("consumer") and what each bureau reports. */
+export const m2Identities = mysqlTable("m2Identities", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  bureau: mysqlEnum("bureau", ["consumer", "experian", "equifax", "transunion"]).notNull(),
+  names: text("names"),
+  ssnLast4: varchar("ssnLast4", { length: 4 }),
+  dob: varchar("dob", { length: 10 }),
+  addresses: text("addresses"),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (t) => [uniqueIndex("m2Identities_user_bureau").on(t.userId, t.bureau)]);
 
 /** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */
 export const fcbaViolationLog = mysqlTable("fcbaViolationLog", {

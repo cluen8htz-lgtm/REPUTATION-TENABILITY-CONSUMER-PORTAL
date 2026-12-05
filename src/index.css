@@ -649,6 +649,24 @@ select { appearance: auto; }
   .review-card-heading .outline-button, .review-card-footer .gold-button { width: 100%; }
 }
 
+/* Metro 2 audit */
+.audit-ok, .audit-bad { font-size: 11px; font-weight: 700; }
+.audit-ok { color: #2f5b36; }
+.audit-bad { color: #8a3d26; }
+.audit-row-actions { white-space: nowrap; }
+.audit-verdict { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 99px; font-size: 9px; font-weight: 700; letter-spacing: .05em; background: #dfeadf; color: #2f5b36; }
+.audit-verdict.defect { background: #f3e1d9; color: #7a3f2b; }
+.audit-verdict.impossible { background: #7a3f2b; color: #fff; }
+.audit-verdict.missing { background: #f1e7cf; color: #75592a; }
+.audit-verdicts { display: grid; gap: 14px; }
+.audit-verdicts ul, .audit-qc, .audit-escalation { margin: 0; padding: 0; list-style: none; }
+.audit-verdicts li, .audit-qc li, .audit-escalation li { padding: 7px 0; border-bottom: 1px solid #e3dccf; font-size: 12px; line-height: 1.6; }
+.audit-verdicts li small { display: block; }
+.audit-qc li.todo strong { color: #8a3d26; }
+.audit-qc li.ok strong { color: #2f5b36; }
+.audit-ids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 960px) { .audit-ids { grid-template-columns: 1fr; } }
+
 /* Proof of Service register */
 .pos-addons { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; border: 0; font-size: 11px; }
 .pos-addons legend { margin-bottom: 4px; font-size: 11px; }
