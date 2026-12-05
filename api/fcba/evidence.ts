@@ -9,6 +9,7 @@ import { getDb } from "../queries/connection";
 import { fcbaCaseInfo, fcbaStatements } from "@db/schema";
 import { exhibitLabel } from "@contracts/fcba-engine";
 import { addendumLabel, letterIndex, numberIndex, numberLabel, type ExhibitSeries } from "@contracts/evidence";
+import { subExhibitLabel } from "@contracts/service";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
@@ -34,13 +35,23 @@ async function withRetry<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Next designation for a new exhibit: the next letter or number, or the next addendum of a parent. */
-export function allocateExhibitLabel(userId: number, series: ExhibitSeries, parentId?: number | null) {
+export type ChildKind = "addendum" | "sub";
+
+/**
+ * Next designation for a new exhibit: the next letter or number, or a child of a parent exhibit —
+ * an addendum (Exhibit C-A1) or a sub-exhibit (Exhibit C-1, e.g. the certified return receipt for C).
+ */
+export function allocateExhibitLabel(userId: number, series: ExhibitSeries, parentId?: number | null, kind: ChildKind = "addendum") {
   return withRetry(() => getDb().transaction(async (tx) => {
     if (parentId) {
       const [parent] = await tx.select().from(fcbaStatements).where(and(eq(fcbaStatements.id, parentId), eq(fcbaStatements.userId, userId))).for("update");
       if (!parent) throw new TRPCError({ code: "NOT_FOUND", message: "The exhibit to attach this addendum to was not found." });
-      if (parent.parentId) throw new TRPCError({ code: "BAD_REQUEST", message: "Attach addenda to a main exhibit, not to another addendum." });
+      if (parent.parentId) throw new TRPCError({ code: "BAD_REQUEST", message: "Attach addenda and sub-exhibits to a main exhibit, not to another addendum." });
+      if (kind === "sub") {
+        const n = parent.subSeq + 1;
+        await tx.update(fcbaStatements).set({ subSeq: n }).where(eq(fcbaStatements.id, parent.id));
+        return { label: subExhibitLabel(parent.exhibitLabel, n), series: parent.series, parentId: parent.id };
+      }
       const n = parent.addendumSeq + 1;
       await tx.update(fcbaStatements).set({ addendumSeq: n }).where(eq(fcbaStatements.id, parent.id));
       return { label: addendumLabel(parent.exhibitLabel, n), series: parent.series, parentId: parent.id };

@@ -29,6 +29,13 @@
       "when": 1796358112150,
       "tag": "0003_evidence_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796499806140,
+      "tag": "0004_proof_of_service",
+      "breakpoints": true
     }
   ]
 }

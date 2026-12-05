@@ -87,7 +87,7 @@ export function listOfExhibits(caseInfo: { matter?: string | null; defendant?: s
   for (const e of top) {
     lines.push(`${e.exhibitLabel}: ${e.fileName} (${e.folder}${e.docDate ? `, dated ${e.docDate}` : ""})`);
     const subs = exhibits.filter((x) => x.parentId === e.id).sort((a, b) => a.exhibitLabel.localeCompare(b.exhibitLabel, "en", { numeric: true }));
-    for (const s of subs) lines.push(`    ${s.exhibitLabel} (addendum): ${s.fileName}${s.docDate ? `, dated ${s.docDate}` : ""}`);
+    for (const s of subs) lines.push(`    ${s.exhibitLabel} (${/-A\d+$/.test(s.exhibitLabel) ? "addendum" : "sub-exhibit"}): ${s.fileName}${s.docDate ? `, dated ${s.docDate}` : ""}`);
   }
   if (!top.length) lines.push("(no exhibits filed yet)");
   return lines.join("\n");

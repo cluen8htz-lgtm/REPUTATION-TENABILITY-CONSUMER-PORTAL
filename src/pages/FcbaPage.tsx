@@ -17,8 +17,9 @@ import { EXHIBIT_CATEGORIES, FCBA_RULES } from "@contracts/fcba";
 import { EMPTY_FACTS, complianceScore, disputeWindowCloses, evaluateStatement, type StatementFacts } from "@contracts/fcba-engine";
 import { FILING_STATUSES, FILING_STATUS_LABEL, filedAt, type FilingStatus } from "@contracts/evidence";
 import { CaseCard, EvidenceLog, ListOfExhibitsPanel, ViolationLogPanel, type EvidenceRow } from "@/components/EvidenceEngine";
+import { ProofOfServicePanel } from "@/components/ProofOfService";
 
-type Tab = "exhibits" | "evidence" | "vlog" | "list" | "map" | "disputes";
+type Tab = "exhibits" | "evidence" | "vlog" | "list" | "service" | "map" | "disputes";
 type NoticeType = "billing_error" | "noncompliance_notice" | "arbitration_demand";
 
 export default function FcbaPage() {
@@ -30,6 +31,7 @@ export default function FcbaPage() {
   const timeline = trpc.fcba.timeline.useQuery();
   const caseInfo = trpc.fcba.caseInfo.useQuery();
   const vlog = trpc.fcba.violationLog.useQuery();
+  const register = trpc.service.register.useQuery();
   const [tab, setTab] = useState<Tab>("exhibits");
   const [notice, setNotice] = useState<{ tone: "info" | "success" | "warn"; text: string } | null>(null);
   const [reviewId, setReviewId] = useState<number | null>(null);
@@ -62,6 +64,7 @@ export default function FcbaPage() {
       { value: "evidence", label: "Evidence log", count: stmts.length },
       { value: "vlog", label: "Violation log", count: vlog.data?.length ?? 0 },
       { value: "list", label: "List of exhibits" },
+      { value: "service", label: "Proof of service", count: register.data?.entries.length ?? 0 },
       { value: "map", label: "Rule findings", count: hits.length },
       { value: "disputes", label: "Disputes & letters", count: disputes.data?.length ?? 0 },
     ]} />
@@ -69,6 +72,7 @@ export default function FcbaPage() {
     {tab === "evidence" && <EvidenceLog rows={stmts as EvidenceRow[]} onNotice={setNotice} />}
     {tab === "vlog" && <ViolationLogPanel exhibits={stmts as EvidenceRow[]} defendant={caseInfo.data?.defendant ?? ""} onNotice={setNotice} />}
     {tab === "list" && <ListOfExhibitsPanel onNotice={setNotice} />}
+    {tab === "service" && <ProofOfServicePanel exhibits={stmts} onNotice={setNotice} />}
 
     {tab === "exhibits" && <>
       <UploadPanel exhibits={stmts} onDone={async (message, id, analyzable) => {
