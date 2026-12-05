@@ -16,6 +16,7 @@ import { REQUEST_ID_HEADER, runWithRequestId } from "./lib/requestcontext";
 import { registerFileRoutes } from "./files-route";
 import { registerGoogleRoutes } from "./auth/google";
 import { registerMobileRoutes } from "./mobile-route";
+import { registerWorkspaceRoutes } from "./workspace-route";
 import { usingDevSecret } from "./lib/env";
 
 const app = new Hono<{ Bindings: HttpBindings }>();
@@ -124,6 +125,7 @@ app.get("/api/health", (c) => c.json({ ok: true, ts: Date.now() }));
 registerFileRoutes(app);
 registerGoogleRoutes(app);
 registerMobileRoutes(app);
+registerWorkspaceRoutes(app);
 registerVoiceRoutes(app);
 app.use("/api/trpc/*", async (c) => {
   return fetchRequestHandler({

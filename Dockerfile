@@ -13,6 +13,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --legacy-peer-deps && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY prompts ./prompts
+COPY content ./content
 COPY db/migrations ./db/migrations
 RUN mkdir -p /data/uploads && chown -R node:node /data /app
 USER node

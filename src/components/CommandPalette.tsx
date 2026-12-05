@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { BookOpen, BriefcaseBusiness, CalendarPlus, Car, Download, FileText, LayoutDashboard, PhoneCall, ScanLine, TriangleAlert, UserRound } from "lucide-react";
+import { BookOpen, Library, BriefcaseBusiness, CalendarPlus, Car, Download, FileText, LayoutDashboard, PhoneCall, ScanLine, TriangleAlert, UserRound } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 
 const PAGES = [
@@ -13,6 +13,7 @@ const PAGES = [
   { to: "/portal/scanner", label: "Scanner", icon: ScanLine },
   { to: "/portal/intake", label: "My intake", icon: UserRound },
   { to: "/portal/learn", label: "Learn", icon: BookOpen },
+  { to: "/portal/workspace", label: "Workspace", icon: Library },
 ];
 
 /** ⌘K / Ctrl+K quick navigation and actions. */
