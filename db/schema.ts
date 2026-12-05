@@ -277,6 +277,46 @@ export const intakeEvents = mysqlTable("intakeEvents", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+/** Dispute Center (Stage 03): one dispute per account, with its field-level items and the 1099 cross-check data. */
+export const disputeCases = mysqlTable("disputeCases", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  furnisher: varchar("furnisher", { length: 255 }).notNull(),
+  furnisherAddress: text("furnisherAddress"),
+  accountLast4: varchar("accountLast4", { length: 40 }).notNull(),
+  playbook: mysqlEnum("playbook", ["late_payments", "charge_off", "foreclosure", "collection", "other"]).default("late_payments").notNull(),
+  items: text("items").notNull(),
+  reportPulledDate: varchar("reportPulledDate", { length: 10 }),
+  dofd: varchar("dofd", { length: 10 }),
+  reportedBalance: int("reportedBalance"),
+  form1099: mysqlEnum("form1099", ["none", "1099-C", "1099-A"]),
+  form1099Date: varchar("form1099Date", { length: 10 }),
+  form1099Amount: int("form1099Amount"),
+  exhibitIds: text("exhibitIds"),
+  acceptedKeys: text("acceptedKeys"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+/** One letter in a dispute: a bureau packet, the furnisher direct dispute, or an escalation. */
+export const disputeRounds = mysqlTable("disputeRounds", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  disputeId: bigint("disputeId", { mode: "number", unsigned: true }).notNull(),
+  kind: mysqlEnum("kind", ["bureau", "furnisher_direct", "escalation"]).notNull(),
+  bureau: mysqlEnum("bureau", ["experian", "equifax", "transunion"]),
+  approved: boolean("approved").default(false).notNull(),
+  serviceEntryId: bigint("serviceEntryId", { mode: "number", unsigned: true }),
+  mailedDate: varchar("mailedDate", { length: 10 }),
+  deliveredDate: varchar("deliveredDate", { length: 10 }),
+  extended: boolean("extended").default(false).notNull(),
+  result: mysqlEnum("result", ["pending", "deleted", "corrected", "verified", "no_response", "frivolous"]).default("pending").notNull(),
+  resultDate: varchar("resultDate", { length: 10 }),
+  noticesProduced: boolean("noticesProduced").default(false).notNull(),
+  docsProduced: boolean("docsProduced").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 /** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */
 export const fcbaViolationLog = mysqlTable("fcbaViolationLog", {
   id: serial("id").primaryKey(),

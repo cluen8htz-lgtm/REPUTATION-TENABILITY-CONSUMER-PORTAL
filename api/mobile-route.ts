@@ -27,6 +27,14 @@
  *   POST /api/mobile/audit/tradelines         tradeline fields → the audit
  *   PUT  /api/mobile/audit/tradelines/:id     tradeline fields → the audit
  *   DELETE /api/mobile/audit/tradelines/:id   → the audit
+ *   GET  /api/mobile/disputes         → Dispute Center {disputes (rounds, letters, gate, suggestions), fields, playbooks, results, exhibits, service}
+ *   POST /api/mobile/disputes                 dispute fields → the Dispute Center (201; creates the three bureau packets)
+ *   PUT  /api/mobile/disputes/:id             dispute fields → the Dispute Center
+ *   DELETE /api/mobile/disputes/:id           → the Dispute Center
+ *   POST /api/mobile/disputes/:id/rounds      {kind: furnisher_direct|escalation} → the Dispute Center (201; bureau-first enforced)
+ *   PATCH /api/mobile/disputes/rounds/:id     {approved, serviceEntryId, mailedDate, deliveredDate, extended, result, …} → the Dispute Center
+ *   DELETE /api/mobile/disputes/rounds/:id    → the Dispute Center
+ *   POST /api/mobile/disputes/:id/violations  {key} → the Dispute Center (adds the row to the violation log)
  *   GET  /api/mobile/intake           → Intake module {questionnaire, sheetSections, params, sheets, flags, timeline, clocks, routes, …}
  *   PUT  /api/mobile/intake/params            questionnaire values → the intake
  *   POST /api/mobile/intake/sheets            {exhibitId?, title?, values} → the intake (201)
@@ -64,6 +72,7 @@ import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
+import { DisputeInput, RoundPatch, acceptViolation, addRound, loadDisputes, removeDispute, removeRound, saveDispute, updateRound } from "./dispute-router";
 import { EventInput, SheetInput, addEvent, confirmSheet, loadIntake, removeEvent, removeSheet, saveParams, saveSheet } from "./intake-router";
 import { IdentitySchema, TradelineSchema, loadAudit, removeTradeline, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
@@ -292,6 +301,29 @@ export function registerMobileRoutes(app: App) {
   app.delete("/api/mobile/intake/sheets/:id", (c) => intakeCall(c, (u) => removeSheet(u, idParam(c))));
   app.post("/api/mobile/intake/events", (c) => intakeCall(c, (u, b) => addEvent(u, EventInput.parse(b)), true));
   app.delete("/api/mobile/intake/events/:id", (c) => intakeCall(c, (u) => removeEvent(u, idParam(c))));
+
+  // ── Dispute Center ─────────────────────────────────────────────────────
+  const disputeCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const body = c.req.method === "GET" || c.req.method === "DELETE" ? {} : await c.req.json().catch(() => ({}));
+    try {
+      await work(user.id, body);
+    } catch (error) {
+      if (error instanceof z.ZodError) return c.json({ error: error.issues[0]?.message ?? "Check the details." }, 400);
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+    return c.json(await loadDisputes(user.id), created ? 201 : 200);
+  };
+  app.get("/api/mobile/disputes", (c) => disputeCall(c, async () => {}));
+  app.post("/api/mobile/disputes", (c) => disputeCall(c, (u, b) => saveDispute(u, null, DisputeInput.parse(b)), true));
+  app.patch("/api/mobile/disputes/rounds/:id", (c) => disputeCall(c, (u, b) => updateRound(u, idParam(c), RoundPatch.parse(b))));
+  app.delete("/api/mobile/disputes/rounds/:id", (c) => disputeCall(c, (u) => removeRound(u, idParam(c))));
+  app.put("/api/mobile/disputes/:id", (c) => disputeCall(c, (u, b) => saveDispute(u, idParam(c), DisputeInput.parse(b))));
+  app.delete("/api/mobile/disputes/:id", (c) => disputeCall(c, (u) => removeDispute(u, idParam(c))));
+  app.post("/api/mobile/disputes/:id/rounds", (c) => disputeCall(c, (u, b) => addRound(u, idParam(c), z.object({ kind: z.enum(["furnisher_direct", "escalation"]) }).parse(b).kind), true));
+  app.post("/api/mobile/disputes/:id/violations", (c) => disputeCall(c, (u, b) => acceptViolation(u, idParam(c), z.object({ key: z.string().max(80) }).parse(b).key)));
 
   // ── Metro 2 audit ──────────────────────────────────────────────────────
   app.get("/api/mobile/audit", async (c) => {

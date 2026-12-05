@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { bureauGate, crossCheck1099, letterFor, nextStep, roundClock, suggestions, vagueItems, type Dispute, type Round } from "@contracts/disputes";
+
+const dispute = (over: Partial<Dispute> = {}): Dispute => ({
+  id: 1, furnisher: "Dade County FCU", accountLast4: "0815", playbook: "late_payments", reportPulledDate: "2026-11-01",
+  items: [{ field: "Payment History Profile (18)", reported: "30 in Mar 2024", correct: "OK in Mar 2024", why: "Paid on time; bank statement shows the payment cleared 2024-03-02." }],
+  form1099: null, form1099Date: null, form1099Amount: null, reportedBalance: null, dofd: null, furnisherAddress: null, acceptedKeys: [], ...over,
+});
+let next = 1;
+const round = (over: Partial<Round>): Round => ({ id: next++, kind: "bureau", bureau: null, approved: true, mailedDate: null, deliveredDate: null, extended: false, result: "pending", resultDate: null, noticesProduced: false, docsProduced: false, ...over });
+const bureaus = (over: Partial<Round> = {}) => (["experian", "equifax", "transunion"] as const).map((b) => round({ bureau: b, ...over }));
+const TODAY = "2026-12-20";
+
+describe("clocks", () => {
+  it("starts on delivery: bureau 30 (+15), furnisher 30", () => {
+    expect(roundClock(round({ deliveredDate: "2026-11-05" })).deadline).toBe("2026-12-05");
+    expect(roundClock(round({ deliveredDate: "2026-11-05", extended: true })).deadline).toBe("2026-12-20");
+    expect(roundClock(round({ kind: "furnisher_direct", deliveredDate: "2026-11-05" })).basis).toMatch(/1022\.43/);
+    expect(roundClock(round({ mailedDate: "2026-11-01" })).deadline).toBeNull();
+  });
+});
+
+describe("Doctrine 1 gate and Doctrine 2 specificity", () => {
+  it("stays closed until all three bureaus answered or ran out of time", () => {
+    const d = dispute();
+    expect(bureauGate(d, bureaus(), TODAY).missing).toHaveLength(3);
+    const rs = bureaus({ mailedDate: "2026-11-02", deliveredDate: "2026-11-05", result: "verified", resultDate: "2026-11-30" });
+    expect(bureauGate(d, rs, TODAY).open).toBe(true);
+    rs[2].result = "pending";
+    rs[2].deliveredDate = "2026-12-01";
+    expect(bureauGate(d, rs, TODAY).open).toBe(false);
+    rs[2].deliveredDate = "2026-11-10"; // clock ran out on 2026-12-10 → silence counts as the result
+    expect(bureauGate(d, rs, TODAY).open).toBe(true);
+    expect(bureauGate(dispute({ reportPulledDate: null }), rs, TODAY).open).toBe(false);
+  });
+  it("rejects vague items", () => {
+    expect(vagueItems(dispute({ items: [] }))[0]).toMatch(/at least one/);
+    expect(vagueItems(dispute({ items: [{ field: "DOFD (25)", reported: "", correct: "2023-01-05", why: "" }] }))[0]).toMatch(/reported, why/);
+    expect(vagueItems(dispute())).toEqual([]);
+  });
+});
+
+describe("violation suggestions", () => {
+  it("bureau verified or late, furnisher verified without notices or silent", () => {
+    const rs = [
+      round({ bureau: "experian", mailedDate: "2026-10-01", deliveredDate: "2026-10-05", result: "verified", resultDate: "2026-10-20" }),
+      round({ bureau: "equifax", mailedDate: "2026-10-01", deliveredDate: "2026-10-05" }),
+      round({ kind: "furnisher_direct", mailedDate: "2026-11-01", deliveredDate: "2026-11-04", result: "verified", resultDate: "2026-11-25" }),
+      round({ kind: "escalation", mailedDate: "2026-11-10", deliveredDate: "2026-11-12" }),
+    ];
+    const s = suggestions(dispute(), rs, TODAY);
+    const statutes = s.map((x) => x.statute);
+    expect(statutes.filter((x) => x === "15 U.S.C. § 1681i(a)(1)(A)")).toHaveLength(2); // Experian verified + Equifax late
+    expect(statutes).toContain("15 U.S.C. § 1681e(b)");
+    expect(statutes).toContain("15 U.S.C. § 1681s-2(a)(7)");
+    expect(statutes).toContain("15 U.S.C. § 1681s-2(b)"); // verified without records, and escalation silence
+    expect(new Set(s.map((x) => x.key)).size).toBe(s.length);
+    expect(suggestions(dispute(), [round({ kind: "furnisher_direct", result: "verified", noticesProduced: true, docsProduced: true })], TODAY)).toEqual([]);
+  });
+  it("cross-checks the 1099-C", () => {
+    const d = dispute({ playbook: "charge_off", form1099: "1099-C", form1099Date: "2023-01-10", form1099Amount: 700, reportedBalance: 713, dofd: "2023-06-01" });
+    const r = crossCheck1099(d);
+    expect(r.suggestions.map((x) => x.key)).toEqual(["1099-dofd", "1099-balance"]);
+    expect(r.notes.join(" ")).toMatch(/2030-06-01.*2030-11-28/);
+    expect(crossCheck1099(dispute({ playbook: "charge_off" })).notes.join(" ")).toMatch(/No 1099-C/);
+    expect(suggestions(dispute({ playbook: "charge_off" }), [round({ kind: "furnisher_direct", result: "verified", noticesProduced: true, docsProduced: true })], TODAY).map((x) => x.statute)).toEqual(["15 U.S.C. § 1681s-2(a)(1)(A)"]);
+  });
+});
+
+describe("letters and next step", () => {
+  const c = { name: "Dominique L Campbell", address: "1 Main St, Miami, FL 33179", ssnLast4: "7531" };
+  it("drafts the bureau packet, the playbook demand and the escalation", () => {
+    const rs = bureaus({ mailedDate: "2026-11-02", deliveredDate: "2026-11-05", result: "verified", resultDate: "2026-11-30", trackingNumber: "9589071052700000000001" });
+    const b = letterFor(dispute(), rs[0], rs, c, ["Exhibit A — Experian report"], "2026-12-01");
+    expect(b).toMatch(/P\.O\. Box 4500[\s\S]*Payment History Profile \(18\): reported as "30 in Mar 2024"[\s\S]*Exhibit A — Experian report[\s\S]*9589071052700000000001/);
+    const f = round({ kind: "furnisher_direct" });
+    const fl = letterFor(dispute({ playbook: "collection" }), f, [...rs, f], c, [], "2026-12-01");
+    expect(fl).toMatch(/Experian: disputed 2026-11-02; result: Verified/);
+    expect(fl).toMatch(/K1 original-creditor segment/);
+    expect(fl).toMatch(/Novak/);
+    expect(fl).toMatch(/\[CERTIFIED NUMBER\]/);
+    const e = round({ kind: "escalation" });
+    expect(letterFor(dispute(), e, [...rs, { ...f, mailedDate: "2026-12-02", result: "verified" }, e], c, [], "2026-12-20")).toMatch(/without the § 1681s-2\(a\)\(7\) notices/);
+  });
+  it("walks the Doctrine 1 order", () => {
+    expect(nextStep(dispute({ items: [] }), bureaus(), TODAY)).toMatch(/at least one/);
+    expect(nextStep(dispute(), bureaus({ approved: false }), TODAY)).toMatch(/approve the Experian packet/);
+    const done = bureaus({ mailedDate: "2026-11-02", deliveredDate: "2026-11-05", result: "verified", resultDate: "2026-11-30" });
+    expect(nextStep(dispute(), done, TODAY)).toMatch(/Start the furnisher direct dispute/);
+    expect(nextStep(dispute(), [...done, round({ kind: "furnisher_direct", mailedDate: "2026-12-01", deliveredDate: "2026-12-03" })], TODAY)).toMatch(/until 2027-01-02/);
+    expect(nextStep(dispute(), [...done, round({ kind: "furnisher_direct", mailedDate: "2026-11-01", deliveredDate: "2026-11-03", result: "verified" })], TODAY)).toMatch(/escalation letter/);
+    expect(nextStep(dispute(), bureaus({ mailedDate: "2026-11-02", result: "deleted" }), TODAY)).toMatch(/corrected or deleted/);
+  });
+});
