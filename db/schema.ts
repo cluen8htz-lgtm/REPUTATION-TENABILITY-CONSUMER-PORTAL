@@ -317,6 +317,28 @@ export const disputeRounds = mysqlTable("disputeRounds", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+/** Case-law bank (Stage 09): one 8-part dissection per opinion. Append-only once reviewed (Doctrine 11). */
+export const caselawEntries = mysqlTable("caselawEntries", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  data: text("data").notNull(),
+  reviewed: boolean("reviewed").default(false).notNull(),
+  reviewedAt: timestamp("reviewedAt"),
+  supersedesId: bigint("supersedesId", { mode: "number", unsigned: true }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+/** A precedent attached to an Evidence Log row (the PRECEDENT ATTACHED block). */
+export const caselawUses = mysqlTable("caselawUses", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  entryId: bigint("entryId", { mode: "number", unsigned: true }).notNull(),
+  quoteIndex: int("quoteIndex").default(0).notNull(),
+  exhibitId: bigint("exhibitId", { mode: "number", unsigned: true }).notNull(),
+  because: text("because").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 /** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */
 export const fcbaViolationLog = mysqlTable("fcbaViolationLog", {
   id: serial("id").primaryKey(),

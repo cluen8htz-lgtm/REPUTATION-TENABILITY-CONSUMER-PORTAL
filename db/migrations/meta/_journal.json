@@ -57,6 +57,13 @@
       "when": 1796505264239,
       "tag": "0007_dispute_center",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1796506447424,
+      "tag": "0008_caselaw_bank",
+      "breakpoints": true
     }
   ]
 }

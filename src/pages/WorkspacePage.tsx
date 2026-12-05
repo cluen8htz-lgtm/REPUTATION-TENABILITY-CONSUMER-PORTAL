@@ -13,7 +13,7 @@ const MODULES: { name: string; status: string; link?: string }[] = [
   { name: "Dispute Center", status: "On the website and app: bureau-first packets, furnisher escalation by playbook, 30-day clocks, violation rows", link: "/portal/disputes" },
   { name: "Proof of Service", status: "On the website and app: Billing error → Proof of service (certified-mail register)", link: "/portal/billing-error" },
   { name: "Audit", status: "On the website and app: Credit report audit (12-flag Metro 2 matrix, field verdicts, letters)", link: "/portal/audit" },
-  { name: "Case-law bank", status: "Not built yet" },
+  { name: "Case-law bank", status: "On the website and app: 8-part entries, review gate, append-only corrections, binding weight by state, retrieval, PRECEDENT ATTACHED blocks", link: "/portal/caselaw" },
   { name: "The Operator", status: "Not built yet" },
   { name: "Template revision", status: "Not built yet" },
   { name: "Output contract", status: "Not built yet" },
