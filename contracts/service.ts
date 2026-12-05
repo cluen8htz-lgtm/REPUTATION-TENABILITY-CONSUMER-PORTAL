@@ -1,0 +1,156 @@
+/**
+ * service.ts — Proof of Service (workspace Stage 10, certified mail & service tracker). Pure; shared by server and browser.
+ *
+ *   - Service-of-Process Register: Letter | Addressee | Tracking # | Date mailed | Service type | Linked exhibit.
+ *   - Status ladder: Label created → USPS in possession → In transit → Delivered → Return receipt received,
+ *     plus exceptions (held, notice left, returned, no such number) that need a re-mail.
+ *   - Untracked = unserved: a letter only counts as served once delivery is recorded.
+ *   - The certified number is transposed onto the letter as a service block.
+ *   - On delivery the letter's response clock starts (estimates; confirm with an attorney).
+ */
+export const SERVICE_STATUSES = ["label_created", "in_possession", "in_transit", "delivered", "return_receipt", "held", "notice_left", "returned", "no_such_number"] as const;
+export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
+
+export const SERVICE_STATUS_LABEL: Record<ServiceStatus, string> = {
+  label_created: "Label created",
+  in_possession: "USPS in possession",
+  in_transit: "In transit",
+  delivered: "Delivered",
+  return_receipt: "Return receipt received",
+  held: "Held at post office",
+  notice_left: "Notice left",
+  returned: "Returned to sender",
+  no_such_number: "No such number",
+};
+
+export const EXCEPTION_STATUSES: readonly ServiceStatus[] = ["held", "notice_left", "returned", "no_such_number"];
+export const isException = (s: ServiceStatus) => EXCEPTION_STATUSES.includes(s);
+export const isServed = (s: ServiceStatus) => s === "delivered" || s === "return_receipt";
+
+export const EXCEPTION_FIX: Record<string, string> = {
+  held: "Ask the post office to deliver it, or re-mail with a new certified label and add the new number here.",
+  notice_left: "The addressee has not picked it up. Watch for 15 days; if it comes back, re-mail with a new certified label.",
+  returned: "Re-mail to a verified address with a new certified label, add the new number here, and keep the returned envelope as evidence.",
+  no_such_number: "Check the number against your receipt (PS Form 3800). If it is right, ask USPS; otherwise correct it here.",
+};
+
+export const SERVICE_ADDONS = ["return_receipt", "restricted_delivery", "adult_signature"] as const;
+export type ServiceAddon = (typeof SERVICE_ADDONS)[number];
+export const SERVICE_ADDON_LABEL: Record<ServiceAddon, string> = {
+  return_receipt: "Return Receipt (PS 3811)",
+  restricted_delivery: "Restricted Delivery",
+  adult_signature: "Adult Signature",
+};
+
+export const LETTER_TYPES = ["fcba_billing_error", "fcra_bureau", "furnisher_direct", "ucc_9210", "fl_77211", "fdcpa_validation", "other"] as const;
+export type LetterType = (typeof LETTER_TYPES)[number];
+export const LETTER_TYPE_LABEL: Record<LetterType, string> = {
+  fcba_billing_error: "FCBA billing-error notice (§1026.13)",
+  fcra_bureau: "FCRA bureau dispute (§1681i)",
+  furnisher_direct: "Furnisher direct dispute (§1681s-2(a)(8))",
+  ucc_9210: "UCC §9-210 demand",
+  fl_77211: "Florida §772.11 pre-suit notice",
+  fdcpa_validation: "FDCPA validation request (§1692g)",
+  other: "Other letter",
+};
+
+/** Digits only ("9589 0710 5270 …" → "95890710…"). */
+export const normalizeTracking = (s: string) => s.replace(/\D/g, "");
+
+/** "9589 0710 5270 3758 1565 69" — USPS print grouping. */
+export const formatTracking = (digits: string) => digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+
+/** USPS mod-10 check digit (weights 3,1 from the right, check digit excluded). True for real 20–22 digit numbers. */
+export function trackingCheckDigitOk(raw: string): boolean {
+  const n = normalizeTracking(raw);
+  if (n.length < 20 || n.length > 22) return false;
+  const body = n.slice(0, -1).split("").reverse();
+  const sum = body.reduce((acc, d, i) => acc + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === Number(n[n.length - 1]);
+}
+
+/** First certified-mail number in OCR text (20–22 digits, spaces allowed), preferring ones that pass the check digit. */
+export function findTrackingNumber(text: string): string | null {
+  const runs = text.match(/\d[\d ]{18,30}\d/g) ?? [];
+  const candidates = runs.map(normalizeTracking).flatMap((d) => (d.length >= 20 && d.length <= 22 ? [d] : d.length > 22 ? [d.slice(0, 22), d.slice(0, 20)] : []));
+  return candidates.find(trackingCheckDigitOk) ?? candidates[0] ?? null;
+}
+
+export const uspsTrackingUrl = (tracking: string) => `https://tools.usps.com/go/TrackConfirmAction?tLabels=${normalizeTracking(tracking)}`;
+
+/** The block transposed onto the letter itself (Doctrine 13). */
+export function serviceBlock(tracking: string, mailedDate: string | null, addons: readonly string[] = ["return_receipt"]): string {
+  const extras = [addons.includes("return_receipt") ? "Return Receipt Requested" : null, addons.includes("restricted_delivery") ? "Restricted Delivery" : null, addons.includes("adult_signature") ? "Adult Signature Required" : null].filter(Boolean);
+  return `Served via U.S. Mail, Certified No. ${normalizeTracking(tracking)}${extras.length ? `, ${extras.join(", ")}` : ""} — ${mailedDate || "[date mailed]"}`;
+}
+
+export function addDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+export type ServiceClock = { label: string; deadline: string | null; basis: string };
+
+/** Clocks that start when the letter is delivered (workspace Stage 10, section D). Estimates only. */
+export function clocksOnDelivery(type: LetterType, deliveredDate: string): ServiceClock[] {
+  switch (type) {
+    case "fcba_billing_error":
+      return [
+        { label: "Creditor must acknowledge in writing", deadline: addDays(deliveredDate, 30), basis: "15 U.S.C. §1666(a); Reg Z §1026.13(c)(1): 30 days from receipt" },
+        { label: "Creditor must resolve", deadline: addDays(deliveredDate, 90), basis: "Reg Z §1026.13(c)(2): two complete billing cycles, never more than 90 days" },
+      ];
+    case "fcra_bureau":
+      return [{ label: "Bureau reinvestigation due", deadline: addDays(deliveredDate, 30), basis: "15 U.S.C. §1681i(a)(1)(A): 30 days (45 if you send new information during the 30 days)" }];
+    case "furnisher_direct":
+      return [{ label: "Furnisher investigation due", deadline: addDays(deliveredDate, 30), basis: "15 U.S.C. §1681s-2(a)(8)(E): same period as §1681i(a)(1) [CITE-CHECK]" }];
+    case "ucc_9210":
+      return [{ label: "Secured party must respond", deadline: addDays(deliveredDate, 14), basis: "UCC §9-210(b): 14 days; $500 statutory damages under §9-625(f) for failure" }];
+    case "fl_77211":
+      return [{ label: "30-day cure period ends (earliest filing date)", deadline: addDays(deliveredDate, 30), basis: "Fla. Stat. §772.11(1): 30-day written demand before suit" }];
+    case "fdcpa_validation":
+      return [{ label: "Collection must stop until verification is mailed to you", deadline: null, basis: "15 U.S.C. §1692g(b): no deadline; collection is paused until the collector verifies" }];
+    default:
+      return [];
+  }
+}
+
+export type RegisterRow = {
+  letter: string;
+  addressee: string;
+  trackingNumber: string;
+  mailedDate: string | null;
+  addons: string[];
+  status: ServiceStatus;
+  statusAt: string | null;
+  letterExhibit: string | null;
+  deliveryExhibit: string | null;
+  receiptExhibit: string | null;
+};
+
+const serviceType = (addons: string[]) => ["Certified Mail", ...addons.map((a) => SERVICE_ADDON_LABEL[a as ServiceAddon] ?? a)].join(" + ");
+
+/** Exportable proof-of-service index (plain text for motions and trial notebooks). */
+export function registerText(caseInfo: { matter?: string | null; defendant?: string | null }, rows: RegisterRow[]): string {
+  const lines = ["SERVICE-OF-PROCESS REGISTER (PROOF-OF-SERVICE INDEX)", `Case: ${caseInfo.matter || "(matter name)"}`, `Defendant: ${caseInfo.defendant || "(defendant)"}`, ""];
+  rows.forEach((r, i) => {
+    const served = isServed(r.status) ? `SERVED ${r.statusAt ?? ""}`.trim() : isException(r.status) ? `NOT SERVED: ${SERVICE_STATUS_LABEL[r.status]}` : `NOT YET SERVED (${SERVICE_STATUS_LABEL[r.status]})`;
+    lines.push(`${i + 1}. ${r.letter}${r.letterExhibit ? ` [${r.letterExhibit}]` : ""}`);
+    lines.push(`   To: ${r.addressee}`);
+    lines.push(`   Certified No. ${normalizeTracking(r.trackingNumber)} · ${serviceType(r.addons)} · mailed ${r.mailedDate || "[date]"}`);
+    lines.push(`   Status: ${served}`);
+    const proof = [r.deliveryExhibit && `delivery confirmation ${r.deliveryExhibit}`, r.receiptExhibit && `return receipt ${r.receiptExhibit}`].filter(Boolean);
+    if (proof.length) lines.push(`   Proof: ${proof.join("; ")}`);
+  });
+  if (!rows.length) lines.push("(no certified letters logged yet)");
+  return lines.join("\n");
+}
+
+const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+export function registerCsv(rows: RegisterRow[]): string {
+  const head = ["Letter", "Addressee", "Tracking #", "Date mailed", "Service type", "Linked exhibit", "Status", "Status date", "Delivery confirmation", "Return receipt"];
+  const body = rows.map((r) => [r.letter, r.addressee, normalizeTracking(r.trackingNumber), r.mailedDate ?? "", serviceType(r.addons), r.letterExhibit ?? "", SERVICE_STATUS_LABEL[r.status], r.statusAt ?? "", r.deliveryExhibit ?? "", r.receiptExhibit ?? ""]);
+  return [head, ...body].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+export const subExhibitLabel = (parentLabel: string, n: number) => `${parentLabel}-${n}`;

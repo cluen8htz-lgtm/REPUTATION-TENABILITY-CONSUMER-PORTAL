@@ -154,6 +154,8 @@ export const fcbaStatements = mysqlTable("fcbaStatements", {
   series: mysqlEnum("series", ["letter", "number"]).default("letter").notNull(),
   parentId: bigint("parentId", { mode: "number", unsigned: true }),
   addendumSeq: int("addendumSeq").default(0).notNull(),
+  // Sub-exhibits (Exhibit C-1 = certified return receipt for Exhibit C).
+  subSeq: int("subSeq").default(0).notNull(),
   docDate: varchar("docDate", { length: 10 }),
   source: varchar("source", { length: 255 }),
   proves: text("proves"),
@@ -171,6 +173,27 @@ export const fcbaCaseInfo = mysqlTable("fcbaCaseInfo", {
   matter: varchar("matter", { length: 255 }),
   letterSeq: int("letterSeq").default(0).notNull(),
   numberSeq: int("numberSeq").default(0).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+/** Service-of-Process Register (workspace Stage 10): one row per certified letter; untracked = unserved. */
+export const serviceRegister = mysqlTable("serviceRegister", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  letter: varchar("letter", { length: 255 }).notNull(),
+  letterType: mysqlEnum("letterType", ["fcba_billing_error", "fcra_bureau", "furnisher_direct", "ucc_9210", "fl_77211", "fdcpa_validation", "other"]).default("other").notNull(),
+  addressee: varchar("addressee", { length: 500 }).notNull(),
+  trackingNumber: varchar("trackingNumber", { length: 30 }).notNull(),
+  mailedDate: varchar("mailedDate", { length: 10 }),
+  addons: varchar("addons", { length: 120 }).default("return_receipt").notNull(),
+  status: mysqlEnum("status", ["label_created", "in_possession", "in_transit", "delivered", "return_receipt", "held", "notice_left", "returned", "no_such_number"]).default("label_created").notNull(),
+  statusAt: varchar("statusAt", { length: 16 }),
+  deliveredDate: varchar("deliveredDate", { length: 10 }),
+  letterExhibitId: bigint("letterExhibitId", { mode: "number", unsigned: true }),
+  deliveryExhibitId: bigint("deliveryExhibitId", { mode: "number", unsigned: true }),
+  receiptExhibitId: bigint("receiptExhibitId", { mode: "number", unsigned: true }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
 

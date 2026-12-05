@@ -16,6 +16,13 @@
  *   POST /api/mobile/fcba/violations  {violationDate, discoveryDate?, defendant, statute, basis, solDeadline?, exhibitId?}
  *                                     → 201 {solDeadline, solRule, violations}
  *   DELETE /api/mobile/fcba/violations/:id → {violations}
+ *   GET  /api/mobile/service          → Proof of Service register {entries, untracked, registerText, registerCsv}
+ *   POST /api/mobile/service          {letter, letterType, addressee, trackingNumber, mailedDate?, addons?, letterExhibitId?, notes?}
+ *                                     → 201 {warning, ...register}
+ *   PATCH  /api/mobile/service/:id    any of the above, plus status and statusAt ("YYYY-MM-DD" or "YYYY-MM-DD HH:MM")
+ *   DELETE /api/mobile/service/:id
+ *   POST /api/mobile/service/:id/proof multipart: file, kind=delivery|receipt, docDate?
+ *                                     → files the delivery confirmation (addendum) or return receipt (sub-exhibit)
  *   GET  /api/mobile/calls            → the client's collection-call log, newest first
  *   POST /api/mobile/calls            {collectorName, phoneNumber?, calledAt, direction, summary, notes?, consentAcknowledged: true}
  *   PATCH  /api/mobile/calls/:id      edit name / number / date & time / summary / notes
@@ -44,6 +51,7 @@ import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
+import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 import { log } from "./lib/logger";
 import { redeemAppCode } from "./auth/app-handoff";
 
@@ -238,6 +246,92 @@ export function registerMobileRoutes(app: App) {
         if (error instanceof TRPCError && error.code === "BAD_REQUEST") return c.json({ error: error.message }, 400);
         log.error("mobile upload failed", { error: error instanceof Error ? error.message : String(error) });
         return c.json({ error: "Upload failed. Please try again." }, 500);
+      }
+    },
+  );
+
+  // ── Proof of Service (certified-mail register) ──────────────────────────
+  const serviceError = (c: Context, error: unknown) => {
+    if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+    throw error;
+  };
+  const entryId = (c: Context) => {
+    const id = Number(c.req.param("id"));
+    return Number.isInteger(id) && id > 0 ? id : null;
+  };
+
+  app.get("/api/mobile/service", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    return c.json(await listServiceRegister(user.id));
+  });
+
+  app.post("/api/mobile/service", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = ServiceInputSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Fill in the letter, addressee and certified number." }, 400);
+    try {
+      const { warning } = await addServiceEntry(user.id, parsed.data);
+      return c.json({ warning, ...(await listServiceRegister(user.id)) }, 201);
+    } catch (error) {
+      return serviceError(c, error);
+    }
+  });
+
+  app.patch("/api/mobile/service/:id", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const id = entryId(c);
+    if (!id) return c.json({ error: "Unknown register entry." }, 400);
+    const parsed = ServiceUpdateSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Check the details." }, 400);
+    try {
+      await updateServiceEntry(user.id, id, parsed.data);
+      return c.json(await listServiceRegister(user.id));
+    } catch (error) {
+      return serviceError(c, error);
+    }
+  });
+
+  app.delete("/api/mobile/service/:id", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const id = entryId(c);
+    if (!id) return c.json({ error: "Unknown register entry." }, 400);
+    try {
+      await removeServiceEntry(user.id, id);
+      return c.json(await listServiceRegister(user.id));
+    } catch (error) {
+      return serviceError(c, error);
+    }
+  });
+
+  app.post(
+    "/api/mobile/service/:id/proof",
+    bodyLimit({ maxSize: MAX_UPLOAD + 512 * 1024, onError: (c) => c.json({ error: "Files must be smaller than 15 MB." }, 413) }),
+    async (c) => {
+      const user = await requireUser(c);
+      if (user instanceof Response) return user;
+      const id = entryId(c);
+      if (!id) return c.json({ error: "Unknown register entry." }, 400);
+      const form = await c.req.parseBody().catch(() => null);
+      const file = form?.file;
+      if (!form || !(file instanceof File) || file.size === 0) return c.json({ error: "Attach the scan as 'file'." }, 400);
+      if (file.size > MAX_UPLOAD) return c.json({ error: "Files must be smaller than 15 MB." }, 413);
+      const kind = form.kind === "receipt" ? "receipt" : form.kind === "delivery" ? "delivery" : null;
+      if (!kind) return c.json({ error: "Say whether this is the delivery confirmation or the return receipt." }, 400);
+      const docDate = typeof form.docDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(form.docDate) ? form.docDate : undefined;
+      try {
+        const filed = await attachServiceProof(user.id, id, kind, {
+          name: (file.name || `${kind === "receipt" ? "Return-receipt" : "Delivery-confirmation"}.pdf`).slice(0, 240),
+          bytes: new Uint8Array(await file.arrayBuffer()),
+          contentType: file.type || "application/pdf",
+          docDate,
+        });
+        return c.json({ message: filed.message, exhibitLabel: filed.exhibitLabel, ...(await listServiceRegister(user.id)) }, 201);
+      } catch (error) {
+        return serviceError(c, error);
       }
     },
   );

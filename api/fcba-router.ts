@@ -19,7 +19,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { authedQuery, createRouter } from "./middleware";
 import { getDb } from "./queries/connection";
-import { fcbaCaseInfo, fcbaDisputes, fcbaEvents, fcbaStatements, fcbaViolationLog, fcbaViolations } from "@db/schema";
+import { fcbaCaseInfo, fcbaDisputes, fcbaEvents, fcbaStatements, fcbaViolationLog, fcbaViolations, serviceRegister } from "@db/schema";
 import { EXHIBIT_SERIES, FILING_STATUSES, datedFileName, listOfExhibits, solDeadline, type ExhibitSeries, type FilingStatus } from "@contracts/evidence";
 import { allocateExhibitLabel, saveCaseInfo } from "./fcba/evidence";
 import { EXHIBIT_CATEGORIES } from "@contracts/fcba";
@@ -135,6 +135,8 @@ export type ExhibitUpload = {
   // Evidence-log columns (all optional; the app sends none of them).
   series?: ExhibitSeries;
   parentId?: number | null;
+  /** With parentId: an addendum (C-A1, default) or a sub-exhibit (C-1). */
+  childKind?: "addendum" | "sub";
   docDate?: string;
   source?: string;
   proves?: string;
@@ -148,7 +150,7 @@ export async function fileFcbaExhibit(userId: number, input: ExhibitUpload) {
   const cat = EXHIBIT_CATEGORIES.find((c) => c.value === input.category);
   if (!cat) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown exhibit category." });
   const contentType = sniffContentType(input.bytes, input.contentType);
-  const { label, series, parentId } = await allocateExhibitLabel(userId, input.series ?? "letter", input.parentId);
+  const { label, series, parentId } = await allocateExhibitLabel(userId, input.series ?? "letter", input.parentId, input.childKind);
   const docDate = input.docDate || today();
   const saved = await blob().put(makeKey(`fcba/${userId}`, input.name), input.bytes, contentType);
   const [{ id }] = await db.insert(fcbaStatements).values({
@@ -172,7 +174,7 @@ export async function fileFcbaExhibit(userId: number, input: ExhibitUpload) {
     filingStatus: input.filingStatus ?? "filed",
     storedAs: datedFileName(docDate, label, cat.folder, input.name),
   }).$returningId();
-  await db.insert(fcbaEvents).values({ userId, statementId: id, type: "uploaded", message: `${label} filed in "${cat.folder}"${parentId ? " as an addendum" : ""}.` });
+  await db.insert(fcbaEvents).values({ userId, statementId: id, type: "uploaded", message: `${label} filed in "${cat.folder}"${parentId ? (input.childKind === "sub" ? " as a sub-exhibit" : " as an addendum") : ""}.` });
   return {
     id,
     exhibitLabel: label,
@@ -347,8 +349,13 @@ export const fcbaRouter = createRouter({
       const db = getDb();
       const stmt = await ownStatement(ctx.user.id, input.id);
       const children = await db.select({ id: fcbaStatements.id }).from(fcbaStatements).where(and(eq(fcbaStatements.userId, ctx.user.id), eq(fcbaStatements.parentId, stmt.id)));
-      if (children.length) throw new TRPCError({ code: "BAD_REQUEST", message: `${stmt.exhibitLabel} has ${children.length} addend${children.length === 1 ? "um" : "a"}. Remove those first.` });
+      if (children.length) throw new TRPCError({ code: "BAD_REQUEST", message: `${stmt.exhibitLabel} has ${children.length} attached exhibit${children.length === 1 ? "" : "s"} (addenda or sub-exhibits). Remove those first.` });
       await db.delete(fcbaViolations).where(eq(fcbaViolations.statementId, stmt.id));
+      // Keep the Proof of Service register consistent: drop links to the removed exhibit.
+      const own = eq(serviceRegister.userId, ctx.user.id);
+      await db.update(serviceRegister).set({ letterExhibitId: null }).where(and(own, eq(serviceRegister.letterExhibitId, stmt.id)));
+      await db.update(serviceRegister).set({ deliveryExhibitId: null }).where(and(own, eq(serviceRegister.deliveryExhibitId, stmt.id)));
+      await db.update(serviceRegister).set({ receiptExhibitId: null }).where(and(own, eq(serviceRegister.receiptExhibitId, stmt.id)));
       await db.delete(fcbaStatements).where(eq(fcbaStatements.id, stmt.id));
       await Promise.all([stmt.fileKey, stmt.annotatedFileKey].filter(Boolean).map((key) => blob().remove(key!).catch(() => undefined)));
       await db.insert(fcbaEvents).values({ userId: ctx.user.id, type: "removed", message: `${stmt.exhibitLabel} (${stmt.fileName}) removed. Existing labels are kept so exhibit references stay stable.` });
