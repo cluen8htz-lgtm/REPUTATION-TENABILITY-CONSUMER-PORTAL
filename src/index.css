@@ -765,3 +765,14 @@ label.wide textarea { width: 100%; }
 .intake-multi legend { padding: 0 6px; font-size: 12px; font-weight: 700; }
 .intake-section .field-grid > label.wide { grid-column: 1 / -1; }
 .intake-section .field-grid { align-items: end; }
+
+/* Dispute Center */
+.dispute-item { margin: 10px 0; padding: 12px; border: 1px solid #e3dccf; border-radius: 6px; }
+.dispute-next { margin: 8px 0; font-size: 13px; }
+.dispute-rounds { display: grid; gap: 10px; margin: 12px 0; }
+.dispute-round { padding: 10px 12px; border: 1px solid #e3dccf; border-radius: 6px; background: #fffdf8; }
+.dispute-round.overdue { border-color: #c98a74; background: #fbf1ec; }
+.dispute-round-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.dispute-round .pos-actions label:not(.intake-check) { display: grid; gap: 4px; font-size: 11px; }
+.dispute-violations h4 { margin: 12px 0 4px; font-size: 13px; }
+.dispute-violations .outline-button { margin-top: 6px; }

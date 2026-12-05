@@ -10,7 +10,7 @@ type Workspace = { build: string; title: string; compiled: string; pages: number
 const MODULES: { name: string; status: string; link?: string }[] = [
   { name: "Evidence engine", status: "On the website and app: Billing error → Evidence log, Violation log, List of exhibits", link: "/portal/billing-error" },
   { name: "Intake", status: "On the website and app: My intake → case questionnaire, extraction sheets with red flags, master timeline, routing", link: "/portal/intake" },
-  { name: "Dispute Center", status: "Not built yet" },
+  { name: "Dispute Center", status: "On the website and app: bureau-first packets, furnisher escalation by playbook, 30-day clocks, violation rows", link: "/portal/disputes" },
   { name: "Proof of Service", status: "On the website and app: Billing error → Proof of service (certified-mail register)", link: "/portal/billing-error" },
   { name: "Audit", status: "On the website and app: Credit report audit (12-flag Metro 2 matrix, field verdicts, letters)", link: "/portal/audit" },
   { name: "Case-law bank", status: "Not built yet" },
