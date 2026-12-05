@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Trash2 } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { useAuth } from "@/hooks/useAuth";
 import { PageTitle } from "@/components/PortalComponents";
@@ -46,5 +46,31 @@ export default function AccountPage() {
         {message && <p className={message.ok ? "form-message" : "form-error"} role="status">{message.text}</p>}
         <div className="form-actions"><button className="gold-button" disabled={change.isPending}><KeyRound />{change.isPending ? "Saving…" : "Change password"}</button></div>
       </form>}
+    {user?.role !== "admin" && <DeleteAccount localAccount={!!localAccount} />}
   </>;
+}
+
+/** Permanently deletes the account, every record and every stored file. */
+function DeleteAccount({ localAccount }: { localAccount: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const remove = trpc.auth.deleteAccount.useMutation({
+    onSuccess: () => window.location.assign("/?account=deleted"),
+    onError: (e) => setError(e.message),
+  });
+  return <form className="form-layout inset-form danger-zone" onSubmit={(e) => { e.preventDefault(); setError(null); remove.mutate(localAccount ? { password } : { typed }); }}>
+    <section className="form-section"><div><span>03</span><h2>Delete my account</h2></div><div className="field-grid">
+      <p className="field-wide hint">This permanently deletes your account, every record in every module (exhibits, logs, letters, disputes, intake, case-law bank) and every uploaded file and call recording. It can't be undone. Export a backup first from <a href="/portal/operator">The Operator</a> if you want a copy.</p>
+      {!open ? <div className="field-wide"><button type="button" className="outline-button danger" onClick={() => setOpen(true)}><Trash2 />I want to delete my account</button></div> : localAccount
+        ? <label className="field-wide">Enter your password to confirm<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        : <label className="field-wide">Type DELETE to confirm<input required value={typed} onChange={(e) => setTyped(e.target.value)} /></label>}
+    </div></section>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    {open && <div className="form-actions">
+      <button className="gold-button danger" disabled={remove.isPending || (localAccount ? !password : typed.trim() !== "DELETE")}><Trash2 />{remove.isPending ? "Deleting…" : "Delete everything permanently"}</button>
+      <button type="button" className="outline-button" onClick={() => { setOpen(false); setPassword(""); setTyped(""); setError(null); }}>Cancel</button>
+    </div>}
+  </form>;
 }

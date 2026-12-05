@@ -9,6 +9,7 @@ import { getSessionCookieOptions } from "./lib/cookies";
 import { createRouter, adminQuery, authedQuery, publicQuery } from "./middleware";
 import { env, googleSignInEnabled, kimiOAuthEnabled } from "./lib/env";
 import { sessionSetCookie } from "./auth/session-cookie";
+import { deleteOwnAccount } from "./account-delete";
 import { generateTemporaryPassword, hashPassword, passwordProblem, verifyPassword } from "./lib/password";
 import { clientIp, rateLimit } from "./lib/ratelimit";
 import { getDb } from "./queries/connection";
@@ -154,6 +155,19 @@ export const authRouter = createRouter({
       const temporaryPassword = generateTemporaryPassword();
       await getDb().update(users).set({ passwordHash: await hashPassword(temporaryPassword) }).where(eq(users.id, user.id));
       return { email: user.email, temporaryPassword };
+    }),
+
+  /** Permanently delete the signed-in client's account, records and files, then sign out. */
+  deleteAccount: authedQuery
+    .input(z.object({ password: z.string().max(200).nullish(), typed: z.string().max(20).nullish() }))
+    .mutation(async ({ ctx, input }) => {
+      throttle(ctx.req.headers, "login");
+      const result = await deleteOwnAccount(ctx.user, input);
+      const opts = getSessionCookieOptions(ctx.req.headers);
+      ctx.resHeaders.append("set-cookie", cookie.serialize(Session.cookieName, "", {
+        httpOnly: opts.httpOnly, path: opts.path, sameSite: opts.sameSite?.toLowerCase() as "lax" | "none", secure: opts.secure, maxAge: 0,
+      }));
+      return { ok: true, ...result };
     }),
 
   logout: authedQuery.mutation(async ({ ctx }) => {

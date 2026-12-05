@@ -810,3 +810,8 @@ label.wide textarea { width: 100%; }
 /* With 15 modules the sidebar nav can outgrow short screens: let it scroll, keep the account row pinned. */
 .workspace-sidebar nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .workspace-sidebar .workspace-account { flex-shrink: 0; }
+
+/* Account deletion */
+.danger-zone { border-color: #c98a74; }
+.outline-button.danger { color: #b42318; border-color: #c98a74; }
+.gold-button.danger { background: #b42318; border-color: #b42318; color: #fff; }
