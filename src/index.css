@@ -782,3 +782,31 @@ label.wide textarea { width: 100%; }
 .caselaw-quote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid #b8955a; font-style: italic; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
 .caselaw-superseded { opacity: 0.72; }
 .caselaw-superseded h3 { text-decoration: line-through; }
+
+/* The Operator */
+.operator-summary { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.operator-summary > div { display: grid; padding: 10px 14px; border: 1px solid #e3dccf; border-radius: 6px; background: #fffdf8; min-width: 120px; }
+.operator-summary > div strong { font-size: 20px; overflow-wrap: anywhere; }
+.operator-summary > div span { font-size: 11px; color: #6b6458; }
+.operator-summary > button { margin-left: auto; }
+.operator-rules { list-style: none; padding: 0; display: grid; gap: 10px; }
+.operator-rule { padding: 12px 14px; border: 1px solid #e3dccf; border-left-width: 4px; border-radius: 6px; background: #fffdf8; }
+.operator-rule.ok { border-left-color: #2f5b36; }
+.operator-rule.warn { border-left-color: #b0573a; background: #fbf1ec; }
+.operator-rule.info { border-left-color: #b8955a; }
+.operator-rule-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.operator-rule-head svg { width: 16px; height: 16px; }
+.operator-rule p { margin: 6px 0; font-size: 13px; }
+.operator-rule ul { margin: 4px 0 6px; padding-left: 18px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.operator-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.operator-steps { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+.operator-steps li { display: inline-flex; gap: 4px; align-items: center; padding: 3px 8px; border-radius: 999px; border: 1px solid #e3dccf; }
+.operator-steps li svg { width: 12px; height: 12px; }
+.operator-steps li.done { color: #2f5b36; }
+.operator-steps li.todo { color: #8a3d26; border-color: #c98a74; }
+.operator-injury { display: grid; gap: 6px; margin: 10px 0; font-size: 13px; }
+.operator-hint { margin: 10px 0; padding: 10px 12px; border: 1px dashed #b8955a; border-radius: 6px; display: grid; gap: 6px; font-size: 13px; }
+@media (max-width: 640px) { .operator-summary > button { margin-left: 0; width: 100%; } .operator-summary > div { flex: 1 1 40%; } }
+/* With 15 modules the sidebar nav can outgrow short screens: let it scroll, keep the account row pinned. */
+.workspace-sidebar nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.workspace-sidebar .workspace-account { flex-shrink: 0; }

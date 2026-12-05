@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { BookOpen, FileSearch, Gavel, Scale, Library, BriefcaseBusiness, CalendarPlus, Car, Download, FileText, LayoutDashboard, PhoneCall, ScanLine, TriangleAlert, UserRound } from "lucide-react";
+import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, BriefcaseBusiness, CalendarPlus, Car, Download, FileText, LayoutDashboard, PhoneCall, ScanLine, TriangleAlert, UserRound } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 
 const PAGES = [
@@ -9,6 +9,7 @@ const PAGES = [
   { to: "/portal/audit", label: "Credit report audit (Metro 2)", icon: FileSearch },
   { to: "/portal/disputes", label: "Dispute Center (bureau-first disputes)", icon: Gavel },
   { to: "/portal/caselaw", label: "Case-law bank (precedent)", icon: Scale },
+  { to: "/portal/operator", label: "The Operator (rule checks, backup)", icon: Bot },
   { to: "/portal/repossession", label: "Repossession", icon: Car },
   { to: "/portal/documents", label: "Documents", icon: FileText },
   { to: "/portal/cases", label: "Court cases", icon: BriefcaseBusiness },

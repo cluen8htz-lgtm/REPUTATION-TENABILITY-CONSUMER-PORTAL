@@ -64,6 +64,13 @@
       "when": 1796506447424,
       "tag": "0008_caselaw_bank",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1796507590370,
+      "tag": "0009_operator",
+      "breakpoints": true
     }
   ]
 }
