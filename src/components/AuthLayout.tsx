@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { NavLink } from "react-router";
-import { BookOpen, FileSearch, Gavel, Scale, Library, BriefcaseBusiness, KeyRound, Car, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, ScanLine, TriangleAlert, UserRound, X } from "lucide-react";
+import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, BriefcaseBusiness, KeyRound, Car, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, ScanLine, TriangleAlert, UserRound, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LOGIN_PATH } from "@/const";
 import { AuthLayoutSkeleton } from "./AuthLayoutSkeleton";
@@ -17,6 +17,7 @@ const navigation = [
   { to: "/portal/audit", label: "Credit report audit", icon: FileSearch },
   { to: "/portal/disputes", label: "Dispute Center", icon: Gavel },
   { to: "/portal/caselaw", label: "Case-law bank", icon: Scale },
+  { to: "/portal/operator", label: "The Operator", icon: Bot },
   { to: "/portal/repossession", label: "Repossession", icon: Car },
   { to: "/portal/learn", label: "Learn", icon: BookOpen },
   { to: "/portal/workspace", label: "Workspace", icon: Library },

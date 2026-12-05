@@ -14,7 +14,7 @@ const MODULES: { name: string; status: string; link?: string }[] = [
   { name: "Proof of Service", status: "On the website and app: Billing error → Proof of service (certified-mail register)", link: "/portal/billing-error" },
   { name: "Audit", status: "On the website and app: Credit report audit (12-flag Metro 2 matrix, field verdicts, letters)", link: "/portal/audit" },
   { name: "Case-law bank", status: "On the website and app: 8-part entries, review gate, append-only corrections, binding weight by state, retrieval, PRECEDENT ATTACHED blocks", link: "/portal/caselaw" },
-  { name: "The Operator", status: "Not built yet" },
+  { name: "The Operator", status: "On the website and app: the ten Blueprint rules checked live, per-file output contract, injury question, suggested violation rows, JSON backup", link: "/portal/operator" },
   { name: "Template revision", status: "Not built yet" },
   { name: "Output contract", status: "Not built yet" },
 ];

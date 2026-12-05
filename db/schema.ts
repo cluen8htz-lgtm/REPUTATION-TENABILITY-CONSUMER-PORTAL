@@ -339,6 +339,24 @@ export const caselawUses = mysqlTable("caselawUses", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+/** The Operator: per-exhibit answers (Rule 6 standing/damages question; suggested violation row accepted). */
+export const operatorNotes = mysqlTable("operatorNotes", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  exhibitId: bigint("exhibitId", { mode: "number", unsigned: true }).notNull().unique(),
+  injury: mysqlEnum("injury", ["yes", "no", "unsure"]),
+  injuryNote: text("injuryNote"),
+  hintAccepted: boolean("hintAccepted").default(false).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+/** The Operator: when the client last exported the JSON backup (Rule 8). */
+export const operatorState = mysqlTable("operatorState", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull().unique(),
+  lastBackupAt: timestamp("lastBackupAt"),
+});
+
 /** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */
 export const fcbaViolationLog = mysqlTable("fcbaViolationLog", {
   id: serial("id").primaryKey(),

@@ -35,6 +35,10 @@
  *   PATCH /api/mobile/disputes/rounds/:id     {approved, serviceEntryId, mailedDate, deliveredDate, extended, result, …} → the Dispute Center
  *   DELETE /api/mobile/disputes/rounds/:id    → the Dispute Center
  *   POST /api/mobile/disputes/:id/violations  {key} → the Dispute Center (adds the row to the violation log)
+ *   GET  /api/mobile/operator         → The Operator {rules (10 Blueprint checks), files (output contract + pipeline), folders, listOfExhibits, backupDue}
+ *   PUT  /api/mobile/operator/exhibits/:id/injury {injury: yes|no|unsure, injuryNote?} → the Operator
+ *   POST /api/mobile/operator/exhibits/:id/violation {basis, violationDate?} → the Operator (201; logs the suggested row)
+ *   POST /api/mobile/operator/backup  → {fileName, json, exportedAt} (Rule 8 JSON backup)
  *   GET  /api/mobile/caselaw          → Case-law bank {entries (8-part, weight, bankLine, text), uses (PRECEDENT ATTACHED blocks), retrieval, coverage, exhibits, options}
  *   POST /api/mobile/caselaw/entries          entry fields (+ supersedesId for a correction) → the bank (201)
  *   PUT  /api/mobile/caselaw/entries/:id      entry fields → the bank (drafts only; reviewed entries are locked)
@@ -80,6 +84,7 @@ import { findUserByUnionId } from "./queries/users";
 import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
+import { HintInput, InjuryInput, acceptHint, answerInjury, exportBackup, loadOperator } from "./operator-router";
 import { EntryInput, UseInput, attachPrecedent, loadCaselaw, removeEntry, removeUse, retrieveCaselaw, reviewEntry, saveEntry } from "./caselaw-router";
 import { STATUTES, TOPICS } from "@contracts/caselaw";
 import { DisputeInput, RoundPatch, acceptViolation, addRound, loadDisputes, removeDispute, removeRound, saveDispute, updateRound } from "./dispute-router";
@@ -334,6 +339,29 @@ export function registerMobileRoutes(app: App) {
   app.delete("/api/mobile/disputes/:id", (c) => disputeCall(c, (u) => removeDispute(u, idParam(c))));
   app.post("/api/mobile/disputes/:id/rounds", (c) => disputeCall(c, (u, b) => addRound(u, idParam(c), z.object({ kind: z.enum(["furnisher_direct", "escalation"]) }).parse(b).kind), true));
   app.post("/api/mobile/disputes/:id/violations", (c) => disputeCall(c, (u, b) => acceptViolation(u, idParam(c), z.object({ key: z.string().max(80) }).parse(b).key)));
+
+  // ── The Operator ───────────────────────────────────────────────────────
+  const operatorCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const body = c.req.method === "GET" ? {} : await c.req.json().catch(() => ({}));
+    try {
+      await work(user.id, body);
+    } catch (error) {
+      if (error instanceof z.ZodError) return c.json({ error: error.issues[0]?.message ?? "Check the details." }, 400);
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+    return c.json(await loadOperator(user.id), created ? 201 : 200);
+  };
+  app.get("/api/mobile/operator", (c) => operatorCall(c, async () => {}));
+  app.put("/api/mobile/operator/exhibits/:id/injury", (c) => operatorCall(c, (u, b) => answerInjury(u, idParam(c), InjuryInput.parse(b))));
+  app.post("/api/mobile/operator/exhibits/:id/violation", (c) => operatorCall(c, (u, b) => acceptHint(u, idParam(c), HintInput.parse(b)), true));
+  app.post("/api/mobile/operator/backup", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    return c.json(await exportBackup(user.id));
+  });
 
   // ── Case-law bank ──────────────────────────────────────────────────────
   const caselawCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {
