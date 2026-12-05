@@ -1,0 +1,85 @@
+/**
+ * Metro 2 audit against a real MySQL/MariaDB database: tradelines per bureau, identifiers (upsert),
+ * findings, letters, ownership, and the app API.
+ *   RT_INTEGRATION_DB=1 RT_TEST_USER=46 npx vitest run --config vitest.integration.config.ts tests/integration/audit.int.test.ts
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const run = process.env.RT_INTEGRATION_DB === "1";
+const USER = Number(process.env.RT_TEST_USER ?? "0");
+
+describe.skipIf(!run)("metro 2 audit (integration)", () => {
+  type Caller = ReturnType<typeof import("../../api/router")["appRouter"]["createCaller"]>;
+  let api: Caller;
+  let db: ReturnType<typeof import("../../api/queries/connection")["getDb"]>;
+  let schema: typeof import("../../db/schema");
+  let eq: typeof import("drizzle-orm")["eq"];
+
+  const clean = async () => {
+    await db.delete(schema.m2Tradelines).where(eq(schema.m2Tradelines.userId, USER));
+    await db.delete(schema.m2Identities).where(eq(schema.m2Identities.userId, USER));
+  };
+
+  beforeAll(async () => {
+    const { appRouter } = await import("../../api/router");
+    db = (await import("../../api/queries/connection")).getDb();
+    schema = await import("../../db/schema");
+    eq = (await import("drizzle-orm")).eq;
+    const user = await db.query.users.findFirst({ where: eq(schema.users.id, USER) });
+    if (!user) throw new Error(`test user ${USER} not found`);
+    api = appRouter.createCaller({ req: new Request("http://localhost/"), resHeaders: new Headers(), user });
+    await clean();
+  });
+  afterAll(clean);
+
+  it("stores tradelines from two bureaus and runs the flags", async () => {
+    await api.audit.saveTradeline({ bureau: "experian", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "30 days past due", paymentHistory: "2024-01:OK, 2024-03:30, 2024-04:30", dofd: "2024-02-05", currentBalance: 800, excerpt: "30 days past due Mar 2024" });
+    await api.audit.saveTradeline({ bureau: "equifax", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "150 days past due", paymentHistory: "2024-01:150, 2024-02:OK", dofd: "2024-02-05", currentBalance: 800 });
+    const a = await api.audit.load();
+    expect(a.tradelines).toHaveLength(2);
+    expect(a.findings.map((f) => f.flag)).toEqual(expect.arrayContaining([1, 5]));
+    expect(a.letters.map((l) => l.kind)).toEqual(["notice_demand", "bureau_dispute", "bureau_dispute"]);
+    expect(a.defectTable).toContain("EXECUTIVE DEFECT TABLE");
+  });
+
+  it("edits a tradeline and rejects bad dates", async () => {
+    const t = (await api.audit.load()).tradelines.find((x) => x.bureau === "equifax")!;
+    await api.audit.saveTradeline({ ...t, id: t.id, excerpt: "150 days past due Jan 2024" } as never);
+    expect((await api.audit.load()).tradelines.find((x) => x.id === t.id)!.excerpt).toBe("150 days past due Jan 2024");
+    await expect(api.audit.saveTradeline({ bureau: "experian", furnisher: "X", accountRoot: "1", dofd: "last spring" })).rejects.toThrow(/YYYY-MM-DD/);
+    await expect(api.audit.saveTradeline({ id: 999999999, bureau: "experian", furnisher: "X", accountRoot: "1" })).rejects.toThrow(/not found/);
+  });
+
+  it("upserts identifiers and flags corrupted ones, using yours on the letters", async () => {
+    await api.audit.saveIdentity({ bureau: "consumer", names: "Dominique L Campbell", ssnLast4: "7531", addresses: "1 Main St, Miami, FL 33179" });
+    await api.audit.saveIdentity({ bureau: "experian", names: "DOPMINIQUE L CAMBELL", ssnLast4: "8531" });
+    await api.audit.saveIdentity({ bureau: "experian", names: "DOPMINIQUE L CAMBELL", ssnLast4: "8531", addresses: "MIAMIMIAMI FL 33179" });
+    const a = await api.audit.load();
+    expect(a.identities.filter((i) => i.bureau === "experian")).toHaveLength(1);
+    expect(a.findings.find((f) => f.flag === 12)!.defect).toContain("MIAMIMIAMI");
+    expect(a.letters[0].text).toContain("Dominique L Campbell\n1 Main St, Miami, FL 33179\nSSN: XXX-XX-7531");
+    await expect(api.audit.saveIdentity({ bureau: "consumer", ssnLast4: "123456789" })).rejects.toThrow(/last 4/);
+  });
+
+  it("serves the same audit to the app", async () => {
+    const { Hono } = await import("hono");
+    const { registerMobileRoutes } = await import("../../api/mobile-route");
+    const app = new Hono();
+    registerMobileRoutes(app as never);
+    const login = await app.request("/api/mobile/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifier: "scantest", password: "Scan-Test-Pass-1" }) });
+    const { token } = (await login.json()) as { token: string };
+    const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    expect((await app.request("/api/mobile/audit")).status).toBe(401);
+    const added = await app.request("/api/mobile/audit/tradelines", { method: "POST", headers: auth, body: JSON.stringify({ bureau: "transunion", furnisher: "LVNV Funding", accountRoot: "4796", role: "debt_buyer", accountStatus: "Collection", currentBalance: 713 }) });
+    expect(added.status).toBe(201);
+    const body = (await added.json()) as { tradelines: { id: number; bureau: string }[]; findings: { flag: number }[] };
+    expect(body.tradelines).toHaveLength(3);
+    expect(body.findings.some((f) => f.flag === 8)).toBe(true); // K1 missing
+    const tu = body.tradelines.find((t) => t.bureau === "transunion")!;
+    expect((await app.request(`/api/mobile/audit/tradelines/${tu.id}`, { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", furnisher: "LVNV Funding", accountRoot: "4796", role: "debt_buyer", originalCreditor: "Credit One Bank" }) })).status).toBe(200);
+    expect((await app.request("/api/mobile/audit/tradelines", { method: "POST", headers: auth, body: JSON.stringify({ bureau: "transunion" }) })).status).toBe(400);
+    expect((await app.request("/api/mobile/audit/identity", { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", ssnLast4: "7531" }) })).status).toBe(200);
+    const del = await app.request(`/api/mobile/audit/tradelines/${tu.id}`, { method: "DELETE", headers: auth });
+    expect(((await del.json()) as { tradelines: unknown[] }).tradelines).toHaveLength(2);
+  });
+});
