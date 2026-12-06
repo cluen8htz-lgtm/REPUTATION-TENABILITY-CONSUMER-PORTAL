@@ -64,3 +64,8 @@ export const authedQuery = t.procedure.use(requireAuth);
 /** The signed-in person themselves (staff stay staff even with a client picked): account settings, sign-out. */
 export const selfQuery = authedQuery.use(t.middleware(({ ctx, next }) => next({ ctx: { ...ctx, user: ctx.staff ?? ctx.user! } })));
 export const adminQuery = authedQuery.use(requireRole("admin"));
+/** Back office with a client picked: `ctx.user` is the client, `ctx.staff` the staff member. */
+export const officeQuery = authedQuery.use(t.middleware(({ ctx, next }) => {
+  if (!ctx.staff || ctx.staff.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Choose a client in the back office first." });
+  return next({ ctx: { ...ctx, user: ctx.user!, staff: ctx.staff } });
+}));

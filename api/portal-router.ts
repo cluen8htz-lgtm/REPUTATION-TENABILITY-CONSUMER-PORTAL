@@ -33,7 +33,7 @@ async function recorderCall<T>(fn: () => Promise<T>): Promise<T> {
 const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).optional();
 const countySchema = z.string().min(2).max(80);
 
-function assertServiceArea(state: string, county: string) {
+export function assertServiceArea(state: string, county: string) {
   const area = SERVICE_AREAS.find((item) => item.state === state);
   if (!area || !area.counties.includes(county as never)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Select a supported state and county." });
