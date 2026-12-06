@@ -815,3 +815,15 @@ label.wide textarea { width: 100%; }
 .danger-zone { border-color: #c98a74; }
 .outline-button.danger { color: #b42318; border-color: #c98a74; }
 .gold-button.danger { background: #b42318; border-color: #b42318; color: #fff; }
+
+/* Output contract */
+.output-picks { border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 14px; margin: 12px 0; display: grid; gap: 6px; min-width: 0; }
+.output-picks legend { padding: 0 6px; font-weight: 600; }
+.inset-form label.check { display: flex; align-items: flex-start; gap: 8px; font-weight: 400; overflow-wrap: anywhere; }
+.inset-form label.check input { width: auto; margin-top: 3px; flex: none; }
+.inset-form label.check.truth { margin: 12px 0; font-weight: 600; }
+.output-gates li { display: flex; gap: 8px; align-items: flex-start; }
+.output-gates li svg { width: 16px; height: 16px; flex: none; margin-top: 3px; }
+.output-gates li.ok svg { color: #2f5b36; }
+.output-gates li.todo svg { color: #8a3d26; }
+.output-gates li span { min-width: 0; overflow-wrap: anywhere; }
