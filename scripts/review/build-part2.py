@@ -20,43 +20,38 @@ d = json.load(open(src, encoding="utf-8"))
 OK = "Consistent with the pre-check reading."
 Q = "QUESTION"
 W = "LIKELY WRONG"
+C = "CHANGED — CONFIRM"
 
 # ── Priority findings (ranked) ────────────────────────────────────────────────
 PRIORITY = [
-    (W, "No private right of action under § 1681s-2(a)",
-     "Dispute Center violation suggestions (furnisher silence after a direct dispute → § 1681s-2(a)(8)(E); "
-     "(a)(7) notice; 1099 rows → § 1681s-2(a)(1)(A)); Metro 2 notice-demand and escalation letters reserve "
-     "rights 'under §§ 1681n and 1681o'.",
-     "15 U.S.C. § 1681s-2(c) and (d) limit enforcement of § 1681s-2(a) to government agencies. Logging these as "
-     "violation rows with a limitation date, and reserving §§ 1681n/1681o rights for them, may tell clients they "
-     "can sue on duties they cannot enforce. Consumer claims against furnishers generally run through § 1681s-2(b) "
-     "after a dispute sent via a consumer reporting agency.",
-     "Re-label (a)-duty rows as 'regulatory / complaint evidence (no private claim)', keep them out of the "
-     "suit-deadline list, and limit §§ 1681n/1681o language to § 1681s-2(b) and bureau duties."),
-    (W, "§ 1681s-2(a)(7): one notice covers later reporting; applies to financial institutions",
-     "Metro 2 notice demand, Block 1: 'Each monthly Metro 2 transmission is a new furnishing that independently "
-     "triggers the 30-day notice duty.' Dispute Center playbooks demand 'one notice per reporting event' and an "
-     "(a)(7) notice from collection accounts.",
-     "§ 1681s-2(a)(7)(A)(ii) lets the institution report additional negative information on the same account "
-     "without a further notice once the first notice is given. The duty is placed on a 'financial institution "
-     "that extends credit' to its 'customer', so demanding it from a debt buyer or collector may misapply it. "
-     "Also see the § 1681s-2(c) point above.",
-     "Remove the 'each monthly transmission' sentence and the 'one notice per reporting event' demands; limit "
-     "(a)(7) demands to original creditors that are financial institutions; soften the Block 2 assertion that "
-     "verification without the notice is per se unreasonable."),
-    (W, "7-year reporting period counted without the 180 days",
-     "Metro 2 audit flag 10 ('On record until … but DOFD + 7 years = …' → DEFECT) and the Intake clock "
-     "'Negative reporting must end (estimate)' use DOFD + 7 years. The Dispute Center note already states DOFD + "
-     "180 days + 7 years.",
-     "§ 1681c(c)(1) starts the 7 years at the end of a 180-day period from the commencement of the delinquency. "
-     "An 'on record until' date between DOFD + 7 years and DOFD + 7 years + 180 days is not a statutory violation, "
-     "so flag 10 can report a false defect (the extracted sample shows exactly that).",
-     "Use DOFD + 180 days + 7 years as the DEFECT threshold; show DOFD + 7 years only as 'typical bureau practice'."),
-    (W, "'Tradeline reported at one bureau only' treated as a defect",
-     "Metro 2 audit flag 3, cited 'CRRG § 2-2; 15 U.S.C. § 1681s-2(a)(2)'.",
-     "Furnishing is voluntary and nothing in § 1681s-2(a)(2) requires reporting to every bureau. A one-bureau "
-     "tradeline may be worth a question, not a statutory defect.",
-     "Downgrade to an informational note, or remove."),
+    (C, "No private right of action under § 1681s-2(a)",
+     "Before (Part 2 draft): Dispute Center logged § 1681s-2(a)(7), (a)(8)(E) and (a)(1)(A) rows with a limitation date; "
+     "letters reserved §§ 1681n/1681o generally. Now: a row naming only § 1681s-2(a) duties gets no suit deadline and the "
+     "rule 'No private right of action (15 U.S.C. § 1681s-2(c)–(d)) … Evidence for a CFPB complaint'; Dispute Center "
+     "labels those suggestions 'Evidence only — no private claim'; the §§ 1681n/1681o reservation is limited to "
+     "§ 1681s-2(b). See Sections 3, 4 and 8.",
+     "§ 1681s-2(c)–(d) limit enforcement of § 1681s-2(a) to government agencies; consumer claims against furnishers "
+     "generally run through § 1681s-2(b) after a dispute sent via a consumer reporting agency.",
+     "Changed in the portal on 2026-12-06 (portal PR #32). Confirm the approach and wording, or direct a different one."),
+    (C, "§ 1681s-2(a)(7): one notice covers later reporting; applies to financial institutions",
+     "Before: 'Each monthly Metro 2 transmission is a new furnishing that independently triggers the 30-day notice duty'; "
+     "'one notice per reporting event'; (a)(7) demands sent to collectors; 'verification without the notice is a failure "
+     "to conduct a reasonable investigation'. Now: those sentences are removed; the (a)(7) request goes only to original "
+     "creditors ('if you are a financial institution that extended this credit'); collectors and debt buyers are asked "
+     "for the original-creditor DOFD record; Block 2 asks the furnisher to identify the records reviewed. See Section 8.",
+     "§ 1681s-2(a)(7)(A)(ii) lets the institution report additional negative information on the same account without a "
+     "further notice; the duty falls on a 'financial institution that extends credit' to its customer.",
+     "Changed on 2026-12-06 (portal PR #32, app PR #29). Confirm, or say if the (a)(7) request should be removed entirely."),
+    (C, "7-year reporting period now includes the 180 days",
+     "Before: Metro 2 flag 10 and the Intake clock used DOFD + 7 years. Now both use DOFD + 180 days + 7 years; the "
+     "Intake clock adds 'bureaus often remove it earlier, at DOFD + 7 years'. See Sections 2 and 4.",
+     "§ 1681c(c)(1) starts the 7 years at the end of a 180-day period from the commencement of the delinquency.",
+     "Changed on 2026-12-06 (portal PR #32). Confirm."),
+    (C, "'Tradeline reported at one bureau only' no longer treated as a defect",
+     "Before: Metro 2 flag 3 marked a one-bureau tradeline as a DEFECT, cited 'CRRG § 2-2; 15 U.S.C. § 1681s-2(a)(2)'. "
+     "Now: flag 3 is retired and never raised.",
+     "Furnishing is voluntary; nothing in § 1681s-2(a)(2) requires reporting to every bureau.",
+     "Changed on 2026-12-06 (portal PR #32). Confirm."),
     (Q, "Case-law weight ignores the forum (state court vs. federal court vs. arbitration)",
      "Case-law bank, Doctrine 12: a decision of the circuit covering the case state is labelled 'Binding'.",
      "Federal circuit decisions bind federal courts in that circuit; Florida and California state courts deciding "
@@ -127,9 +122,9 @@ CLOCK_NOTES = [
     (r"1\.140\(a\)\(1\)", OK),
     (r"412\.20", OK),
     (r"9-210", "Uniform text: 14 days after receipt. State numbering: Fla. Stat. § 679.210; Cal. Com. Code § 9210."),
-    (r"1681c\(a\)\(4\)", W + ": counts DOFD + 7 years; § 1681c(c)(1) adds the 180-day period (see priority finding 3)."),
+    (r"1681c\(a\)\(4\)", C + ": now DOFD + 180 days + 7 years (§ 1681c(c)(1)); see priority finding 3."),
     (r"1681i\(a\)\(1\)", "30 days from receipt; 45 when the consumer sends additional information during the 30 days. " + OK),
-    (r"1681s-2\(a\)\(8\)\(E\)|1022\.43", "Matches the § 1681i(a)(1) period. Note: no private right of action for § 1681s-2(a) (priority finding 1)."),
+    (r"1681s-2\(a\)\(8\)\(E\)|1022\.43", "Matches the § 1681i(a)(1) period. A missed furnisher deadline is now logged as evidence only (priority finding 1)."),
     (r"772\.11", "Pre-suit written demand; 30 days to comply. " + OK),
     (r"1070\(j\)|1\.070\(j\)", OK),
     (r"3\.110", OK),
@@ -138,7 +133,7 @@ CLOCK_NOTES = [
     (r"local rule", "Left for the user; nothing to review."),
     (r"certificate of service", "Service on every party is required (Fla. R. Gen. Prac. & Jud. Admin. 2.516; CCP § 1010 et seq.). No date is computed; nothing to approve beyond the wording."),
     (r"certified mail|After day 45", "Strategy step, not a legal deadline; the day-45 point matches the § 1681i(a)(1)(B) outer limit."),
-    (r"CFPB|follow-up|escalation|furnisher direct dispute|violation row", "Strategy step, not a legal deadline; see priority findings 1–2 for the (a)(7) framing."),
+    (r"CFPB|follow-up|escalation|furnisher direct dispute|violation row|records not produced", "Strategy step, not a legal deadline. Wording no longer hinges on the (a)(7) notice (priority finding 2)."),
 ]
 
 def clock_note(basis: str) -> str:
@@ -150,11 +145,11 @@ def clock_note(basis: str) -> str:
 def cite_note(cite: str, text: str = "") -> str:
     s = cite + " " + text
     if re.search(r"1681s-2\(a\)", s) and not re.search(r"1681s-2\(b\)", cite):
-        if "one bureau" in text.lower() or "reported to" in text.lower():
-            return W + ": no duty to report to every bureau (priority finding 4)."
-        return Q + ": duty enforceable by agencies only (§ 1681s-2(c), (d)); fine as evidence, not as a client claim (priority finding 1)."
+        if text.startswith("Evidence only"):
+            return C + ": labelled evidence only, no suit deadline (priority finding 1)."
+        return "Cited as a standard, not as a client claim; § 1681s-2(a) is agency-enforced only (§ 1681s-2(c), (d))."
     if re.search(r"1681c\(a\)", cite) and "7 years" in text:
-        return W + ": threshold omits the 180 days (priority finding 3)."
+        return C + ": threshold is now DOFD + 180 days + 7 years (priority finding 3)."
     if "CRRG" in cite and not re.search(r"U\.S\.C", cite):
         return Q + ": industry standard (CDIA CRRG), not law; section numbers should be checked against the edition in use."
     if re.search(r"1681i|1681e\(b\)|1681s-2\(b\)", cite):
@@ -202,6 +197,9 @@ def table(headers, rows, widths=None):
             if txt.startswith(W):
                 run.font.color.rgb = RGBColor(0x8A, 0x3D, 0x26)
                 run.bold = True
+            elif txt.startswith(C):
+                run.font.color.rgb = RGBColor(0x2E, 0x6B, 0x3A)
+                run.bold = True
             elif txt.startswith(Q):
                 run.font.color.rgb = RGBColor(0x8A, 0x6A, 0x10)
     if widths:
@@ -213,7 +211,7 @@ def table(headers, rows, widths=None):
 
 doc.add_heading("REPUTATION TENABILITY CLIENT PORTAL", 0)
 p("Legal Content Review Packet — Part 2: Workspace modules", bold=True, size=14)
-p("Prepared for review by a licensed attorney · December 2026 · Supplements Part 1 (November 2026: billing-error and repossession rules)", italic=True)
+p("Prepared for review by a licensed attorney · December 2026 (revised 2026-12-06) · Supplements Part 1 (November 2026: billing-error and repossession rules)", italic=True)
 
 h("How to use this packet")
 p("Part 2 covers the modules added since Part 1: Intake, Metro 2 Audit, Dispute Center, Proof of Service clocks, "
@@ -222,7 +220,7 @@ p("Part 2 covers the modules added since Part 1: Intake, Metro 2 Audit, Dispute 
   "facts in letters are fictitious and bracketed.")
 p("The 'Pre-check' column is a consistency check written by the software build assistant to point you at likely "
   "problems. It is not legal advice and decides nothing. Items marked LIKELY WRONG are where the pre-check believes "
-  "the output misstates the law; QUESTION items need your judgment. For each item, mark Decision: Approve, Revise "
+  "the output misstates the law; QUESTION items need your judgment; CHANGED — CONFIRM items were already corrected in the portal and app on 2026-12-06 after the pre-check, before your review, and need your confirmation. For each item, mark Decision: Approve, Revise "
   "(with tracked changes) or Remove. Please start with Section 1.")
 p("Context (unchanged from Part 1): Reputation Tenability is a credit-repair and financial-consulting business, not "
   "a law firm, serving clients in Florida and California. The portal never sends anything automatically; every "
@@ -246,7 +244,8 @@ table(["Module", "Clock", "Sample date", "Basis (text as used)", "Pre-check", "D
 
 h("3. Limitation estimates on violation rows")
 table(["Statute on the row", "Estimate (from 2026-12-01)", "Rule text as used", "Pre-check", "Decision / notes"],
-      [(s["statute"], s["deadline"], s["rule"],
+      [(s["statute"], s["deadline"] or "none (evidence only)", s["rule"],
+        C + ": no private right of action; evidence only, no deadline (priority finding 1)." if s["deadline"] is None else
         "§ 1681p: 2 yr from discovery / 5 yr from violation. " + OK if "1681p" in s["rule"] else
         "§ 1692k(d): 1 yr. " + OK if "1692k" in s["rule"] else
         "§ 1640(e): 1 yr; covers FCBA violations through § 1640(a). " + OK, "") for s in d["sol"]], [3, 2.4, 5, 5, 2])

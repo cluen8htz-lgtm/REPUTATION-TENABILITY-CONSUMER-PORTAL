@@ -20,7 +20,7 @@ const intakeClocks = ["FL", "CA"].flatMap((state) => clocks({ state, statementDa
   .map((c) => ({ module: `Intake (${state})`, ...c })));
 const serviceTypes = ["fcba_billing_error", "fcra_bureau", "furnisher_direct", "ucc_9210", "fl_77211", "fdcpa_validation"] as const;
 const serviceClocks = serviceTypes.flatMap((t) => clocksOnDelivery(t as never, D).map((c) => ({ module: `Proof of service (${t})`, label: c.label, date: c.deadline ?? "—", basis: c.basis })));
-const sol = ["15 U.S.C. § 1681i(a)", "15 U.S.C. § 1692e", "15 U.S.C. § 1666(a)"].map((statute) => ({ statute, ...solDeadline({ statute, violationDate: D, discoveryDate: D }) }));
+const sol = ["15 U.S.C. § 1681i(a)", "15 U.S.C. § 1692e", "15 U.S.C. § 1666(a)", "15 U.S.C. § 1681s-2(a)(7)"].map((statute) => ({ statute, ...solDeadline({ statute, violationDate: D, discoveryDate: D }) }));
 
 const sheet = (values: Record<string, unknown>) => ({ id: 1, exhibitLabel: "Exhibit A", values, confirmed: true });
 const flags = redFlags([
@@ -67,7 +67,7 @@ console.log(JSON.stringify({
     { title: "Dispute Center — bureau dispute letter", text: bureauLetter(dispute, rounds[0], consumer, ["Exhibit A — sample"], D) },
     { title: "Dispute Center — furnisher direct dispute letter", text: furnisherLetter(dispute, rounds[3], rounds, consumer, ["Exhibit A — sample"], D) },
     { title: "Dispute Center — furnisher escalation letter", text: escalationLetter(dispute, r({ id: 5, kind: "escalation", bureau: null }), rounds, consumer, ["Exhibit A — sample"], D) },
-    ...noticeDemandLetters(lines, findings, consumer, D).slice(0, 1).map((l) => ({ title: "Metro 2 audit — § 1681s-2(a)(7) notice demand", text: l.text })),
+    ...noticeDemandLetters(lines, findings, consumer, D).map((l) => ({ title: `Metro 2 audit — furnisher dispute and records demand (to ${l.to})`, text: l.text })),
     ...bureauLetters(lines, findings, consumer, D).slice(0, 1).map((l) => ({ title: "Metro 2 audit — bureau dispute letter", text: l.text })),
     { title: "Template revision — sample output (furnisher dispute, FL)", text: tpl.text },
   ],
