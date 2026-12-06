@@ -104,7 +104,7 @@ export function clocksOnDelivery(type: LetterType, deliveredDate: string): Servi
     case "furnisher_direct":
       return [{ label: "Furnisher investigation due", deadline: addDays(deliveredDate, 30), basis: "15 U.S.C. §1681s-2(a)(8)(E): same period as §1681i(a)(1) [CITE-CHECK]" }];
     case "ucc_9210":
-      return [{ label: "Secured party must respond", deadline: addDays(deliveredDate, 14), basis: "UCC §9-210(b): 14 days; $500 statutory damages under §9-625(f) for failure" }];
+      return [{ label: "Secured party must respond", deadline: addDays(deliveredDate, 14), basis: "UCC §9-210(b) (Fla. Stat. §679.210(2); Cal. Com. Code §9210(b)): 14 days; $500 statutory damages under §9-625(f) (Fla. Stat. §679.625(6) [VERIFY subsection]; Cal. Com. Code §9625(f)) for failure" }];
     case "fl_77211":
       return [{ label: "30-day cure period ends (earliest filing date)", deadline: addDays(deliveredDate, 30), basis: "Fla. Stat. §772.11(1): 30-day written demand before suit" }];
     case "fdcpa_validation":

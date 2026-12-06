@@ -300,7 +300,7 @@ const PARAM_EVENTS: [string, string, string][] = [
   ["suitServed", "Suit served", "Answer clock starts"],
   ["answerDeadline", "Answer deadline (per summons)", ""],
   ["repoDate", "Repossession", "UCC § 9-609"],
-  ["ucc9210Demand", "UCC § 9-210 demand mailed", "UCC § 9-210(b) (14 days to respond)"],
+  ["ucc9210Demand", "UCC § 9-210 demand mailed", "UCC § 9-210(b) (14 days to respond); Fla. Stat. § 679.210(2); Cal. Com. Code § 9210(b)"],
 ];
 const SHEET_EVENTS: [string, string, string][] = [
   ["statementDate", "Statement", ""],
@@ -402,7 +402,7 @@ export function clocks(p: Values): Clock[] {
   if (served && (state === "FL" || state === "CA"))
     out.push({ label: "Answer due (estimate)", date: addDays(served, state === "FL" ? 20 : 30), basis: state === "FL" ? "20 days after service (Fla. R. Civ. P. 1.140(a)(1))" : "30 days after service (Cal. Code Civ. Proc. § 412.20(a)(3))" });
   const demand = str(p, "ucc9210Demand");
-  if (demand) out.push({ label: "UCC § 9-210 response due", date: addDays(demand, 14), basis: "14 days after the secured party receives the request (UCC § 9-210(b)); count from delivery" });
+  if (demand) out.push({ label: "UCC § 9-210 response due", date: addDays(demand, 14), basis: `14 days after the secured party receives the request (UCC § 9-210(b)${state === "FL" ? "; Fla. Stat. § 679.210(2)" : state === "CA" ? "; Cal. Com. Code § 9210(b)" : ""}); count from delivery` });
   const dofd = str(p, "dofd");
   if (dofd) out.push({ label: "Negative reporting must end (estimate)", date: addYears(addDays(dofd, 180), 7), basis: "7 years after the 180-day period that starts with the delinquency (15 U.S.C. § 1681c(a)(4), (c)(1)); bureaus often remove it earlier, at DOFD + 7 years" });
   return out.sort((a, b) => a.date.localeCompare(b.date));

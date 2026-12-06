@@ -19,7 +19,7 @@ export const STATUTE_LABEL: Record<Statute, string> = {
   fcra_other: "FCRA (other section)",
   fcba: "FCBA / Reg. Z § 1026.13",
   fdcpa: "FDCPA §§ 1692d–g",
-  ucc9: "UCC Art. 9 (§§ 9-209–9-628)",
+  ucc9: "UCC Art. 9 (§§ 9-209–9-628; Fla. Stat. ch. 679; Cal. Com. Code div. 9)",
   standing: "Article III standing",
   other: "Other",
 };
