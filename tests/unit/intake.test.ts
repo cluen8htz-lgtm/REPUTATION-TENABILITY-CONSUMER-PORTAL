@@ -77,7 +77,7 @@ describe("timeline, clocks and routing", () => {
     expect(c.find((x) => x.label.startsWith("FCBA"))?.date).toBe("2026-03-11");
     expect(c.find((x) => x.label.startsWith("Answer"))?.date).toBe("2026-03-22");
     expect(c.find((x) => x.label.startsWith("§ 1692g"))?.date).toBe("2026-03-03");
-    expect(c.find((x) => x.label.startsWith("Negative"))?.date).toBe("2030-10-18");
+    expect(c.find((x) => x.label.startsWith("Negative"))?.date).toBe("2031-04-15"); // DOFD + 180 days + 7 years
   });
   it("routes, lists missing documents and raises the creditor and Heintz notes", () => {
     const r = routing(params, [], [sheet(1, {})]);

@@ -52,12 +52,24 @@ export function addYears(iso: string, years: number): string {
 
 export type SolEstimate = { deadline: string | null; rule: string };
 
+export const NO_PRIVATE_CLAIM_RULE =
+  "No private right of action (15 U.S.C. § 1681s-2(c)–(d)): regulators enforce § 1681s-2(a). Evidence for a CFPB complaint; no suit deadline.";
+
+/** True when every statute named is a § 1681s-2(a) furnisher duty (or its Reg V rule), which consumers cannot sue on. */
+export function noPrivateClaim(statute: string): boolean {
+  if (!/1681s-2\(a\)/.test(statute)) return false;
+  if (/1681s-2\((?!a\))|1681s-2\(a\)[^;]*?,\s*\(b\)/.test(statute)) return false; // § 1681s-2(b) is also named
+  const rest = statute.replace(/(15 U\.S\.C\. )?§+\s*1681s-2\(a\)[\w()–-]*/g, "").replace(/(12 C\.F\.R\. )?§+\s*1022\.4[23][\w()]*/g, "");
+  return !/1681|1692|16(66|40|37|32)|FCRA|FDCPA|FCBA|TILA|559|1788|Rosenthal|FCCPA/i.test(rest);
+}
+
 /**
  * Estimated limitation deadline for one violation. Where several statutes are named, the earliest wins.
  * Estimates only: tolling, arbitration clauses and state law can change them.
  */
 export function solDeadline(input: { statute: string; violationDate: string; discoveryDate?: string | null }): SolEstimate {
   const s = input.statute;
+  if (noPrivateClaim(s)) return { deadline: null, rule: NO_PRIVATE_CLAIM_RULE };
   const found: SolEstimate[] = [];
   if (/1681|FCRA|fair credit reporting/i.test(s)) {
     const fromDiscovery = addYears(input.discoveryDate || input.violationDate, 2);

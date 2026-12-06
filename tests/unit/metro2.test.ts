@@ -57,7 +57,11 @@ describe("field verdicts (Phase 4)", () => {
     expect(verdict(jefferson, "F17A Account Status")!.verdict).toBe("DEFECT");
     expect(verdict(jefferson, "K1 Original Creditor")!.verdict).toBe("MISSING");
     expect(verdict(jefferson, "Cadence")!.verdict).toBe("DEFECT");
-    expect(verdict(jefferson, "Purge date")!.note).toContain("2030-10");
+    // DOFD 2023-10-21 + 180 days + 7 years = 2031-04: "on record until 2030-12" is inside the statutory limit.
+    expect(verdict(jefferson, "Purge date")).toBeUndefined();
+    const late = verdict({ ...jefferson, onRecordUntil: "2031-06" }, "Purge date")!;
+    expect(late.verdict).toBe("DEFECT");
+    expect(late.note).toContain("180 days + 7 years = 2031-04");
     expect(verdict(lvnv, "K1 Original Creditor")!.verdict).toBe("DEFECT");
     expect(verdict(lvnv, "F21 Current Balance")!.verdict).toBe("DEFECT");
   });
@@ -83,7 +87,7 @@ describe("12-flag matrix (Phase 3)", () => {
 
   it("finds the case-study defects", () => {
     expect(has(1, /Dade/)).toBe(true); // different F18 between bureaus
-    expect(has(3, /Credit One|Jefferson|LVNV|Capital One/)).toBe(true); // one bureau only
+    expect(has(3)).toBe(false); // one bureau only: retired, not a defect
     expect(has(4, /LVNV/)).toBe(true); // frozen balance
     expect(has(5, /Dade/)).toBe(true); // rating before DOFD
     expect(has(5, /Capital One/)).toBe(true); // pays as agreed with lates
@@ -93,7 +97,7 @@ describe("12-flag matrix (Phase 3)", () => {
     expect(has(8, /LVNV/)).toBe(true); // merged K1 name
     expect(has(9, /Capital One/)).toBe(true); // payment after closing
     expect(has(9, /LVNV/)).toBe(true); // payment while balance frozen
-    expect(has(10, /Jefferson/)).toBe(true); // late purge date
+    expect(has(10, /Jefferson/)).toBe(false); // 2030-12 is inside DOFD + 180 days + 7 years (2031-04)
     expect(has(12, /Experian/)).toBe(true); // identifiers
   });
 
@@ -119,7 +123,7 @@ describe("letters and checklists (Phases 5–8)", () => {
   const findings = runFlags(lines);
   const consumer = { name: "Dominique Campbell", address: "1 Main St, Miami, FL 33179", ssnLast4: "7531" };
 
-  it("writes one (a)(7) notice demand per furnisher per negative tradeline, with all four blocks", () => {
+  it("writes one furnisher dispute per furnisher per negative tradeline, with all four blocks", () => {
     const letters = noticeDemandLetters(lines, findings, consumer, "2026-12-05");
     expect(letters.map((l) => l.to)).toEqual(["Dade County FCU", "LVNV Funding"]);
     const t = letters[0].text;
@@ -130,6 +134,11 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(t).toContain("Equifax: [REQUIRES PROOF");
     expect(t).toContain("Certified No. [CERTIFIED NUMBER");
     expect(t).toContain("Not legal advice");
+    expect(t).not.toMatch(/Each monthly Metro 2 transmission/);
+    expect(t).toMatch(/§§ 1681n and 1681o for any failure to investigate under § 1681s-2\(b\)/);
+    const buyer = letters[1].text; // LVNV is a debt buyer: no (a)(7) demand
+    expect(buyer).not.toMatch(/1681s-2\(a\)\(7\)\(B\)/);
+    expect(buyer).toContain("BLOCK 1 — ORIGINAL CREDITOR AND DOFD");
   });
 
   it("writes one dispute letter per bureau with numbered items", () => {

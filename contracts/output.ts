@@ -9,6 +9,8 @@
  * notary / verification / service audits by document kind, clock audit, the state note, and the truthfulness gate.
  */
 
+import { noPrivateClaim } from "./evidence";
+
 export const KINDS = ["letter", "notice", "filing", "affidavit", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 export const KIND_LABEL: Record<Kind, string> = {
@@ -131,7 +133,8 @@ export function gates(d: Deliverable, ctx: Context): Gate[] {
   add("filed", "Filed as an exhibit", !!ex, ex ? `Filed as ${ex.exhibitLabel}.` : "File the final document (scan or upload it) and link the exhibit, so STATUS reads Filed as [Exhibit X].");
 
   const vs = ctx.violations.filter((v) => d.violationIds.includes(v.id));
-  const noSol = vs.filter((v) => !v.solDeadline);
+  // Evidence-only rows (§ 1681s-2(a) duties, no private claim) have no suit deadline by design.
+  const noSol = vs.filter((v) => !v.solDeadline && !noPrivateClaim(v.statute));
   const clockOk = !!clean(d.nextStep) && !!d.nextDate && !!clean(d.clockBasis) && !noSol.length;
   add("clock", "Clock audit", clockOk,
     !clean(d.nextStep) || !d.nextDate || !clean(d.clockBasis) ? "State the next step, its date and the deadline basis (cite)."

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addYears, addendumLabel, datedFileName, letterIndex, listOfExhibits, numberIndex, numberLabel, solDeadline } from "../../contracts/evidence";
+import { addYears, addendumLabel, datedFileName, letterIndex, listOfExhibits, noPrivateClaim, numberIndex, numberLabel, solDeadline } from "../../contracts/evidence";
 import { exhibitLabel } from "../../contracts/fcba-engine";
 
 describe("exhibit designations", () => {
@@ -23,6 +23,19 @@ describe("exhibit designations", () => {
 });
 
 describe("limitation estimates", () => {
+  it("gives § 1681s-2(a)-only rows no suit deadline (no private right of action)", () => {
+    for (const st of ["15 U.S.C. § 1681s-2(a)(7)", "15 U.S.C. § 1681s-2(a)(8)(E); 12 C.F.R. § 1022.43(e)", "15 U.S.C. § 1681s-2(a)(1)(A)"]) {
+      expect(noPrivateClaim(st)).toBe(true);
+      const e = solDeadline({ statute: st, violationDate: "2026-01-01" });
+      expect(e.deadline).toBeNull();
+      expect(e.rule).toMatch(/No private right of action.*1681s-2\(c\)–\(d\)/);
+      expect(e.rule.length).toBeLessThanOrEqual(160); // fcbaViolationLog.solRule is varchar(160)
+    }
+    for (const st of ["15 U.S.C. § 1681s-2(b)", "15 U.S.C. § 1681i(a)(1)(A)", "15 U.S.C. § 1681s-2(a)(7), (b)", "15 U.S.C. § 1681s-2(a)(2); 15 U.S.C. § 1692e"]) {
+      expect(noPrivateClaim(st)).toBe(false);
+      expect(solDeadline({ statute: st, violationDate: "2026-01-01" }).deadline).not.toBeNull();
+    }
+  });
   it("adds years and handles leap days", () => {
     expect(addYears("2024-02-29", 1)).toBe("2025-02-28");
     expect(addYears("2026-01-15", 2)).toBe("2028-01-15");

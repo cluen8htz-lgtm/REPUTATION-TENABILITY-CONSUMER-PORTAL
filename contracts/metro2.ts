@@ -89,7 +89,7 @@ export type FieldVerdict = { field: string; verdict: Verdict; note: string; cite
 export const FLAG_TITLES: Record<number, string> = {
   1: "Same account, different payment history (F18) between bureaus",
   2: "Different date of first delinquency (F25) between bureaus or original creditor vs. buyer",
-  3: "Tradeline reported at one bureau only",
+  3: "Tradeline reported at one bureau only (retired: not a defect; furnishing to every bureau is not required)",
   4: "Balance frozen more than 90 days while monthly updates continue",
   5: "Payment rating chronologically impossible",
   6: "Original creditor's tradeline contradicts the debt buyer's",
@@ -297,9 +297,10 @@ export function fieldVerdicts(t: Tradeline): FieldVerdict[] {
 
   // Obsolescence
   if (t.dofd && t.onRecordUntil) {
-    const purge = monthIndex(t.dofd)! + 84;
+    // § 1681c(c)(1): the 7 years start after a 180-day period from the commencement of the delinquency.
+    const purge = monthIndex(addDaysIso(t.dofd, 180))! + 84;
     const until = monthIndex(t.onRecordUntil);
-    if (until !== null && until > purge + 1) out.push({ field: "Purge date", verdict: "DEFECT", note: `On record until ${t.onRecordUntil}, but DOFD ${t.dofd} + 7 years = ${monthLabel(purge)}.`, cite: "15 U.S.C. § 1681c(a), (c)" });
+    if (until !== null && until > purge) out.push({ field: "Purge date", verdict: "DEFECT", note: `On record until ${t.onRecordUntil}, but DOFD ${t.dofd} + 180 days + 7 years = ${monthLabel(purge)}.`, cite: "15 U.S.C. § 1681c(a)(4), (c)(1)" });
   }
 
   // Golden Rule
@@ -312,7 +313,6 @@ export function fieldVerdicts(t: Tradeline): FieldVerdict[] {
 export function runFlags(lines: Tradeline[], identities: Identity[] = []): Finding[] {
   const out: Finding[] = [];
   const add = (f: Omit<Finding, "title">) => out.push({ ...f, title: FLAG_TITLES[f.flag] });
-  const present = new Set(lines.map((t) => t.bureau));
 
   for (const g of groups(lines)) {
     const name = itemName(g[0]);
@@ -340,13 +340,7 @@ export function runFlags(lines: Tradeline[], identities: Identity[] = []): Findi
         defect: `${q(g[i], "on record until", g[i].onRecordUntil)} vs ${q(g[j], "on record until", g[j].onRecordUntil)}`, cite: "15 U.S.C. § 1681c(c)", verdict: "DEFECT", tradelineIds: [g[i].id, g[j].id],
       });
     }
-    // Flag 3 — one bureau only
-    const at = new Set(g.map((t) => t.bureau));
-    if (present.size >= 2 && at.size < present.size) add({
-      flag: 3, item: name, bureaus: [...at], fields: "Tradeline",
-      defect: `Reported to ${[...at].map((b) => BUREAU_LABEL[b]).join(", ")} but not ${[...present].filter((b) => !at.has(b)).map((b) => BUREAU_LABEL[b]).join(", ")}`,
-      cite: "CRRG § 2-2; 15 U.S.C. § 1681s-2(a)(2)", verdict: "DEFECT", tradelineIds: g.map((t) => t.id),
-    });
+    // Flag 3 (one bureau only) is not run: furnishing is voluntary and no law requires reporting to every bureau.
   }
 
   for (const t of lines) {
@@ -374,7 +368,7 @@ export function runFlags(lines: Tradeline[], identities: Identity[] = []): Findi
     if (since !== null && paid !== null && paid > since && (t.currentBalance ?? 0) > 0) add({ flag: 9, item: name, bureaus: [t.bureau], fields: "F21, F27", defect: `${BUREAU_LABEL[t.bureau]}: payment on ${t.lastPayment} but balance ${money(t.currentBalance)} unchanged since ${t.balanceSince}`, cite: "CRRG § 2-3", verdict: "DEFECT", tradelineIds: [t.id] });
     // Flag 10 — late purge
     const purge = hit("Purge date");
-    if (purge) add({ flag: 10, item: name, bureaus: [t.bureau], fields: "F25, purge date", defect: `${BUREAU_LABEL[t.bureau]}: ${purge.note}`, cite: "15 U.S.C. § 1681c(a), (c)", verdict: "DEFECT", tradelineIds: [t.id] });
+    if (purge) add({ flag: 10, item: name, bureaus: [t.bureau], fields: "F25, purge date", defect: `${BUREAU_LABEL[t.bureau]}: ${purge.note}`, cite: "15 U.S.C. § 1681c(a)(4), (c)(1)", verdict: "DEFECT", tradelineIds: [t.id] });
     // Flag 11 — stale dispute code
     const disputed = dayIndex(t.disputeDate), reported = dayIndex(t.dateReported);
     const inProgress = /^X[BCDEFHJ]$/i.test(t.ccc ?? "") && !/^XH$/i.test(t.ccc ?? "");
@@ -441,6 +435,7 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
   for (const g of groups(lines).filter((g) => g.some(isNegative))) {
     const t = g[0];
     const ids = g.map((x) => x.id);
+    const collection = g.some((x) => x.role !== "original_creditor");
     const mine = findings.filter((f) => f.tradelineIds.some((id) => ids.includes(id)));
     const defects = mine.length
       ? mine.map((f, i) => `${i + 1}. ${f.title} (${f.fields}): ${f.defect}. Authority: ${f.cite}.`)
@@ -450,21 +445,23 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
     const text = [
       ...header(consumer, date),
       t.furnisher, "[FURNISHER DISPUTE ADDRESS — from the report]", "",
-      `Re: Account ending ${rootOf(t) || "[XXXX]"} — Notice of negative information demand (15 U.S.C. § 1681s-2(a)(7)) and direct dispute (§ 1681s-2(a)(8); 12 C.F.R. § 1022.43)`,
+      `Re: Account ending ${rootOf(t) || "[XXXX]"} — Direct dispute (15 U.S.C. § 1681s-2(a)(8); 12 C.F.R. § 1022.43) and records demand${collection ? "" : ", including the § 1681s-2(a)(7) notice"}`,
       `Reported to: ${where}`, "",
-      "BLOCK 1 — STATUTORY NOTICE DEMAND",
-      `15 U.S.C. § 1681s-2(a)(7)(B)(i): ${A7_QUOTE}`,
-      "I never received this notice. Produce: (a) the date it was provided; (b) the method of delivery; (c) the address used; and (d) a copy of the notice. Each monthly Metro 2 transmission is a new furnishing that independently triggers the 30-day notice duty.", "",
+      collection ? "BLOCK 1 — ORIGINAL CREDITOR AND DOFD" : "BLOCK 1 — NOTICE OF NEGATIVE INFORMATION (§ 1681s-2(a)(7))",
+      ...(collection ? [] : [`15 U.S.C. § 1681s-2(a)(7)(B)(i): ${A7_QUOTE}`]),
+      collection
+        ? "Identify the original creditor, and produce the original-creditor record of the date of first delinquency you report and of the balance you claim."
+        : "I never received this notice. If you are a financial institution that extended this credit, produce: (a) the date it was provided; (b) the method of delivery; (c) the address used; and (d) a copy of the notice.", "",
       "BLOCK 2 — VERIFICATION",
-      "If you verify, certify, or continue reporting this account under § 1681s-2(b)(1) without having provided the § 1681s-2(a)(7) notice, that reinvestigation is not reasonable. Verification without disclosure of the notice is a failure to conduct a reasonable investigation under § 1681s-2(b).", "",
+      "If a consumer reporting agency forwards my dispute, § 1681s-2(b)(1) requires a reasonable investigation of each field disputed below. A \"verified\" response should identify the records reviewed; I ask that it also state whether the § 1681s-2(a)(7) notice was given.", "",
       "BLOCK 3 — METRO 2 FIELD DEFECTS (each an independent ground for deletion)",
       "As reported:", ...quoted.map((x) => `   ${x}`), ...defects, "",
       "BLOCK 4 — DEMAND AND RESERVATION",
-      "Delete this tradeline (Metro 2 Status DA / ECOA Z) or correct every field listed above; notify every consumer reporting agency you furnished it to (§ 1681s-2(b)(1)(D)–(E)); and respond in writing within 30 days. I reserve all rights under 15 U.S.C. §§ 1681n and 1681o and may submit this matter to the CFPB.", "",
+      "Delete this tradeline (Metro 2 Status DA / ECOA Z) or correct every field listed above; notify every consumer reporting agency you furnished it to (§ 1681s-2(b)(1)(D)–(E)); and respond in writing within 30 days. I reserve all rights, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and may submit this matter to the CFPB.", "",
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
       serviceLine, "", OUTPUT_FOOTER,
     ].join("\n");
-    letters.push({ kind: "notice_demand", to: t.furnisher, title: `${t.furnisher} …${rootOf(t)} — § 1681s-2(a)(7) notice demand`, text, tradelineIds: ids });
+    letters.push({ kind: "notice_demand", to: t.furnisher, title: `${t.furnisher} …${rootOf(t)} — furnisher dispute and records demand`, text, tradelineIds: ids });
   }
   return letters;
 }
@@ -506,8 +503,8 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
 export function escalation(mailedDate: string) {
   return [
     { day: 0, date: mailedDate, action: "Letters mailed by certified mail; log each in Proof of Service." },
-    { day: 30, date: addDaysIso(mailedDate, 30), action: "No response, or \"verified\" without the (a)(7) notice: file a CFPB complaint (furnisher: § 1681s-2(a)(7)/(b); bureau: § 1681i/§ 1681e(b))." },
-    { day: 31, date: addDaysIso(mailedDate, 31), action: "Days 31–45: follow-up § 611(a) dispute citing the first dispute and the notice failure." },
+    { day: 30, date: addDaysIso(mailedDate, 30), action: "No response, or \"verified\" without the records asked for: file a CFPB complaint (furnisher: § 1681s-2(b), with any (a)(7) notice gap as regulator evidence; bureau: § 1681i/§ 1681e(b))." },
+    { day: 31, date: addDaysIso(mailedDate, 31), action: "Days 31–45: follow-up § 611(a) dispute citing the first dispute and the records not produced." },
     { day: 45, date: addDaysIso(mailedDate, 45), action: "After day 45: consider state-law claims and a referral to counsel; keep reports, letters and green cards under a litigation hold." },
   ];
 }

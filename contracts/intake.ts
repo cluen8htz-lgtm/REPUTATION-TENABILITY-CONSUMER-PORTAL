@@ -404,7 +404,7 @@ export function clocks(p: Values): Clock[] {
   const demand = str(p, "ucc9210Demand");
   if (demand) out.push({ label: "UCC § 9-210 response due", date: addDays(demand, 14), basis: "14 days after the secured party receives the request (UCC § 9-210(b)); count from delivery" });
   const dofd = str(p, "dofd");
-  if (dofd) out.push({ label: "Negative reporting must end (estimate)", date: addYears(dofd, 7), basis: "7 years from the delinquency (15 U.S.C. § 1681c(a)(4), (c)); confirm the exact rule for this account" });
+  if (dofd) out.push({ label: "Negative reporting must end (estimate)", date: addYears(addDays(dofd, 180), 7), basis: "7 years after the 180-day period that starts with the delinquency (15 U.S.C. § 1681c(a)(4), (c)(1)); bureaus often remove it earlier, at DOFD + 7 years" });
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
