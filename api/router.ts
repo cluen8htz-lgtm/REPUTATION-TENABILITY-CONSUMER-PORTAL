@@ -11,6 +11,7 @@ import { templateRouter } from "./template-router";
 import { intakeRouter } from "./intake-router";
 import { disputeRouter } from "./dispute-router";
 import { officeRouter } from "./office-router";
+import { agentRouter } from "./agent-router";
 import { createRouter, publicQuery } from "./middleware";
 
 export const appRouter = createRouter({
@@ -26,6 +27,7 @@ export const appRouter = createRouter({
   operator: operatorRouter, // The Operator: Blueprint rule checks, per-file output contract, JSON backup
   output: outputRouter, // Output contract: Section 13 block + THE CHIEF quality gates before anything ships
   templates: templateRouter, // Template revision: six locks (fact, doctrine, statute, specificity, exhibit, clock), review gate (Stage 08)
+  agent: agentRouter, // Back-office AI agent: drafts entries from a client's documents for staff to accept
   office: officeRouter, // Back office: staff choose which client's file they are working on
   service: serviceRouter, // Proof of Service: certified-mail register (workspace Stage 10)
 });
