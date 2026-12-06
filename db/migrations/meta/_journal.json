@@ -71,6 +71,13 @@
       "when": 1796507590370,
       "tag": "0009_operator",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1796510929560,
+      "tag": "0010_output_contract",
+      "breakpoints": true
     }
   ]
 }

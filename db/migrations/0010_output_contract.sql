@@ -1,0 +1,21 @@
+CREATE TABLE `outputDeliverables` (
+	`id` serial AUTO_INCREMENT NOT NULL,
+	`userId` bigint unsigned NOT NULL,
+	`title` varchar(255) NOT NULL,
+	`kind` enum('letter','notice','filing','affidavit','other') NOT NULL DEFAULT 'letter',
+	`body` mediumtext NOT NULL,
+	`source` varchar(120),
+	`exhibitId` bigint unsigned,
+	`violationIds` text,
+	`precedentIds` text,
+	`nextStep` varchar(500),
+	`nextDate` varchar(10),
+	`clockBasis` varchar(255),
+	`risk` varchar(500),
+	`truthAttested` boolean NOT NULL DEFAULT false,
+	`shippedAt` timestamp,
+	`shippedText` mediumtext,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	`updatedAt` timestamp NOT NULL DEFAULT (now()),
+	CONSTRAINT `outputDeliverables_id` PRIMARY KEY(`id`)
+);

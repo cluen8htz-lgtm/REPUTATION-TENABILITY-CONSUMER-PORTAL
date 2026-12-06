@@ -35,6 +35,12 @@
  *   PATCH /api/mobile/disputes/rounds/:id     {approved, serviceEntryId, mailedDate, deliveredDate, extended, result, …} → the Dispute Center
  *   DELETE /api/mobile/disputes/rounds/:id    → the Dispute Center
  *   POST /api/mobile/disputes/:id/violations  {key} → the Dispute Center (adds the row to the violation log)
+ *   GET  /api/mobile/output           → Output contract {deliverables (gates, status, Section 13 block, full text), exhibits, violations, precedents, importable, kinds}
+ *   POST /api/mobile/output           {title, kind, body, exhibitId?, violationIds, precedentIds, nextStep?, nextDate?, clockBasis?, risk?, truthAttested} → output (201)
+ *   PUT  /api/mobile/output/:id       same body → output (drafts only; shipped documents are locked)
+ *   DELETE /api/mobile/output/:id     → output (drafts only)
+ *   POST /api/mobile/output/import    {roundId} → output (201; brings a Dispute Center letter in)
+ *   POST /api/mobile/output/:id/ship  → output (THE CHIEF: every gate must pass; freezes the text)
  *   GET  /api/mobile/operator         → The Operator {rules (10 Blueprint checks), files (output contract + pipeline), folders, listOfExhibits, backupDue}
  *   PUT  /api/mobile/operator/exhibits/:id/injury {injury: yes|no|unsure, injuryNote?} → the Operator
  *   POST /api/mobile/operator/exhibits/:id/violation {basis, violationDate?} → the Operator (201; logs the suggested row)
@@ -85,6 +91,7 @@ import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
 import { HintInput, InjuryInput, acceptHint, answerInjury, exportBackup, loadOperator } from "./operator-router";
+import { DeliverableInput, importDisputeLetter, loadOutput, removeDeliverable, saveDeliverable, shipDeliverable } from "./output-router";
 import { EntryInput, UseInput, attachPrecedent, loadCaselaw, removeEntry, removeUse, retrieveCaselaw, reviewEntry, saveEntry } from "./caselaw-router";
 import { STATUTES, TOPICS } from "@contracts/caselaw";
 import { DisputeInput, RoundPatch, acceptViolation, addRound, loadDisputes, removeDispute, removeRound, saveDispute, updateRound } from "./dispute-router";
@@ -339,6 +346,27 @@ export function registerMobileRoutes(app: App) {
   app.delete("/api/mobile/disputes/:id", (c) => disputeCall(c, (u) => removeDispute(u, idParam(c))));
   app.post("/api/mobile/disputes/:id/rounds", (c) => disputeCall(c, (u, b) => addRound(u, idParam(c), z.object({ kind: z.enum(["furnisher_direct", "escalation"]) }).parse(b).kind), true));
   app.post("/api/mobile/disputes/:id/violations", (c) => disputeCall(c, (u, b) => acceptViolation(u, idParam(c), z.object({ key: z.string().max(80) }).parse(b).key)));
+
+  // ── Output contract ────────────────────────────────────────────────────
+  const outputCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const body = c.req.method === "GET" || c.req.method === "DELETE" ? {} : await c.req.json().catch(() => ({}));
+    try {
+      await work(user.id, body);
+    } catch (error) {
+      if (error instanceof z.ZodError) return c.json({ error: error.issues[0]?.message ?? "Check the details." }, 400);
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+    return c.json(await loadOutput(user.id), created ? 201 : 200);
+  };
+  app.get("/api/mobile/output", (c) => outputCall(c, async () => {}));
+  app.post("/api/mobile/output/import", (c) => outputCall(c, (u, b) => importDisputeLetter(u, z.object({ roundId: z.number().int().positive() }).parse(b).roundId), true));
+  app.post("/api/mobile/output", (c) => outputCall(c, (u, b) => saveDeliverable(u, null, DeliverableInput.parse(b)), true));
+  app.put("/api/mobile/output/:id", (c) => outputCall(c, (u, b) => saveDeliverable(u, idParam(c), DeliverableInput.parse(b))));
+  app.delete("/api/mobile/output/:id", (c) => outputCall(c, (u) => removeDeliverable(u, idParam(c))));
+  app.post("/api/mobile/output/:id/ship", (c) => outputCall(c, (u) => shipDeliverable(u, idParam(c))));
 
   // ── The Operator ───────────────────────────────────────────────────────
   const operatorCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {

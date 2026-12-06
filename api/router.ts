@@ -6,6 +6,7 @@ import { serviceRouter } from "./service-router";
 import { auditRouter } from "./audit-router";
 import { caselawRouter } from "./caselaw-router";
 import { operatorRouter } from "./operator-router";
+import { outputRouter } from "./output-router";
 import { intakeRouter } from "./intake-router";
 import { disputeRouter } from "./dispute-router";
 import { createRouter, publicQuery } from "./middleware";
@@ -21,6 +22,7 @@ export const appRouter = createRouter({
   intake: intakeRouter, // Intake module: questionnaire, extraction sheets, master timeline, routing
   caselaw: caselawRouter, // Case-law bank: 8-part entries, append-only, retrieval, PRECEDENT ATTACHED blocks (Stage 09)
   operator: operatorRouter, // The Operator: Blueprint rule checks, per-file output contract, JSON backup
+  output: outputRouter, // Output contract: Section 13 block + THE CHIEF quality gates before anything ships
   service: serviceRouter, // Proof of Service: certified-mail register (workspace Stage 10)
 });
 
