@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { BookPlus, Check, Download, FileCheck2, FolderOpen, KeyRound, Play, UserPlus, Users, Video } from "lucide-react";
+import { BookPlus, Check, Download, FileCheck2, FolderOpen, KeyRound, Play, Trash2, UserPlus, Users, Video } from "lucide-react";
 import { useSelectClient } from "@/hooks/useSelectClient";
 import { useAuth } from "@/hooks/useAuth";
 import { trpc } from "@/providers/trpc";
@@ -44,6 +44,11 @@ export default function AdminPage() {
   const [issued, setIssued] = useState<{ email: string | null; temporaryPassword: string } | null>(null);
   const inviteClient = trpc.auth.inviteClient.useMutation({
     onSuccess: async (result) => { setIssued(result); setInvite({ name: "", email: "", role: "user" }); await utils.portal.adminOverview.invalidate(); },
+    onError: (error) => setMessage(error.message),
+  });
+  const orphans = trpc.office.orphans.useQuery(undefined, { enabled: user?.role === "admin" && tab === "clients" });
+  const removeOrphans = trpc.office.removeOrphans.useMutation({
+    onSuccess: async (r) => { await orphans.refetch(); setMessage(`Deleted ${r.total} leftover record${r.total === 1 ? "" : "s"} and ${r.files} file${r.files === 1 ? "" : "s"}.`); },
     onError: (error) => setMessage(error.message),
   });
   const resetPassword = trpc.auth.resetClientPassword.useMutation({ onSuccess: setIssued, onError: (error) => setMessage(error.message) });
@@ -109,6 +114,9 @@ export default function AdminPage() {
         <button className="gold-button" disabled={inviteClient.isPending}><UserPlus />{inviteClient.isPending ? "Creating…" : "Create account"}</button>
       </form>
       {issued && <div className="temp-password" role="status"><p><strong>Temporary password for {issued.email}</strong> — shown once. Share it securely (phone or in person, not in the same email as the sign-in link). Ask the client to change it under Account after signing in.</p><code>{issued.temporaryPassword}</code><button type="button" className="outline-button" onClick={() => navigator.clipboard.writeText(issued.temporaryPassword)}>Copy</button><button type="button" className="text-switch" onClick={() => setIssued(null)}>Done</button></div>}
-      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Email</th><th>Role</th><th>Joined</th><th>Intake</th><th>Last sign-in</th><th></th></tr></thead><tbody>{data.clients.map((client) => <tr key={client.id}><td><strong>{client.name || "Unnamed client"}</strong></td><td>{client.email || "Not provided"}</td><td>{client.role}</td><td>{formatDate(client.createdAt)}</td><td>{client.role !== "user" ? "" : client.submittedAt ? `Submitted ${formatDate(client.submittedAt)}` : "Not submitted"}</td><td>{formatDate(client.lastSignInAt)}</td><td className="admin-actions">{client.role === "user" && <button type="button" className="gold-button" disabled={selectClient.isPending} onClick={() => openFile(client.id)}><FolderOpen />Open file</button>}<button type="button" className="outline-button" disabled={resetPassword.isPending} onClick={() => { if (confirm(`Issue a new temporary password for ${client.email ?? client.name}? Their current password stops working.`)) resetPassword.mutate({ userId: client.id }); }}><KeyRound />Reset password</button></td></tr>)}</tbody></table></div></section>}
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Email</th><th>Role</th><th>Joined</th><th>Intake</th><th>Last sign-in</th><th></th></tr></thead><tbody>{data.clients.map((client) => <tr key={client.id}><td><strong>{client.name || "Unnamed client"}</strong></td><td>{client.email || "Not provided"}</td><td>{client.role}</td><td>{formatDate(client.createdAt)}</td><td>{client.role !== "user" ? "" : client.submittedAt ? `Submitted ${formatDate(client.submittedAt)}` : "Not submitted"}</td><td>{formatDate(client.lastSignInAt)}</td><td className="admin-actions">{client.role === "user" && <button type="button" className="gold-button" disabled={selectClient.isPending} onClick={() => openFile(client.id)}><FolderOpen />Open file</button>}<button type="button" className="outline-button" disabled={resetPassword.isPending} onClick={() => { if (confirm(`Issue a new temporary password for ${client.email ?? client.name}? Their current password stops working.`)) resetPassword.mutate({ userId: client.id }); }}><KeyRound />Reset password</button></td></tr>)}</tbody></table></div>
+      <div className="admin-maintenance"><h3>Leftover records</h3>{orphans.isLoading ? <p>Checking…</p> : !orphans.data?.total ? <p>No records left behind by deleted accounts.</p> : <>
+        <p>{orphans.data.total} record{orphans.data.total === 1 ? "" : "s"} belong to accounts that were deleted: {orphans.data.tables.map((t) => `${t.table} (${t.rows})`).join(", ")}.</p>
+        <button type="button" className="outline-button" disabled={removeOrphans.isPending} onClick={() => { if (confirm(`Permanently delete these ${orphans.data!.total} leftover records and their files? This cannot be undone.`)) removeOrphans.mutate(); }}><Trash2 />{removeOrphans.isPending ? "Deleting…" : "Delete leftovers"}</button></>}</div></section>}
   </>;
 }

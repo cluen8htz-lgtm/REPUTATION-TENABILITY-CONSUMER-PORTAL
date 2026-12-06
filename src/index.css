@@ -908,3 +908,9 @@ label.wide textarea { width: 100%; }
 .agent-attention p { margin: 0; }
 .agent-log-title { font-size: 18px; margin: 0 0 12px; }
 @media (max-width: 760px) { .agent-work { grid-template-columns: 1fr; } }
+
+/* Back office: leftover records */
+.admin-maintenance { margin-top: 24px; padding: 16px; border: 1px solid var(--line); background: var(--paper-bright); display: grid; gap: 10px; }
+.admin-maintenance h3 { margin: 0; font-size: 16px; }
+.admin-maintenance p { margin: 0; color: var(--muted-ink); overflow-wrap: anywhere; }
+.admin-maintenance .outline-button { justify-self: start; }

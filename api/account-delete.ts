@@ -6,7 +6,7 @@
  *
  * Tables are found from the schema, so a module added later is covered without editing this file.
  */
-import { eq, getTableColumns, getTableName, is } from "drizzle-orm";
+import { eq, getTableColumns, getTableName, is, sql } from "drizzle-orm";
 import { MySqlTable } from "drizzle-orm/mysql-core";
 import { TRPCError } from "@trpc/server";
 import * as schema from "@db/schema";
@@ -53,6 +53,30 @@ export async function deleteAccountData(userId: number) {
   }
   await db.delete(schema.users).where(eq(schema.users.id, userId));
   return { files, rows };
+}
+
+/**
+ * Records whose account no longer exists (e.g. a background read that finished after the account was deleted).
+ * Rows with no userId (shared records) are never touched. With `remove`, deletes the rows and their stored files.
+ */
+export async function orphanRecords(remove: boolean) {
+  const db = getDb();
+  const tables: Array<{ table: string; rows: number }> = [];
+  let files = 0;
+  for (const table of userTables()) {
+    const cols = getTableColumns(table) as unknown as Record<string, (typeof schema.users)["id"]>;
+    const orphan = sql`${cols.userId} is not null and ${cols.userId} not in (select ${schema.users.id} from ${schema.users})`;
+    const found = (await db.select().from(table).where(orphan)) as Record<string, unknown>[];
+    if (!found.length) continue;
+    tables.push({ table: getTableName(table), rows: found.length });
+    if (!remove) continue;
+    for (const row of found) for (const c of FILE_COLUMNS.filter((k) => k in cols)) {
+      const key = row[c];
+      if (typeof key === "string" && key) { await blob().remove(key).catch(() => undefined); files++; }
+    }
+    await db.delete(table).where(orphan);
+  }
+  return { tables, total: tables.reduce((n, t) => n + t.rows, 0), files };
 }
 
 /** Guarded entry point for the Account page. Staff (admin) accounts can't delete themselves here. */
