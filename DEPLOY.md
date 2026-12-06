@@ -78,6 +78,9 @@ or publish the Android app. Each step below needs the owner's explicit go-ahead,
 The script needs `RAILWAY_TOKEN`, `RAILWAY_SERVICE_ID` and `RAILWAY_ENVIRONMENT_ID` in the environment. Keep the token
 out of files, commits and chat. `deploy/railway-deploy.sh --check-only` runs step 1 alone.
 
+`bash deploy/test-railway-deploy.sh` tests the stop paths (trigger found, unreadable trigger list, bad SHA) against a
+local fake Railway API, with no network or credentials. CI runs it on every pull request.
+
 ## After any deploy
 
 - `GET /api/health` returns `{"ok":true}`.
