@@ -5,6 +5,7 @@ import { trpc } from "@/providers/trpc";
 import { BRAND } from "@contracts/portal";
 import { GoogleButton } from "@/components/GoogleButton";
 import { AUTH_ERRORS } from "@/lib/auth-errors";
+import { SiteFooter, SiteSections } from "@/components/SiteSections";
 
 function kimiOAuthUrl() {
   const kimiAuthUrl = import.meta.env.VITE_KIMI_AUTH_URL;
@@ -46,6 +47,7 @@ export default function Login() {
   }
 
   return (
+    <>
     <div className="auth-shell">
       <aside className="auth-brand">
         <Link to="/" className="brand-lockup"><img src="/reputation-tenability-logo-600.webp" alt="" /><span><strong>REPUTATION TENABILITY</strong><small>CLIENT WORKSPACE</small></span></Link>
@@ -70,9 +72,16 @@ export default function Login() {
           {setup && <button type="button" className="text-switch" onClick={() => { setMode(mode === "signin" ? "register" : "signin"); setError(""); }}>{mode === "signin" ? "First-time staff setup" : "Already have an account? Sign in"}</button>}
           {config.data?.registration === false && !setup && <p className="hint">New clients receive their sign-in details from Reputation Tenability staff.</p>}
           {oauth && <><div className="divider"><span>or</span></div><a className="outline-button wide" href={oauth}>Continue with Kimi</a></>}
+          <a href="#services" className="login-more">New here? See what we do <ArrowRight aria-hidden="true" /></a>
           <p className="legal-note">By continuing you agree that the workspace provides education and organization, not legal advice.</p>
         </form>
       </main>
     </div>
+    {/* Below the sign-in form: what Reputation Tenability does (the public site's sections). */}
+    <div className="public-shell login-site">
+      <main><SiteSections /></main>
+      <SiteFooter />
+    </div>
+    </>
   );
 }
