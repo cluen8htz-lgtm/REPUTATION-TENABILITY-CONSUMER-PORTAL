@@ -29,13 +29,18 @@ export const users = mysqlTable("users", {
 export const clientProfiles = mysqlTable("clientProfiles", {
   id: serial("id").primaryKey(),
   userId: bigint("userId", { mode: "number", unsigned: true }).notNull().unique(),
+  fullName: varchar("fullName", { length: 160 }),
+  email: varchar("email", { length: 320 }),
   phone: varchar("phone", { length: 40 }),
+  address: varchar("address", { length: 300 }),
   state: varchar("state", { length: 2 }),
   county: varchar("county", { length: 80 }),
   serviceInterest: varchar("serviceInterest", { length: 80 }),
   contactPreference: varchar("contactPreference", { length: 30 }),
   intakeNotes: text("intakeNotes"),
   intakeCompleted: boolean("intakeCompleted").default(false).notNull(),
+  /** When the client last pressed Submit on Client intake (sends their file to the back office and the AI agent). */
+  submittedAt: timestamp("submittedAt"),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
 

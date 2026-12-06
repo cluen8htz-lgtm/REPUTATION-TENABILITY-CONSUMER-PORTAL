@@ -13,7 +13,7 @@ import { agentProposals, clientProfiles, courtCases, documents } from "@db/schem
 import { SHEET_FIELDS, cleanValues, type FieldSpec } from "@contracts/intake";
 import { BUREAUS, ROLES } from "@contracts/metro2";
 import { getDb } from "./queries/connection";
-import { createRouter, officeQuery } from "./middleware";
+import { authedQuery, createRouter, officeQuery } from "./middleware";
 import { blob } from "./lib/blob";
 import { log } from "./lib/logger";
 import { AiUnavailable, aiConfigured, extractStructured, type Attachment } from "./ai/llm";
@@ -127,8 +127,40 @@ async function unreadDocuments(userId: number) {
   return docs.filter((d) => !seen.has(d.id));
 }
 
+/** One read at a time per client, so a client's Submit and a staff Run can't read the same document twice. */
+const queues = new Map<number, Promise<unknown>>();
+function oneAtATime<T>(userId: number, task: () => Promise<T>): Promise<T> {
+  const next = (queues.get(userId) ?? Promise.resolve()).catch(() => undefined).then(task);
+  queues.set(userId, next);
+  void next.finally(() => { if (queues.get(userId) === next) queues.delete(userId); }).catch(() => undefined);
+  return next;
+}
+
 /** Reads the client's next unread document and stores what the agent drafted. */
-export async function readNextDocument(userId: number, reader: Reader = defaultReader) {
+export function readNextDocument(userId: number, reader: Reader = defaultReader) {
+  return oneAtATime(userId, () => readNext(userId, reader));
+}
+
+/** After a client submits: reads their unread documents in the background (at most `limit`). */
+export async function readAllInBackground(userId: number, reader: Reader = defaultReader, limit = 25) {
+  try {
+    for (let i = 0; i < limit; i++) {
+      const r = await readNextDocument(userId, reader);
+      if (!r.read || r.remaining === 0) break;
+    }
+    log.info("agent: submitted file read", { userId });
+  } catch (error) {
+    log.warn("agent: background read stopped", { userId, error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+/** What a client still has to fill in before they can submit. */
+export function missingContact(p: Partial<typeof clientProfiles.$inferSelect> | undefined) {
+  const need: Array<[keyof typeof clientProfiles.$inferSelect, string]> = [["fullName", "full name"], ["email", "email"], ["phone", "phone number"], ["address", "mailing address"], ["state", "state"], ["county", "county"]];
+  return need.filter(([k]) => !String(p?.[k] ?? "").trim()).map(([, label]) => label);
+}
+
+async function readNext(userId: number, reader: Reader) {
   const db = getDb();
   const queue = await unreadDocuments(userId);
   const doc = queue[0];
@@ -140,7 +172,7 @@ export async function readNextDocument(userId: number, reader: Reader = defaultR
     return { read: doc.fileName, remaining: queue.length - 1 };
   }
   const profile = await db.query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, userId) });
-  const prompt = `Client intake: state ${profile?.state ?? "not given"}, county ${profile?.county ?? "not given"}, concern "${profile?.serviceInterest ?? "not given"}".
+  const prompt = `Client intake: name ${profile?.fullName || "not given"}, state ${profile?.state ?? "not given"}, county ${profile?.county ?? "not given"}, concern "${profile?.serviceInterest ?? "not given"}".
 Client's own account (their words, not evidence): ${(profile?.intakeNotes ?? "none").slice(0, 2000)}
 Document: "${doc.fileName}", uploaded as "${doc.folder}".
 Extraction sheet fields you may fill (key, label, type): ${SHEET_FIELDS.map(describeField).join("; ")}.`;
@@ -194,6 +226,23 @@ async function decide(userId: number, staffId: number, id: number, accept: boole
 }
 
 export const agentRouter = createRouter({
+  /**
+   * Client intake Submit: marks the file submitted for the back office and, when AI is set up, has the agent read the
+   * client's documents right away. The agent only drafts; staff accept each entry.
+   */
+  submit: authedQuery.mutation(async ({ ctx }) => {
+    const db = getDb();
+    const profile = await db.query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, ctx.user.id) });
+    const missing = missingContact(profile);
+    if (missing.length) throw new TRPCError({ code: "BAD_REQUEST", message: `Before you submit, fill in and save your ${missing.join(", ")} on the Contact tab.` });
+    await db.update(clientProfiles).set({ intakeCompleted: true, submittedAt: new Date() }).where(eq(clientProfiles.userId, ctx.user.id));
+    const unread = (await unreadDocuments(ctx.user.id)).length;
+    const agent = aiConfigured() && unread > 0;
+    if (agent) void readAllInBackground(ctx.user.id);
+    log.info("intake: submitted", { userId: ctx.user.id, unread, agent, staffId: ctx.staff?.id });
+    return { unread, agent };
+  }),
+
   load: officeQuery.query(async ({ ctx }) => {
     const rows = await getDb().select().from(agentProposals).where(eq(agentProposals.userId, ctx.user.id)).orderBy(desc(agentProposals.createdAt), asc(agentProposals.id));
     return {

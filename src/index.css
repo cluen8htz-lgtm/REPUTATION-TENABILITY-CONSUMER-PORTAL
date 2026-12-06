@@ -870,3 +870,25 @@ label.wide textarea { width: 100%; }
 @media (max-width: 720px) { .agent-doc header, .agent-row { flex-direction: column; align-items: stretch; } .agent-doc-actions { align-items: flex-start; } }
 .agent-doc-actions .text-switch { display: inline-flex; align-items: center; gap: 6px; }
 .agent-doc-actions svg { width: 14px; height: 14px; }
+
+/* Client intake: upload tab and submit panel */
+.upload-panel { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.upload-drop { position: relative; display: grid; justify-items: center; gap: .35rem; padding: 2rem 1rem; border: 2px dashed var(--line); background: var(--paper-bright); text-align: center; cursor: pointer; }
+.upload-drop svg { width: 2rem; height: 2rem; color: var(--gold); }
+.upload-drop small { color: var(--muted-ink); }
+.upload-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload-drop.busy { opacity: .6; }
+.upload-list-title { margin: .5rem 0 0; font-size: 1rem; }
+.upload-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.upload-list li { display: grid; gap: .15rem; padding: .65rem .8rem; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.upload-list small { color: var(--muted-ink); }
+.submit-panel { margin-top: 2.5rem; padding: 1.25rem; border: 1px solid var(--gold); background: var(--paper-bright); display: grid; gap: .75rem; }
+.submit-panel h2 { margin: 0; font-size: 1.25rem; }
+.submit-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.submit-panel li { display: flex; gap: .5rem; align-items: flex-start; color: var(--muted-ink); }
+.submit-panel li svg { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .15rem; color: #b45309; }
+.submit-panel li.done { color: inherit; }
+.submit-panel li.done svg { color: #15803d; }
+.submit-panel .gold-button { justify-self: start; }
+.submit-note { margin: 0; font-size: .8rem; color: var(--muted-ink); }
+.submit-panel > p { margin: 0; }
