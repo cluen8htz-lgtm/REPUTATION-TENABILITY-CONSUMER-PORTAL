@@ -74,11 +74,13 @@ PRIORITY = [
      "(to a savings bank, re § 603(d)) exists, but nothing found ties it to § 1681s-2(a)(7). The opinions themselves "
      "could not be opened from the build environment.",
      "Changed on 2026-12-06 (portal citation-fix PR). Confirm, and check the Krieger pinpoints and Comment 13(b)(1)-2."),
-    (Q, "1099-C treated as cancellation of the debt",
-     "Dispute Center suggestion '1099-balance': 'reports a $… balance on a debt it cancelled by 1099-C'.",
-     "Filing a 1099-C is an information return; courts are divided on whether it discharges the debt. Asserting "
-     "cancellation as fact may overstate it.",
-     "Reword to 'reports a balance after issuing a 1099-C dated …; ask whether the debt was discharged [VERIFY]'."),
+    (C, "1099-C no longer treated as cancellation of the debt",
+     "Before: suggestion '1099-balance' said 'reports a $… balance on a debt it cancelled by 1099-C'; the note said the "
+     "1099-C 'cancelled the debt'; a missing 1099 made the reporting 'unsubstantiated'. Now: 'reports a $… balance after "
+     "issuing a 1099-C dated …; ask whether the debt was discharged [VERIFY]'; the note calls the 1099-C a tax filing whose "
+     "effect is disputed; a missing 1099 'does not by itself make the charge-off or foreclosure reporting wrong'. See Section 4.",
+     "Filing a 1099-C is an information return; courts are divided on whether it discharges the debt.",
+     "Changed on 2026-12-06 (portal 1099/footer PR). Confirm."),
     (Q, "UCC section numbering",
      "Intake and Proof of service cite 'UCC § 9-210(b): 14 days' and '§ 9-625(f): $500'.",
      "The 14-day period and $500 figure match the uniform text. Florida and California use their own numbering "
@@ -108,10 +110,11 @@ PRIORITY = [
      "'ships' filings with a certificate-of-service and verification check.",
      "Part 1, item 1 asked whether the business may draft these at all; these modules widen that question.",
      "Decide whether filing types stay available to clients, become attorney-only, or are removed."),
-    (Q, "Footer wording",
-     f"Output contract footer: '{d['footers']['output']}'",
-     "Unlike other modules, it does not say 'Reputation Tenability is not a law firm.'",
-     "Add the not-a-law-firm sentence (Template revision already has it)."),
+    (C, "Footer wording",
+     f"Output contract footer now reads: '{d['footers']['output']}'",
+     "It previously lacked 'Reputation Tenability is not a law firm.' Documents already shipped keep the footer they were "
+     "frozen with.",
+     "Changed on 2026-12-06 (portal 1099/footer PR). Confirm."),
     (Q, "Call recording announcement (existing module, standing rule)",
      "Recorder greeting: 'This call is being recorded. If you do not agree to be recorded, please hang up now.'",
      "Florida (Fla. Stat. § 934.03) and California (Penal Code § 632) require all-party consent; whether continuing "
@@ -265,7 +268,7 @@ p("Metro 2 audit findings (sample tradelines)", bold=True)
 table(["Flag", "Title", "Defect (sample)", "Cite as used", "Verdict", "Pre-check", "Decision / notes"],
       [(f["flag"], f["title"], f["defect"], f["cite"], f["verdict"], cite_note(f["cite"], f["title"] + " " + f["defect"]), "") for f in d["metro2Findings"]], [1, 2.6, 3.6, 2.8, 1.6, 3.6, 2])
 p("Dispute Center — 1099 note and suggested violation rows", bold=True)
-table(["Text as used", "Pre-check", "Decision / notes"], [(n, OK + " (this note already includes the 180 days)", "") for n in d["disputeNotes"]], [9, 6, 2])
+table(["Text as used", "Pre-check", "Decision / notes"], [(n, (C + ": 1099 wording revised (priority finding 7).") if "1099" in n else (OK + " (this note already includes the 180 days)"), "") for n in d["disputeNotes"]], [9, 6, 2])
 table(["Key", "Statute", "Basis (sample)", "Pre-check", "Decision / notes"],
       [(s["key"], s["statute"], s["basis"], cite_note(s["statute"], s["basis"]), "") for s in d["disputeSuggestions"]], [1.8, 3.4, 5, 4.6, 2])
 

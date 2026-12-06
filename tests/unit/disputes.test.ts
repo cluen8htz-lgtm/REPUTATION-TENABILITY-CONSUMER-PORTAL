@@ -62,7 +62,11 @@ describe("violation suggestions", () => {
     const r = crossCheck1099(d);
     expect(r.suggestions.map((x) => x.key)).toEqual(["1099-dofd", "1099-balance"]);
     expect(r.notes.join(" ")).toMatch(/2030-06-01.*2030-11-28/);
-    expect(crossCheck1099(dispute({ playbook: "charge_off" })).notes.join(" ")).toMatch(/No 1099-C/);
+    expect(crossCheck1099(dispute({ playbook: "charge_off" })).notes.join(" ")).toMatch(/No 1099-C[\s\S]*does not by itself make/);
+    const c = crossCheck1099(dispute({ playbook: "charge_off", form1099: "1099-C", form1099Date: "2025-01-10", reportedBalance: 500 }));
+    expect(c.suggestions.map((s) => s.basis).join(" ")).not.toMatch(/cancelled by/i); // a 1099-C may not discharge the debt
+    expect(c.notes.join(" ")).not.toMatch(/1099-C cancelled/);
+    expect(c.suggestions.find((s) => s.key === "1099-balance")!.basis).toMatch(/after issuing a 1099-C[\s\S]*\[VERIFY\]/);
     expect(suggestions(dispute({ playbook: "charge_off" }), [round({ kind: "furnisher_direct", result: "verified", noticesProduced: true, docsProduced: true })], TODAY).map((x) => x.statute)).toEqual(["15 U.S.C. § 1681s-2(a)(1)(A)"]);
   });
 });

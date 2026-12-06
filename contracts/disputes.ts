@@ -116,16 +116,16 @@ export function crossCheck1099(d: Dispute): { notes: string[]; suggestions: Sugg
   if (d.dofd) notes.push(`Purge date: bureaus usually remove the item 7 years after the DOFD (${addYears(d.dofd, 7)}); the statutory outer limit is DOFD + 180 days + 7 years (${addYears(addDays(d.dofd, 180), 7)}) (15 U.S.C. § 1681c(a)(4), (c)).`);
   if (d.playbook !== "charge_off" && d.playbook !== "foreclosure") return { notes, suggestions };
   if (!d.form1099 || d.form1099 === "none") {
-    notes.push("No 1099-C or 1099-A received yet: demand it. If it never issued, the charge-off or foreclosure reporting is unsubstantiated (CRRG 2-3 integrity).");
+    notes.push("No 1099-C or 1099-A received yet: ask for it. If one was issued, its date and amount are evidence to check against the reporting; not receiving one does not by itself make the charge-off or foreclosure reporting wrong.");
     return { notes, suggestions };
   }
   if (d.form1099Date && d.dofd && d.form1099Date < d.dofd) {
-    notes.push(`The ${d.form1099} date ${d.form1099Date} is before the reported DOFD ${d.dofd}. A debt is normally cancelled after it goes delinquent, so one of the two dates is likely wrong.`);
+    notes.push(`The ${d.form1099} date ${d.form1099Date} is before the reported DOFD ${d.dofd}. A 1099-C or 1099-A is normally issued after the account goes delinquent, so one of the two dates is likely wrong.`);
     suggestions.push({ key: "1099-dofd", date: d.reportPulledDate ?? d.form1099Date, defendant: who, statute: "15 U.S.C. § 1681s-2(a)(1)(A)", basis: `${who} …${d.accountLast4}: reported DOFD ${d.dofd} is after its own ${d.form1099} date ${d.form1099Date}; the reported DOFD appears inaccurate [VERIFY].` });
   }
   if (d.form1099 === "1099-C" && d.form1099Date && d.reportedBalance && d.reportedBalance > 0) {
-    notes.push(`A balance of $${d.reportedBalance.toLocaleString("en-US")} is still reported after the 1099-C cancelled the debt on ${d.form1099Date}.`);
-    suggestions.push({ key: "1099-balance", date: d.reportPulledDate ?? d.form1099Date, defendant: who, statute: "15 U.S.C. § 1681s-2(a)(1)(A)", basis: `${who} …${d.accountLast4}: reports a $${d.reportedBalance.toLocaleString("en-US")} balance on a debt it cancelled by 1099-C dated ${d.form1099Date}.` });
+    notes.push(`A balance of $${d.reportedBalance.toLocaleString("en-US")} is still reported after the furnisher issued a 1099-C dated ${d.form1099Date}. A 1099-C is a tax filing; whether it means the debt was discharged is disputed [VERIFY], so ask the furnisher to explain the balance rather than calling the debt cancelled.`);
+    suggestions.push({ key: "1099-balance", date: d.reportPulledDate ?? d.form1099Date, defendant: who, statute: "15 U.S.C. § 1681s-2(a)(1)(A)", basis: `${who} …${d.accountLast4}: reports a $${d.reportedBalance.toLocaleString("en-US")} balance after issuing a 1099-C dated ${d.form1099Date}; ask whether the debt was discharged [VERIFY].` });
   }
   if (d.form1099Amount !== null && d.reportedBalance !== null && d.form1099Amount !== d.reportedBalance && d.form1099 === "1099-C")
     notes.push(`The 1099-C amount ($${d.form1099Amount.toLocaleString("en-US")}) differs from the reported balance ($${d.reportedBalance.toLocaleString("en-US")}); ask the furnisher to reconcile them.`);
