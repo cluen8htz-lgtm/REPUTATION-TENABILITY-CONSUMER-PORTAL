@@ -923,3 +923,7 @@ label.wide textarea { width: 100%; }
 .new-client-login code { font-size: 15px; }
 .new-client-login small { color: var(--muted-ink); }
 .outline-button.danger { color: #b42318; border-color: #e3b4a8; }
+.confirm-panel { border: 1px solid #e3b4a8; background: #fff6f3; padding: 16px; margin: 16px 0; display: grid; gap: 12px; }
+.confirm-panel label { display: grid; gap: 6px; font-weight: 600; }
+.confirm-panel input { max-width: 260px; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
