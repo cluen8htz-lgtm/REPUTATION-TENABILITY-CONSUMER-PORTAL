@@ -15,7 +15,6 @@ type NavItem = PaletteLink & { end?: boolean };
 const CLIENT_NAV: NavItem[] = [
   { to: "/portal/intake", label: "Client intake", icon: UserRound },
   { to: "/portal/calls", label: "Call log", icon: PhoneCall },
-  { to: "/portal/repossession", label: "Repossession", icon: Car },
   { to: "/portal/learn", label: "Learn", icon: BookOpen },
   { to: "/portal/account", label: "Account", icon: KeyRound },
 ];

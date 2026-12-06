@@ -32,17 +32,16 @@ export default function App() {
     <Route path="/login" element={<Login />} />
     <Route path="/signup" element={<Signup />} />
 
-    {/* Client portal: intake (with the scanner), call log, repossession, learn, account. */}
+    {/* Client portal: intake (with the scanner), call log, learn, account. */}
     <Route path="/portal" element={<ClientLayout />}>
       <Route index element={toIntake} />
       <Route path="intake" element={<IntakePage />} />
       <Route path="calls" element={<CallsPage />} />
-      <Route path="repossession" element={<RepoPage />} />
       <Route path="learn" element={<LearningPage />} />
       <Route path="account" element={<AccountPage />} />
       <Route path="scanner" element={<Navigate to="/portal/intake?tab=scan" replace />} />
       {/* Moved to the back office; old links land on the client intake. */}
-      {["cases", "documents", "billing-error", "audit", "disputes", "caselaw", "operator", "output", "templates", "workspace", "admin"].map((p) => <Route key={p} path={p} element={toIntake} />)}
+      {["cases", "documents", "repossession", "billing-error", "audit", "disputes", "caselaw", "operator", "output", "templates", "workspace", "admin"].map((p) => <Route key={p} path={p} element={toIntake} />)}
     </Route>
 
     {/* Back office (staff): pick a client, then work on that client's file. */}
