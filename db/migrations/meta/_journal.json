@@ -78,6 +78,13 @@
       "when": 1796510929560,
       "tag": "0010_output_contract",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1796522663823,
+      "tag": "0011_template_revision",
+      "breakpoints": true
     }
   ]
 }

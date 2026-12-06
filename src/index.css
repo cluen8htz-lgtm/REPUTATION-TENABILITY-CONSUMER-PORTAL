@@ -827,3 +827,15 @@ label.wide textarea { width: 100%; }
 .output-gates li.ok svg { color: #2f5b36; }
 .output-gates li.todo svg { color: #8a3d26; }
 .output-gates li span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Template revision */
+.template-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.template-changes li { border: 1px solid #e3dccf; border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.template-changes li.off { opacity: .6; }
+.template-change-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 12px; }
+.template-diff { display: grid; gap: 4px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.template-diff del { color: #8a3d26; background: #f6e6df; padding: 2px 6px; border-radius: 4px; }
+.template-diff ins { color: #2f5b36; background: #e4efe2; padding: 2px 6px; border-radius: 4px; text-decoration: none; }
+.template-changes li.off ins { text-decoration: line-through; }
+.template-changes button { justify-self: start; }
+.template-log { list-style: none; margin: 0; padding: 0; font-size: 12px; display: grid; gap: 4px; overflow-wrap: anywhere; }
