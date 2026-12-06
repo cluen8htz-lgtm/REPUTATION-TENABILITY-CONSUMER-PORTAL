@@ -86,6 +86,8 @@ describe("timeline, clocks and routing", () => {
     expect(r.routes.some((x) => x.link === "/portal/billing-error")).toBe(true);
     expect(r.missingDocs).toContain("All periodic statements");
     expect(r.notes.join(" ")).toMatch(/1602\(g\)/);
+    expect(r.notes.join(" ")).toMatch(/§ 1641/);
+    expect(r.notes.join(" ")).not.toMatch(/Vincent/); // FDCPA false-name case, not assignee liability
     expect(r.notes.join(" ")).toMatch(/Heintz/);
   });
   it("writes case-params.md and extraction sheets", () => {

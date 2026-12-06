@@ -99,13 +99,13 @@ export const FCBA_RULES = [
   {
     id: "FCBA-008",
     title: "Carry-forward of defective balances (continuing violation)",
-    statute: "15 U.S.C. §1666(b)(5)-(6); Krieger v. Bank of America, 890 F.3d 429 (3d Cir. 2018)",
+    statute: "15 U.S.C. §1666(b)(5)-(6); 12 C.F.R. pt. 1026, Supp. I, Comment 13(b)(1)-2 [VERIFY]",
     condition:
       "Each subsequent statement inherits an incorrect beginning balance from a prior non-compliant statement.",
     mark: "bracket",
     markTarget: "previousBalance",
     annotation:
-      "Beginning balance carried forward from a defective prior statement — each successive statement is an independent violation (Krieger; Comment 13(b)(1)-2). New 60-day dispute window runs from each statement.",
+      "Beginning balance carried forward from a defective prior statement — each successive statement is an independent violation (Comment 13(b)(1)-2 [VERIFY]). Dispute within 60 days of the first statement showing the error; whether each later statement opens a new window is for counsel to confirm.",
     exhibitCategory: "Periodic Statements",
   },
   {
@@ -187,7 +187,7 @@ export const EXHIBIT_CATEGORIES = [
 export const FCBA_DEADLINES = {
   acknowledgeDays: 30,       // 15 U.S.C. §1666(a)(1)
   resolveMaxDays: 90,          // §1666(a)(3): two complete billing cycles, max 90
-  disputeWindowDays: 60,     // §1666(a); restarts per statement per Comment 13(b)(1)-2 / Krieger
+  disputeWindowDays: 60,     // §1666(a): from the first statement showing the error (a statement reinstating a credited charge: see Krieger)
   creditBalanceRefundDays: 7, // §1666d / 12 C.F.R. §1026.11
   preArbCureDays: 30,        // per Cardmember Agreement pre-arbitration notice
 } as const;

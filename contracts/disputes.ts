@@ -200,8 +200,6 @@ const PLAYBOOK_DEMANDS: Record<Playbook, string[]> = {
   other: ["The records you relied on for each disputed field, and the date and method of any investigation."],
 };
 
-const NOVAK = "The FTC's advisory opinion to Novak (Sept. 9, 1998) treats payment history as the furnisher's own transaction-and-experience information. If you report it on that basis, you carry the duties that come with furnishing it, starting with the § 1681s-2(a)(7) notice.";
-
 export function bureauLetter(d: Dispute, r: Round, c: Consumer, exhibits: string[], date: string): string {
   const b = r.bureau!;
   return [
@@ -233,7 +231,6 @@ export function furnisherLetter(d: Dispute, r: Round, rounds: Round[], c: Consum
     "  c. Send the correction to every consumer reporting agency you furnish to (§ 1681s-2(a)(2), (b)(1)(D)–(E)).", "",
     "Produce the following within 30 days:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
-    ...(d.playbook === "other" || d.playbook === "collection" ? [] : [NOVAK, ""]),
     "A reasonable investigation should account for the records demanded above. If you cannot produce them, tell me so in writing; I will include that answer in any complaint to the CFPB.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");

@@ -58,15 +58,18 @@ PRIORITY = [
      "federal FCRA/FDCPA questions generally treat them as persuasive. Most collection suits are in state court, and "
      "nothing binds an arbitrator in the same way.",
      "Add the forum (state court / federal court / arbitration) to Intake and compute weight from it."),
-    (Q, "Case citations",
-     "Intake routing note: 'Vincent v. The Money Store, 736 F.3d 88 (2d Cir. 2013)' cited for assignee defenses. "
-     "Pattern banks: 'Krieger v. Bank of America, N.A., 890 F.3d 429 (3d Cir. 2018)' (FCBA reasonable "
-     "investigation); 'FTC staff opinion to Novak, 09-09-98' (payment history as the furnisher's own experience "
-     "information / (a)(7)).",
-     "Pre-check memory of Vincent is an FDCPA case about a creditor using a law firm's name, not TILA assignee "
-     "liability (15 U.S.C. § 1641) — may be mismatched. Krieger appears correctly described for the FCBA bank "
-     "(already marked [VERIFY]). The Novak opinion's date and holding could not be confirmed.",
-     "Verify each; replace or remove Vincent if it does not support the proposition."),
+    (C, "Case citations",
+     "Before: Intake cited 'Vincent v. The Money Store, 736 F.3d 88 (2d Cir. 2013)' for assignee defenses; FCBA-008 cited "
+     "Krieger for carried-forward balances restarting the 60-day window; the furnisher letter said the FTC staff opinion to "
+     "Novak (09-09-98) makes the furnisher carry the § 1681s-2(a)(7) notice duty. Now: the Intake note cites 15 U.S.C. § 1641 "
+     "instead of Vincent; FCBA-008 cites the statute and Comment 13(b)(1)-2 [VERIFY], with no Krieger; the Krieger "
+     "research topic describes the reinstated FCBA/TILA claims (no credit, no reasonable investigation; 60 days from the "
+     "written notice) [VERIFY holding and pinpoints]; the Novak paragraph is removed from letters and from the research topic.",
+     "Published summaries describe Vincent as an FDCPA false-name-exception case (§ 1692a(6)), not TILA assignee "
+     "liability. Krieger reinstated FCBA/TILA claims for failure to credit or reasonably investigate. The Novak letter "
+     "(to a savings bank, re § 603(d)) exists, but nothing found ties it to § 1681s-2(a)(7). The opinions themselves "
+     "could not be opened from the build environment.",
+     "Changed on 2026-12-06 (portal citation-fix PR). Confirm, and check the Krieger pinpoints and Comment 13(b)(1)-2."),
     (Q, "1099-C treated as cancellation of the debt",
      "Dispute Center suggestion '1099-balance': 'reports a $… balance on a debt it cancelled by 1099-C'.",
      "Filing a 1099-C is an information return; courts are divided on whether it discharges the debt. Asserting "
