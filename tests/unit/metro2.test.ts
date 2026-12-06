@@ -6,7 +6,7 @@ import {
 
 const base = (t: Partial<Tradeline> & Pick<Tradeline, "id" | "bureau" | "furnisher" | "accountRoot">): Tradeline => ({ role: "original_creditor", ...t });
 
-// Modeled on the SOP's CAMPBELL case study.
+// Modeled on the SOP's worked example (fictional identifiers).
 const dadeExp = base({ id: 1, bureau: "experian", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "30 days past due", paymentHistory: "2024-01:OK, 2024-02:OK, 2024-03:30, 2024-04:30", dofd: "2024-02-05", currentBalance: 800, excerpt: "30 days past due Mar 2024" , ecoa: "1" });
 const dadeEfx = base({ id: 2, bureau: "equifax", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "150 days past due", paymentHistory: "2024-01:150, 2024-02:OK", dofd: "2024-02-05", currentBalance: 800, ecoa: "1" });
 const creditOne = base({ id: 3, bureau: "experian", furnisher: "Credit One Bank", accountRoot: "4796", accountStatus: "Pays as agreed", paymentHistory: "2023-06:OK, 2023-07:OK, 2023-08:OK", currentBalance: 0, ecoa: "3 Authorized user" });
@@ -78,9 +78,9 @@ describe("field verdicts (Phase 4)", () => {
 
 describe("12-flag matrix (Phase 3)", () => {
   const ids: Identity[] = [
-    { bureau: "consumer", names: "Dominique L Campbell", ssnLast4: "7531" },
-    { bureau: "experian", names: "Dominique L Campbell; DOPMINIQUE L CAMBELL", ssnLast4: "8531", addresses: "MIAMIMIAMI FL 33179" },
-    { bureau: "equifax", names: "Dominique L Campbell", ssnLast4: "7531" },
+    { bureau: "consumer", names: "Jordan L Rivers", ssnLast4: "2468" },
+    { bureau: "experian", names: "Jordan L Rivers; JORDAM L RIVRES", ssnLast4: "1357", addresses: "TAMPATAMPA FL 33601" },
+    { bureau: "equifax", names: "Jordan L Rivers", ssnLast4: "2468" },
   ];
   const flags = runFlags([dadeExp, dadeEfx, creditOne, lvnv, jefferson, capOne], ids);
   const has = (n: number, item?: RegExp) => flags.some((f) => f.flag === n && (!item || item.test(f.item)));
@@ -106,9 +106,9 @@ describe("12-flag matrix (Phase 3)", () => {
     expect(f.defect).toContain('"3 Authorized user"');
     expect(f.defect).toContain('"1 Individual"');
     const id = flags.find((x) => x.flag === 12)!;
-    expect(id.defect).toContain('SSN last 4 "8531"');
-    expect(id.defect).toContain('"DOPMINIQUE L CAMBELL"');
-    expect(id.defect).toContain('"MIAMIMIAMI FL 33179"');
+    expect(id.defect).toContain('SSN last 4 "1357"');
+    expect(id.defect).toContain('"JORDAM L RIVRES"');
+    expect(id.defect).toContain('"TAMPATAMPA FL 33601"');
   });
 
   it("flags stale dispute codes 45+ days after the dispute", () => {
@@ -121,7 +121,7 @@ describe("12-flag matrix (Phase 3)", () => {
 describe("letters and checklists (Phases 5–8)", () => {
   const lines = [dadeExp, dadeEfx, lvnv];
   const findings = runFlags(lines);
-  const consumer = { name: "Dominique Campbell", address: "1 Main St, Miami, FL 33179", ssnLast4: "7531" };
+  const consumer = { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601", ssnLast4: "2468" };
 
   it("writes one furnisher dispute per furnisher per negative tradeline, with all four blocks", () => {
     const letters = noticeDemandLetters(lines, findings, consumer, "2026-12-05");
@@ -129,7 +129,7 @@ describe("letters and checklists (Phases 5–8)", () => {
     const t = letters[0].text;
     for (const block of ["BLOCK 1", "BLOCK 2", "BLOCK 3", "BLOCK 4"]) expect(t).toContain(block);
     expect(t).toContain("prior to, or no later than 30 days after, furnishing the negative information");
-    expect(t).toContain("SSN: XXX-XX-7531");
+    expect(t).toContain("SSN: XXX-XX-2468");
     expect(t).toContain('Experian: "30 days past due Mar 2024"');
     expect(t).toContain("Equifax: [REQUIRES PROOF");
     expect(t).toContain("Certified No. [CERTIFIED NUMBER");
@@ -166,7 +166,7 @@ describe("letters and checklists (Phases 5–8)", () => {
   });
 });
 
-describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (master prompt v2.0)", () => {
+describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.0)", () => {
   const row = (lines: Tradeline[], id: number) => dofdSchedule(lines).find((r) => r.tradelineId === id)!;
 
   it("derives the first late month from the grid and flags a later reported DOFD as RE-AGED", () => {

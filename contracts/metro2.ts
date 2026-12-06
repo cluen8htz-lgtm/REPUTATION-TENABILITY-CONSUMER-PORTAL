@@ -1,7 +1,11 @@
 /**
- * metro2.ts — Metro 2 credit-report audit: MASTER PROMPT v2.0 (Metro 2 Field Auditor / § 1681s-2(a)(7) notice engine,
- * with the § 1681s-2(a)(5) DOFD / anti-re-aging audit), which replaces SOP-FCRA-001 v1.0. Pure; shared by server and
- * browser; unit-tested. The master prompt itself is kept in docs/master-prompt-metro2-v2.md.
+ * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.0 (replaces v1.0), which incorporates Master
+ * Prompt v2.0 (§ 1681s-2(a)(5) DOFD / anti-re-aging audit) as its Section 5A. Pure; shared by server and browser;
+ * unit-tested. The SOP text is in the workspace library (content/workspace/workspace.json, section 16).
+ *
+ * Not carried over from the SOP (the statute's text does not support them): the "recurring-furnishing" theory
+ * (§ 1681s-2(a)(7)(A)(ii) allows further negative information on the same account without another notice) and the
+ * § 1681s-2(a)(7) notice demand to debt buyers and collectors (the duty is on the institution that extended credit).
  *
  *   Pass 0   DOFD schedule: first late month from the F18 grid vs. the reported DOFD, re-aging indicators, purge date
  *   Phase 1  tradelines transcribed per bureau (F8–F46, K1/K2) and the identifier block per bureau
@@ -319,7 +323,7 @@ export function fieldVerdicts(t: Tradeline): FieldVerdict[] {
   return out;
 }
 
-// ── Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging audit (master prompt v2.0) ──
+// ── Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging audit (SOP-FCRA-001 v2.0, Section 5A) ──
 
 /** Lawful purge month: DOFD + 180 days + 7 years (15 U.S.C. § 1681c(a)(4), (c)(1)). */
 function purgeMonth(raw: string): number | null {

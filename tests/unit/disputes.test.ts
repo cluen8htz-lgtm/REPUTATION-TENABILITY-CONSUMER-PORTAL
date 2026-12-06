@@ -72,7 +72,7 @@ describe("violation suggestions", () => {
 });
 
 describe("letters and next step", () => {
-  const c = { name: "Dominique L Campbell", address: "1 Main St, Miami, FL 33179", ssnLast4: "7531" };
+  const c = { name: "Jordan L Rivers", address: "1 Main St, Tampa, FL 33601", ssnLast4: "2468" };
   it("labels § 1681s-2(a) suggestions as evidence only and skips (a)(7) for collectors", () => {
     const r = round({ kind: "furnisher_direct", result: "verified", noticesProduced: false, docsProduced: true });
     const lp = suggestions(dispute(), [r], TODAY);
