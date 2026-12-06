@@ -5,6 +5,7 @@ import Home from "@/pages/Home";
 import Login from "@/pages/Login";
 import Signup from "@/pages/Signup";
 import NotFound from "@/pages/NotFound";
+import SubmittedPage from "@/pages/SubmittedPage";
 import DashboardPage from "@/pages/DashboardPage";
 import IntakePage from "@/pages/IntakePage";
 import NewClientPage from "./pages/NewClientPage";
@@ -33,6 +34,7 @@ export default function App() {
     <Route path="/" element={<Home />} />
     <Route path="/login" element={<Login />} />
     <Route path="/signup" element={<Signup />} />
+    <Route path="/submitted" element={<SubmittedPage />} />
 
     {/* Client portal: intake (with the scanner), call log, learn, account. */}
     <Route path="/portal" element={<ClientLayout />}>

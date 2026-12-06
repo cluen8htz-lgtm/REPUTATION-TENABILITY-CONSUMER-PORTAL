@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, CircleAlert, FileUp, Save, Send } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { DOCUMENT_CATEGORIES, SERVICE_AREAS, SERVICE_INTERESTS } from "@contracts/portal";
 import { trpc } from "@/providers/trpc";
 import { useAuth } from "@/hooks/useAuth";
@@ -121,11 +121,17 @@ function UploadToFile({ office, sentAt, sent }: { office: boolean; sentAt: numbe
 function SubmitPanel({ profile, documents, sent, office }: { profile?: IntakeProfile | null; documents: number; sent: number; office: boolean }) {
   const utils = trpc.useUtils();
   const [message, setMessage] = useState("");
+  const navigate = useNavigate();
+  const signOut = trpc.auth.logout.useMutation();
   const submit = trpc.agent.submit.useMutation({
     onSuccess: async (r) => {
       await utils.portal.dashboard.invalidate();
       if (office) { setMessage(r.agent ? `Sent. The AI agent is reading ${r.unread} new document${r.unread === 1 ? "" : "s"}; open AI agent to follow it.` : r.unread ? "Marked as submitted. The AI agent is not set up on this server." : "Marked as submitted. No new documents to read."); return; }
-      setMessage(r.unread ? `Submitted. Our back office received your file and ${r.unread} new document${r.unread === 1 ? " is" : "s are"} being reviewed. You can add more documents and submit again.` : "Submitted. Our back office received your file. You can add documents and submit again.");
+      // Sign the client out so the next person on this phone or computer starts with a blank form.
+      setMessage("Submitted. Signing you out…");
+      try { await signOut.mutateAsync(); } catch { /* the Sent page still shows; the session ends when it expires */ }
+      await utils.invalidate();
+      navigate(`/submitted?n=${r.unread}`, { replace: true });
     },
     onError: (e) => setMessage(e.message),
   });
@@ -140,7 +146,7 @@ function SubmitPanel({ profile, documents, sent, office }: { profile?: IntakePro
     {profile?.submittedAt && <p className="muted-copy">Last submitted {formatDate(profile.submittedAt)}.</p>}
     {message && <p className="form-message" role="status">{message}</p>}
     <button type="button" className="gold-button" disabled={submit.isPending || !contactDone} onClick={() => { setMessage(""); submit.mutate(); }}><Send />{submit.isPending ? "Sending…" : office ? "Send to the AI agent" : profile?.submittedAt ? "Submit again" : "Submit"}</button>
-    {!office && <p className="submit-note">Reputation Tenability is not a law firm. Submitting does not create an attorney-client relationship or guarantee any outcome. Staff review everything, including any AI-assisted summaries.</p>}
+    {!office && <p className="submit-note">Reputation Tenability is not a law firm. Submitting does not create an attorney-client relationship or guarantee any outcome. Staff review everything, including any AI-assisted summaries. After you submit you are signed out for your privacy.</p>}
   </section>;
 }
 
