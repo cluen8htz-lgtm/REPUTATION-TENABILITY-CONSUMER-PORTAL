@@ -78,7 +78,9 @@ describe.skipIf(!run)("dispute center (integration)", () => {
     const d = (await api.disputes.load()).disputes[0];
     const s = d.suggestions.find((x) => x.statute === "15 U.S.C. § 1681s-2(a)(7)")!;
     const r = await api.disputes.acceptViolation({ disputeId: d.id, key: s.key });
-    expect(r.solRule).toMatch(/1681p/);
+    expect(r.solRule).toMatch(/No private right of action/); // § 1681s-2(a) duties: evidence only, no suit deadline
+    expect(r.solDeadline).toBeNull();
+    expect(s.basis).toMatch(/^Evidence only — no private claim/);
     await expect(api.disputes.acceptViolation({ disputeId: d.id, key: s.key })).rejects.toThrow(/already logged/);
     const after = (await api.disputes.load()).disputes[0];
     expect(after.accepted.map((x) => x.key)).toEqual([s.key]);

@@ -69,6 +69,13 @@ describe("violation suggestions", () => {
 
 describe("letters and next step", () => {
   const c = { name: "Dominique L Campbell", address: "1 Main St, Miami, FL 33179", ssnLast4: "7531" };
+  it("labels § 1681s-2(a) suggestions as evidence only and skips (a)(7) for collectors", () => {
+    const r = round({ kind: "furnisher_direct", result: "verified", noticesProduced: false, docsProduced: true });
+    const lp = suggestions(dispute(), [r], TODAY);
+    const a7 = lp.find((x) => x.statute.includes("(a)(7)"))!;
+    expect(a7.basis).toMatch(/^Evidence only — no private claim/);
+    expect(suggestions(dispute({ playbook: "collection" }), [r], TODAY).some((x) => x.statute.includes("(a)(7)"))).toBe(false);
+  });
   it("drafts the bureau packet, the playbook demand and the escalation", () => {
     const rs = bureaus({ mailedDate: "2026-11-02", deliveredDate: "2026-11-05", result: "verified", resultDate: "2026-11-30", trackingNumber: "9589071052700000000001" });
     const b = letterFor(dispute(), rs[0], rs, c, ["Exhibit A — Experian report"], "2026-12-01");
@@ -77,7 +84,8 @@ describe("letters and next step", () => {
     const fl = letterFor(dispute({ playbook: "collection" }), f, [...rs, f], c, [], "2026-12-01");
     expect(fl).toMatch(/Experian: disputed 2026-11-02; result: Verified/);
     expect(fl).toMatch(/K1 original-creditor segment/);
-    expect(fl).toMatch(/Novak/);
+    expect(fl).not.toMatch(/Novak|1681s-2\(a\)\(7\)/); // (a)(7) is a creditor's duty, not a collector's
+    expect(fl).toMatch(/original-creditor record you took it from/);
     expect(fl).toMatch(/\[CERTIFIED NUMBER\]/);
     const e = round({ kind: "escalation" });
     expect(letterFor(dispute(), e, [...rs, { ...f, mailedDate: "2026-12-02", result: "verified" }, e], c, [], "2026-12-20")).toMatch(/without the § 1681s-2\(a\)\(7\) notices/);

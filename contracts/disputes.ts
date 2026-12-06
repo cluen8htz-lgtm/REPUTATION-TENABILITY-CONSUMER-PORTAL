@@ -14,6 +14,7 @@
  * Never invent facts: letters quote what the client entered; unknowns stay [BRACKETED].
  */
 import { addDays } from "./service";
+import { noPrivateClaim } from "./evidence";
 import { BUREAUS, BUREAU_ADDRESS, BUREAU_LABEL, type Bureau } from "./metro2";
 
 export const PLAYBOOKS = ["late_payments", "charge_off", "foreclosure", "collection", "other"] as const;
@@ -150,7 +151,7 @@ export function suggestions(d: Dispute, rounds: Round[], today: string): Suggest
         out.push({ key: `${k}-late`, date: clock.deadline ?? date, defendant: b, statute: "15 U.S.C. § 1681i(a)(1)(A)", basis: `${b} did not complete its reinvestigation of ${acct} within ${r.extended ? 45 : 30} days of receiving the dispute.` });
     } else {
       const silent = r.result === "no_response" || isOverdue(r, today);
-      if (r.result === "verified" && !r.noticesProduced)
+      if (r.result === "verified" && !r.noticesProduced && d.playbook !== "collection")
         out.push({ key: `${k}-a7`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(a)(7)", basis: `${acct}: verified the negative information without producing the notice required before or within 30 days of furnishing it.` });
       if (r.result === "verified" && !r.docsProduced)
         out.push({ key: `${k}-s2b`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(b)", basis: `${acct}: "verified" without documenting any investigation or producing the records demanded.` });
@@ -161,7 +162,8 @@ export function suggestions(d: Dispute, rounds: Round[], today: string): Suggest
     }
   }
   out.push(...crossCheck1099(d).suggestions);
-  return out;
+  // § 1681s-2(a) duties: consumers cannot sue on them (§ 1681s-2(c)–(d)). Keep them as complaint evidence, labelled.
+  return out.map((s) => noPrivateClaim(s.statute) ? { ...s, basis: `Evidence only — no private claim (regulator/CFPB complaint): ${s.basis}` } : s);
 }
 
 // ── Letters ───────────────────────────────────────────────────────────────────
@@ -177,21 +179,21 @@ export const DISPUTE_FOOTER = "Draft for your review, not legal advice. Fill eve
 
 const PLAYBOOK_DEMANDS: Record<Playbook, string[]> = {
   late_payments: [
-    "Every notice required by 15 U.S.C. § 1681s-2(a)(7) for each late payment you reported, one notice per reporting event, given before or within 30 days after you furnished it.",
+    "The notice required by 15 U.S.C. § 1681s-2(a)(7), if you are a financial institution that extended this credit: the date you gave it, the method and address used, and a copy. One notice covers later negative reports on the same account (§ 1681s-2(a)(7)(A)(ii)).",
     "The Metro 2 records underlying each late mark: the Field 18 Payment History Profile bytes, the Field 24 Date of Account Information, and the internal ledger entry proving the delinquency that month.",
   ],
   charge_off: [
-    "Every notice required by 15 U.S.C. § 1681s-2(a)(7) for each late payment, for the charge-off, and for the past-due amount you reported.",
+    "The notice required by 15 U.S.C. § 1681s-2(a)(7), if you are a financial institution that extended this credit: the date you gave it before or within 30 days after first reporting negative information, the method and address used, and a copy.",
     "The Metro 2 records underlying the payment history and the charge-off status (Fields 17A, 18, 21, 22, 24 and 25).",
     "The IRS Form 1099-C (or 1099-A) for the charge-off, showing its date and amount.",
   ],
   foreclosure: [
-    "Every notice required by 15 U.S.C. § 1681s-2(a)(7) for each late payment, for the foreclosure status, and for the past-due amount you reported.",
+    "The notice required by 15 U.S.C. § 1681s-2(a)(7), if you are a financial institution that extended this credit: the date you gave it before or within 30 days after first reporting negative information, the method and address used, and a copy.",
     "The Metro 2 records underlying the payment history and the foreclosure status (Fields 17A, 18, 21, 22, 24, 25 and 38).",
     "The IRS Form 1099-C (or 1099-A) and the foreclosure deed or trustee documents proving the status reported.",
   ],
   collection: [
-    "The notice required by 15 U.S.C. § 1681s-2(a)(7) that you would furnish this collection account, given before or within 30 days after you first reported it.",
+    "The date of first delinquency you report for this account, and the original-creditor record you took it from.",
     "The Metro 2 records you furnish for this account, including the K1 original-creditor segment.",
     "The original-creditor documentation proving your authority to collect and the amount: the placement or assignment agreement and the account-level records transferred to you.",
   ],
@@ -231,8 +233,8 @@ export function furnisherLetter(d: Dispute, r: Round, rounds: Round[], c: Consum
     "  c. Send the correction to every consumer reporting agency you furnish to (§ 1681s-2(a)(2), (b)(1)(D)–(E)).", "",
     "Produce the following within 30 days:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
-    ...(d.playbook === "other" ? [] : [NOVAK, ""]),
-    "If you cannot produce the § 1681s-2(a)(7) notices, you furnished negative information you were not permitted to furnish without notice, and a \"verified\" response cannot reflect a reasonable investigation of it.", "",
+    ...(d.playbook === "other" || d.playbook === "collection" ? [] : [NOVAK, ""]),
+    "A reasonable investigation should account for the records demanded above. If you cannot produce them, tell me so in writing; I will include that answer in any complaint to the CFPB.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");
 }
@@ -243,13 +245,13 @@ export function escalationLetter(d: Dispute, r: Round, rounds: Round[], c: Consu
   return [
     ...header(c, date),
     d.furnisher, d.furnisherAddress || "[FURNISHER'S DISPUTE ADDRESS]", "",
-    `Re: Failure to investigate — 15 U.S.C. § 1681s-2(a)(7), (a)(8) and (b) — account ending ${d.accountLast4}`, "",
+    `Re: Failure to investigate — 15 U.S.C. § 1681s-2(b); 12 C.F.R. § 1022.43 — account ending ${d.accountLast4}`, "",
     "Your responses to my disputes:", ...(lines.length ? lines : ["  [PRIOR DISPUTES AND RESULTS]"]), "",
-    "A \"verified\" result, or silence, unsupported by any documented investigation or by the notices the statute requires, is not a reasonable investigation under § 1681s-2(b).", "",
+    "A \"verified\" result, or silence, unsupported by any documented investigation, does not show the reasonable investigation § 1681s-2(b) requires after a dispute sent through a consumer reporting agency.", "",
     "The inaccurate fields remain:", ...itemLines(d), "",
     "Within 30 days, correct or delete the account at every consumer reporting agency, or produce the notices and records already demanded:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
-    "I am logging each failure as a separate violation and reserve all rights and remedies, including under 15 U.S.C. §§ 1681n and 1681o.", "",
+    "I am keeping a record of each response. I reserve all rights and remedies, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and I may submit this matter to the CFPB.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");
 }

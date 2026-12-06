@@ -57,5 +57,7 @@ describe("gates", () => {
     expect(f.find((x) => x.key === "verification")?.ok).toBe(false);
     expect(gates(d({ kind: "affidavit", body: "Sworn to and subscribed before me" }), ctx).find((x) => x.key === "notary")?.ok).toBe(true);
     expect(gates(d({ nextDate: null }), ctx).find((x) => x.key === "clock")?.ok).toBe(false);
+    const ev = { ...ctx, violations: [...ctx.violations, { id: 10, violationDate: "2026-12-02", defendant: "Bank", statute: "15 U.S.C. § 1681s-2(a)(7)", basis: "Evidence only", solDeadline: null, solRule: "No private right of action" }] };
+    expect(gates(d({ violationIds: [9, 10] }), ev).find((x) => x.key === "clock")?.ok).toBe(true); // evidence-only row needs no deadline
   });
 });
