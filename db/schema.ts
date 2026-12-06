@@ -4,6 +4,7 @@ import {
   serial,
   varchar,
   text,
+  mediumtext,
   timestamp,
   bigint,
   boolean,
@@ -355,6 +356,28 @@ export const operatorState = mysqlTable("operatorState", {
   id: serial("id").primaryKey(),
   userId: bigint("userId", { mode: "number", unsigned: true }).notNull().unique(),
   lastBackupAt: timestamp("lastBackupAt"),
+});
+
+/** Output contract (Section 13): a deliverable the client is finishing, gated by THE CHIEF before it ships. Locked once shipped. */
+export const outputDeliverables = mysqlTable("outputDeliverables", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  kind: mysqlEnum("kind", ["letter", "notice", "filing", "affidavit", "other"]).default("letter").notNull(),
+  body: mediumtext("body").notNull(),
+  source: varchar("source", { length: 120 }),
+  exhibitId: bigint("exhibitId", { mode: "number", unsigned: true }),
+  violationIds: text("violationIds"),
+  precedentIds: text("precedentIds"),
+  nextStep: varchar("nextStep", { length: 500 }),
+  nextDate: varchar("nextDate", { length: 10 }),
+  clockBasis: varchar("clockBasis", { length: 255 }),
+  risk: varchar("risk", { length: 500 }),
+  truthAttested: boolean("truthAttested").default(false).notNull(),
+  shippedAt: timestamp("shippedAt"),
+  shippedText: mediumtext("shippedText"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
 
 /** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */

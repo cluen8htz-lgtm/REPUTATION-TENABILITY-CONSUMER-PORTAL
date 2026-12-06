@@ -56,7 +56,7 @@ const parseDraft = (s: string): Draft | null => {
   try { return JSON.parse(s) as Draft; } catch { return null; }
 };
 
-async function caseState(userId: number) {
+export async function caseState(userId: number) {
   const [row] = await getDb().select({ data: intakeParams.data }).from(intakeParams).where(eq(intakeParams.userId, userId));
   try {
     const st = (JSON.parse(row?.data ?? "{}") as { state?: unknown }).state;
