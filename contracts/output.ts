@@ -20,7 +20,7 @@ export const KIND_LABEL: Record<Kind, string> = {
 
 export const OUTPUT_FOOTER =
   "Educational litigation-support system. Not legal advice. Confirm all local rules and current statutes before filing. " +
-  "The Blueprint governs procedure; statutes govern rights; the Evidence Log governs proof.";
+  "The Blueprint governs procedure; statutes govern rights; the Evidence Log governs proof. Reputation Tenability is not a law firm.";
 
 export type ExhibitRef = { id: number; exhibitLabel: string; fileName: string; docDate: string | null; source: string | null; proves: string | null; storedAs: string | null; folder: string; createdAt: string; parentId: number | null };
 export type ViolationRef = { id: number; violationDate: string; defendant: string; statute: string; basis: string; solDeadline: string | null; solRule: string };

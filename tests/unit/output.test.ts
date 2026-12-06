@@ -40,7 +40,7 @@ describe("gates", () => {
     expect(block).toMatch(/2026-12-02 \| Experian \| 15 U\.S\.C\. § 1681i\(a\)/);
     expect(block).toMatch(/PRECEDENT ATTACHED: Alpha v\. Bank/);
     expect(block).toMatch(/COMPLETE — Experian dispute filed as Exhibit D/);
-    expect(fullText(d(), ctx)).toMatch(/^Under the FCRA[\s\S]*Evidence Log governs proof\.\n$/);
+    expect(fullText(d(), ctx)).toMatch(/^Under the FCRA[\s\S]*Evidence Log governs proof\. Reputation Tenability is not a law firm\.\n$/);
   });
   it("blocks unmatched citations, brackets, pending, missing filing and attestation", () => {
     const g = gates(d({ body: "See Ghost v. Nobody, 9 F.3d 9. Dear [NAME], status pending. [CITE-CHECK]", exhibitId: null, truthAttested: false, risk: "" }), ctx);
