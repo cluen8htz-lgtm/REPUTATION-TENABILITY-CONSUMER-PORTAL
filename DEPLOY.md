@@ -53,6 +53,31 @@ docker compose -f deploy/docker-compose.vps.yml --env-file .env.production up -d
 
 Caddy obtains and renews the HTTPS certificate. Back up the `db-data` and `uploads` volumes.
 
+## Releasing changes (manual only)
+
+Nothing reaches clients automatically. A merge to `main` runs CI (checks only); it does not deploy the portal
+or publish the Android app. Each step below needs the owner's explicit go-ahead, given separately:
+
+| Step | Go-ahead | How |
+|---|---|---|
+| Merge a pull request | "merge it" | Squash-merge after CI passes. |
+| Deploy the portal | "deploy it" | `deploy/railway-deploy.sh <commit sha>` (checklist below). |
+| Publish the Android app | "release the app" | Scanner repo → Actions → **Android build** → Run workflow on `main` with **publish** ticked. |
+
+### Portal deploy checklist
+
+1. **Trigger check first.** Railway must have no auto-deploy trigger on the portal service, so that merges never
+   deploy by themselves. `deploy/railway-deploy.sh` checks this before deploying and **stops without deploying** if
+   it finds one (exit code 2). If that happens, ask the owner before changing anything in Railway.
+2. Deploy the exact merged commit (full 40-character SHA), never "latest".
+3. Wait for `SUCCESS`, then confirm the logs show `database migrations up to date` and `Server running`.
+4. The script checks the trigger list again afterwards and warns if a trigger appeared during the deploy.
+5. Run a live check of what changed, using a throwaway `@example.test` account that is deleted at the end.
+6. Report what was verified and what wasn't. Don't call anything "live" or "fixed" without evidence.
+
+The script needs `RAILWAY_TOKEN`, `RAILWAY_SERVICE_ID` and `RAILWAY_ENVIRONMENT_ID` in the environment. Keep the token
+out of files, commits and chat. `deploy/railway-deploy.sh --check-only` runs step 1 alone.
+
 ## After any deploy
 
 - `GET /api/health` returns `{"ok":true}`.
