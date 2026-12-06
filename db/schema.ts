@@ -380,6 +380,23 @@ export const outputDeliverables = mysqlTable("outputDeliverables", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
 
+/** Template revision (Stage 08): a pasted template, the selections the six locks use, rejected changes and the review log. */
+export const templateRevisions = mysqlTable("templateRevisions", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  kind: mysqlEnum("kind", ["bureau_dispute", "furnisher_dispute", "billing_error", "validation", "answer", "complaint", "motion", "arbitration"]).notNull(),
+  original: mediumtext("original").notNull(),
+  selections: text("selections").notNull(),
+  rejected: text("rejected"),
+  log: text("log"),
+  approvedAt: timestamp("approvedAt"),
+  approvedText: mediumtext("approvedText"),
+  outputId: bigint("outputId", { mode: "number", unsigned: true }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
 /** Violation log (blueprint §8.2): one row per violation, each with its own limitation estimate. */
 export const fcbaViolationLog = mysqlTable("fcbaViolationLog", {
   id: serial("id").primaryKey(),

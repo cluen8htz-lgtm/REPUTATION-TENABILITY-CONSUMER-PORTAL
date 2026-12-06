@@ -35,6 +35,14 @@
  *   PATCH /api/mobile/disputes/rounds/:id     {approved, serviceEntryId, mailedDate, deliveredDate, extended, result, …} → the Dispute Center
  *   DELETE /api/mobile/disputes/rounds/:id    → the Dispute Center
  *   POST /api/mobile/disputes/:id/violations  {key} → the Dispute Center (adds the row to the violation log)
+ *   GET  /api/mobile/templates        → Template revision {revisions (changes by lock, need, warnings, clocks, text, log), exhibits, violations, disputes, kinds}
+ *   POST /api/mobile/templates        {title, kind, original, selections{exhibitIds, priorExhibitIds, filedAsId?, disputeId?, violationIds, startDate?}} → templates (201)
+ *   PUT  /api/mobile/templates/:id    same body → templates (drafts only)
+ *   DELETE /api/mobile/templates/:id  → templates (drafts only)
+ *   POST /api/mobile/templates/:id/changes {changeId, accept} → templates (logged)
+ *   POST /api/mobile/templates/:id/approve → templates (review gate; freezes the text)
+ *   POST /api/mobile/templates/:id/output  → templates (sends the approved revision to the Output contract)
+ *   POST /api/mobile/templates/:id/again   → templates (201; new draft revision from this one)
  *   GET  /api/mobile/output           → Output contract {deliverables (gates, status, Section 13 block, full text), exhibits, violations, precedents, importable, kinds}
  *   POST /api/mobile/output           {title, kind, body, exhibitId?, violationIds, precedentIds, nextStep?, nextDate?, clockBasis?, risk?, truthAttested} → output (201)
  *   PUT  /api/mobile/output/:id       same body → output (drafts only; shipped documents are locked)
@@ -91,6 +99,7 @@ import { aiConfigured } from "./ai/llm";
 import { ExhibitUpdateSchema, ViolationInputSchema, addFcbaViolation, analyzeFcbaExhibit, fcbaListOfExhibits, fileFcbaExhibit, listFcbaViolations, removeFcbaViolation, updateFcbaExhibit } from "./fcba-router";
 import { saveCaseInfo } from "./fcba/evidence";
 import { HintInput, InjuryInput, acceptHint, answerInjury, exportBackup, loadOperator } from "./operator-router";
+import { TemplateInput, approveTemplate, decideChange, loadTemplates, removeTemplate, reviseAgain, saveTemplate, sendToOutput } from "./template-router";
 import { DeliverableInput, importDisputeLetter, loadOutput, removeDeliverable, saveDeliverable, shipDeliverable } from "./output-router";
 import { EntryInput, UseInput, attachPrecedent, loadCaselaw, removeEntry, removeUse, retrieveCaselaw, reviewEntry, saveEntry } from "./caselaw-router";
 import { STATUTES, TOPICS } from "@contracts/caselaw";
@@ -346,6 +355,29 @@ export function registerMobileRoutes(app: App) {
   app.delete("/api/mobile/disputes/:id", (c) => disputeCall(c, (u) => removeDispute(u, idParam(c))));
   app.post("/api/mobile/disputes/:id/rounds", (c) => disputeCall(c, (u, b) => addRound(u, idParam(c), z.object({ kind: z.enum(["furnisher_direct", "escalation"]) }).parse(b).kind), true));
   app.post("/api/mobile/disputes/:id/violations", (c) => disputeCall(c, (u, b) => acceptViolation(u, idParam(c), z.object({ key: z.string().max(80) }).parse(b).key)));
+
+  // ── Template revision ──────────────────────────────────────────────────
+  const templateCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const body = c.req.method === "GET" || c.req.method === "DELETE" ? {} : await c.req.json().catch(() => ({}));
+    try {
+      await work(user.id, body);
+    } catch (error) {
+      if (error instanceof z.ZodError) return c.json({ error: error.issues[0]?.message ?? "Check the details." }, 400);
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+    return c.json(await loadTemplates(user.id), created ? 201 : 200);
+  };
+  app.get("/api/mobile/templates", (c) => templateCall(c, async () => {}));
+  app.post("/api/mobile/templates", (c) => templateCall(c, (u, b) => saveTemplate(u, null, TemplateInput.parse(b)), true));
+  app.put("/api/mobile/templates/:id", (c) => templateCall(c, (u, b) => saveTemplate(u, idParam(c), TemplateInput.parse(b))));
+  app.delete("/api/mobile/templates/:id", (c) => templateCall(c, (u) => removeTemplate(u, idParam(c))));
+  app.post("/api/mobile/templates/:id/changes", (c) => templateCall(c, (u, b) => { const x = z.object({ changeId: z.string().max(80), accept: z.boolean() }).parse(b); return decideChange(u, idParam(c), x.changeId, x.accept); }));
+  app.post("/api/mobile/templates/:id/approve", (c) => templateCall(c, (u) => approveTemplate(u, idParam(c))));
+  app.post("/api/mobile/templates/:id/output", (c) => templateCall(c, (u) => sendToOutput(u, idParam(c))));
+  app.post("/api/mobile/templates/:id/again", (c) => templateCall(c, (u) => reviseAgain(u, idParam(c)), true));
 
   // ── Output contract ────────────────────────────────────────────────────
   const outputCall = async (c: Context, work: (userId: number, body: unknown) => Promise<unknown>, created = false) => {

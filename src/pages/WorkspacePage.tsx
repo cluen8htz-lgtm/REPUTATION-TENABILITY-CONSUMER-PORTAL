@@ -15,7 +15,7 @@ const MODULES: { name: string; status: string; link?: string }[] = [
   { name: "Audit", status: "On the website and app: Credit report audit (12-flag Metro 2 matrix, field verdicts, letters)", link: "/portal/audit" },
   { name: "Case-law bank", status: "On the website and app: 8-part entries, review gate, append-only corrections, binding weight by state, retrieval, PRECEDENT ATTACHED blocks", link: "/portal/caselaw" },
   { name: "The Operator", status: "On the website and app: the ten Blueprint rules checked live, per-file output contract, injury question, suggested violation rows, JSON backup", link: "/portal/operator" },
-  { name: "Template revision", status: "Not built yet" },
+  { name: "Template revision", status: "On the website and app: six locks (fact, doctrine, statute, specificity, exhibit, clock), accept/reject each change, logged review gate, hand-off to the Output contract", link: "/portal/templates" },
   { name: "Output contract", status: "On the website and app: Section 13 block on every document, THE CHIEF quality gates, FL/CA state conversion note, ship-and-freeze", link: "/portal/output" },
 ];
 
