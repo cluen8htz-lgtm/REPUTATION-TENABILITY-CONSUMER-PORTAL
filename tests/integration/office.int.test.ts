@@ -106,4 +106,20 @@ describe.skipIf(!run)("back office client picker (integration)", () => {
     await expect(client.api.office.newClient({ fullName: "Nope", email: `x-${email}`, state: "FL", county: "Miami-Dade" })).rejects.toThrow();
     await (await import("../../api/account-delete")).deleteAccountData(r.clientId);
   });
+
+  it("Delete client erases a client account and its file, never staff", async () => {
+    const { api } = await caller(staffCookie);
+    const made = await api.office.newClient({ fullName: "Delete Me Test", email: `deleteme-${stamp}@example.test`, state: "FL", county: "Miami-Dade" });
+    const opened = await caller(`${staffCookie}; rt_office_client=${made.clientId}`);
+    await expect(opened.api.office.deleteClient({ clientId: made.clientId, confirm: "nope" as "DELETE" })).rejects.toThrow();
+    const r = await opened.api.office.deleteClient({ clientId: made.clientId, confirm: "DELETE" });
+    expect(r.rows).toBeGreaterThan(0);
+    expect(opened.ctx.resHeaders.get("set-cookie")).toMatch(/rt_office_client=;/);
+    expect(await db.query.users.findFirst({ where: eq(schema.users.id, made.clientId) })).toBeUndefined();
+    expect(await db.query.clientProfiles.findFirst({ where: eq(schema.clientProfiles.userId, made.clientId) })).toBeUndefined();
+    const staff = await db.query.users.findFirst({ where: eq(schema.users.role, "admin") });
+    await expect(api.office.deleteClient({ clientId: staff!.id, confirm: "DELETE" })).rejects.toThrow(/not found/);
+    const client = await caller(clientCookie);
+    await expect(client.api.office.deleteClient({ clientId: made.clientId, confirm: "DELETE" })).rejects.toThrow();
+  });
 });

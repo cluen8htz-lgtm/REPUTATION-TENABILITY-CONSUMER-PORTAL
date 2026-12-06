@@ -922,3 +922,4 @@ label.wide textarea { width: 100%; }
 .new-client-login p { margin: 6px 0; overflow-wrap: anywhere; }
 .new-client-login code { font-size: 15px; }
 .new-client-login small { color: var(--muted-ink); }
+.outline-button.danger { color: #b42318; border-color: #e3b4a8; }
