@@ -81,11 +81,16 @@ PRIORITY = [
      "effect is disputed; a missing 1099 'does not by itself make the charge-off or foreclosure reporting wrong'. See Section 4.",
      "Filing a 1099-C is an information return; courts are divided on whether it discharges the debt.",
      "Changed on 2026-12-06 (portal 1099/footer PR). Confirm."),
-    (Q, "UCC section numbering",
-     "Intake and Proof of service cite 'UCC § 9-210(b): 14 days' and '§ 9-625(f): $500'.",
-     "The 14-day period and $500 figure match the uniform text. Florida and California use their own numbering "
-     "(Fla. Stat. § 679.210 / § 679.625; Cal. Com. Code § 9210 / § 9625).",
-     "Add the state section next to the UCC section in FL/CA files."),
+    (C, "UCC section numbering",
+     "Before: Intake and Proof of Service cited only the model sections ('UCC § 9-210(b): 14 days', '§ 9-625(f): $500'); "
+     "repossession rules cited Florida only. Now: the Intake clock adds Fla. Stat. § 679.210(2) or Cal. Com. Code § 9210(b) "
+     "for the case state; the Proof of Service clock names both, plus Fla. Stat. § 679.625(6) [VERIFY subsection] and Cal. "
+     "Com. Code § 9625(f); repossession rules add the Cal. Com. Code sections; the breach-of-the-peace rule's model cite is "
+     "corrected to 9-609(b)(2) (Fla. Stat. § 679.609(2) [VERIFY paragraph]).",
+     "Checked against the published statute text: Fla. Stat. § 679.210(2) and Cal. Com. Code § 9210(b) (14 days); "
+     "§ 679.625 and § 9625(f) ($500). The Florida subsection numbers for the $500 and breach-of-the-peace rules were not "
+     "confirmed.",
+     "Changed on 2026-12-06 (portal UCC-numbering PR). Confirm the bracketed subsections."),
     (Q, "State conversion table entries from the workspace source",
      "Output contract and Template revision STATE CONVERSION NOTE rows (Stage 07 table).",
      "Pre-check could not confirm: the FCCPA '30-day pre-suit item' (already marked [VERIFY]); 'open book 4 "
@@ -131,7 +136,7 @@ CLOCK_NOTES = [
     (r"1692k\(d\)", "One year from the violation (not discovery). " + OK),
     (r"1\.140\(a\)\(1\)", OK),
     (r"412\.20", OK),
-    (r"9-210", "Uniform text: 14 days after receipt. State numbering: Fla. Stat. § 679.210; Cal. Com. Code § 9210."),
+    (r"9-210", C + ": state sections now shown (Fla. Stat. § 679.210(2); Cal. Com. Code § 9210(b)); see priority finding 8."),
     (r"1681c\(a\)\(4\)", C + ": now DOFD + 180 days + 7 years (§ 1681c(c)(1)); see priority finding 3."),
     (r"1681i\(a\)\(1\)", "30 days from receipt; 45 when the consumer sends additional information during the 30 days. " + OK),
     (r"1681s-2\(a\)\(8\)\(E\)|1022\.43", "Matches the § 1681i(a)(1) period. A missed furnisher deadline is now logged as evidence only (priority finding 1)."),

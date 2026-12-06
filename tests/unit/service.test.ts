@@ -34,6 +34,7 @@ describe("clocks started by delivery", () => {
     expect(clocksOnDelivery("fcba_billing_error", "2026-12-05").map((c) => c.deadline)).toEqual(["2027-01-04", "2027-03-05"]);
     expect(clocksOnDelivery("fcra_bureau", "2026-12-05")[0].deadline).toBe("2027-01-04");
     expect(clocksOnDelivery("ucc_9210", "2026-12-05")[0].deadline).toBe("2026-12-19");
+    expect(clocksOnDelivery("ucc_9210", "2026-12-05")[0].basis).toMatch(/Fla\. Stat\. §679\.210\(2\)[\s\S]*Cal\. Com\. Code §9210\(b\)[\s\S]*§9625\(f\)/);
     expect(clocksOnDelivery("fl_77211", "2026-12-05")[0].deadline).toBe("2027-01-04");
     expect(clocksOnDelivery("fdcpa_validation", "2026-12-05")[0].deadline).toBeNull();
     expect(clocksOnDelivery("other", "2026-12-05")).toEqual([]);

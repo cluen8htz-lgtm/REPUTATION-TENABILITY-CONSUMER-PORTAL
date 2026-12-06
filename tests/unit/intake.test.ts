@@ -78,6 +78,10 @@ describe("timeline, clocks and routing", () => {
     expect(c.find((x) => x.label.startsWith("Answer"))?.date).toBe("2026-03-22");
     expect(c.find((x) => x.label.startsWith("§ 1692g"))?.date).toBe("2026-03-03");
     expect(c.find((x) => x.label.startsWith("Negative"))?.date).toBe("2031-04-15"); // DOFD + 180 days + 7 years
+    const ucc = (state: string) => clocks({ ...params, state, ucc9210Demand: "2026-03-01" }).find((x) => x.label.startsWith("UCC"))!.basis;
+    expect(ucc("FL")).toContain("UCC § 9-210(b); Fla. Stat. § 679.210(2)");
+    expect(ucc("CA")).toContain("UCC § 9-210(b); Cal. Com. Code § 9210(b)");
+    expect(ucc("TX")).toContain("(UCC § 9-210(b))");
   });
   it("routes, lists missing documents and raises the creditor and Heintz notes", () => {
     const r = routing(params, [], [sheet(1, {})]);
