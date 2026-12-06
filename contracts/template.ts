@@ -131,12 +131,37 @@ const VAGUE_LAW = /\b(?:all )?applicable (?:state and federal |federal and state
 
 // ── 4 Specificity-lock ────────────────────────────────────────────────────────
 
-const FIELD_WORDS = /\b(field|status|payment (rating|history)|balance|past due|dofd|date (opened|of first delinquency|of account information)|special comment|compliance condition|ecoa|original creditor|metro 2|should (read|be|show)|reported as)\b/i;
-const VAGUE_CLAIM = /\b(inaccurate|incorrect|not accurate|erroneous|is wrong|are wrong|not mine|obsolete|unverified|unverifiable|false information)\b/i;
+const VAGUE_CLAIM = /\b(inaccurate|incorrect|not accurate|erroneous|is wrong|are wrong|not mine|obsolete|unverified|unverifiable|false information|misreported|reporting errors?)\b/i;
 
-export function vagueSentences(text: string) {
-  return (text.match(/[^.!?\n]+[.!?]?/g) ?? []).map((s) => s.trim()).filter((s) => VAGUE_CLAIM.test(s) && !FIELD_WORDS.test(s));
+/**
+ * Doctrine 2 (stricter): a claim of inaccuracy is specific only when it — in the same sentence or the next one —
+ * names the tradeline field, says what is reported, says what is correct, and says why.
+ */
+export const SPECIFICITY_PARTS = [
+  { key: "field", label: "the tradeline field", re: /\b(field|account status|status code|payment (rating|history)|balance|amount past due|past due|dofd|date (opened|closed|of first delinquency|of account information|of last payment)|special comment|compliance condition|ecoa|original creditor|high credit|credit limit|terms|account type|metro 2|17a|17b|k1 segment|l1 segment)\b/i },
+  { key: "reported", label: "what is reported", re: /\b(reported as|reports|reporting|is reported|are reported|shows|showing|show(s)? as|lists|listed as|states|displays|currently (reads|says|shows))\b/i },
+  { key: "correct", label: "what is correct", re: /\b(should (read|be|show|report|reflect)|correct (value|status|amount|date|balance)?\s*(is|:)|the correct|actually|in fact|the true|must (read|show|report|reflect))\b/i },
+  { key: "why", label: "why it is wrong", re: /\b(because|since|as shown|as proven|per (the|my)|according to|evidenced by|see exhibit|exhibit [a-z]{1,2}\b|the (statement|receipt|letter|record|agreement) (shows|proves|confirms))\b/i },
+] as const;
+
+const sentencesOf = (text: string) => (text.match(/[^.!?\n]+[.!?]?/g) ?? []).map((x) => x.trim()).filter(Boolean);
+
+/** Vague claims with the parts each one is missing. */
+export function vagueClaims(text: string): { sentence: string; missing: string[] }[] {
+  const out: { sentence: string; missing: string[] }[] = [];
+  for (const para of text.split(/\n\s*\n|\n/)) {
+    const ss = sentencesOf(para);
+    ss.forEach((sentence, i) => {
+      if (!VAGUE_CLAIM.test(sentence)) return;
+      const window = `${sentence} ${ss[i + 1] ?? ""}`;
+      const missing = SPECIFICITY_PARTS.filter((p) => !p.re.test(window)).map((p) => p.label);
+      if (missing.length) out.push({ sentence, missing });
+    });
+  }
+  return out;
 }
+
+export const vagueSentences = (text: string) => vagueClaims(text).map((c) => c.sentence);
 
 export function fieldBlock(d: DisputeRef) {
   return [
@@ -240,14 +265,14 @@ export function revise(x: Input): Revision {
   }
 
   // 4 Specificity-lock (Doctrine 2)
-  const vague = vagueSentences(text);
-  vague.forEach((s, i) => {
+  const vague = vagueClaims(text);
+  vague.forEach(({ sentence: s, missing }, i) => {
     if (i === 0 && x.dispute?.items.length) {
       const block = `${s}\n${fieldBlock(x.dispute)}`;
       change("specificity", s, block, `Doctrine 2: rewritten field by field from your Dispute Center items (${x.dispute.furnisher} ···${x.dispute.accountLast4}).`, () => { text = text.replace(s, block); });
     } else {
-      const after = `${s} [NEED: name the tradeline field, what is reported, what is correct and why]`;
-      change("specificity", s, after, "Doctrine 2: a claim of inaccuracy needs a field-level explanation.", () => { text = text.replace(s, after); });
+      const after = `${s} [NEED: ${missing.join(", ")}]`;
+      change("specificity", s, after, `Doctrine 2: a claim of inaccuracy must name the field, what is reported, what is correct and why. Missing: ${missing.join(", ")}.`, () => { text = text.replace(s, after); });
       if (!need.includes("[NEED: field-level explanation]")) need.push("[NEED: field-level explanation]");
     }
   });

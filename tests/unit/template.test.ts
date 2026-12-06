@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clocksFor, factFor, placeholders, revise, vagueSentences, type Input } from "@contracts/template";
+import { clocksFor, factFor, placeholders, revise, vagueClaims, vagueSentences, type Input } from "@contracts/template";
 
 const exhibits = [
   { id: 1, exhibitLabel: "Exhibit A", fileName: "experian report.pdf", docDate: "2026-10-01", source: null, proves: null, storedAs: null, folder: "x", createdAt: "2026-10-01T10:00:00.000Z", parentId: null },
@@ -26,8 +26,12 @@ describe("placeholders and facts", () => {
     expect(factFor("{{Bureau Name}}", null)).toBeNull();
     expect(factFor("[Bureau Address]", null)).toBeNull();
   });
-  it("flags vague inaccuracy claims", () => {
-    expect(vagueSentences("This account is inaccurate. The Payment Rating is inaccurate and should read 0.")).toEqual(["This account is inaccurate."]);
+  it("flags inaccuracy claims unless they name the field, what is reported, what is correct and why", () => {
+    expect(vagueSentences("This account is inaccurate.")).toEqual(["This account is inaccurate."]);
+    expect(vagueClaims("This balance is inaccurate.")[0].missing).toEqual(["what is reported", "what is correct", "why it is wrong"]);
+    expect(vagueClaims("The Payment Rating is inaccurate and should read 0.")[0].missing).toEqual(["what is reported", "why it is wrong"]);
+    expect(vagueSentences("The balance is inaccurate: it is reported as $2,410 but should read $0 because the account was paid in full (see Exhibit C).")).toEqual([]);
+    expect(vagueSentences("The Account Status is incorrect and shows 97. It should read 13 because Exhibit D, the payoff letter, confirms payment.")).toEqual([]);
   });
 });
 
@@ -59,6 +63,12 @@ describe("revise", () => {
     expect(r.warnings.join(" ")).toMatch(/Doctrine 9/);
     expect(r.clocks[0].date).toBe("2028-11-01");
     expect(r.text).not.toMatch(/Certified Mail No/);
+  });
+  it("names exactly what a vague claim is missing", () => {
+    const r = revise(base({ dispute: null, original: "Re: x\n\nThis balance is inaccurate." }));
+    const c = r.changes.find((x) => x.lock === "specificity")!;
+    expect(c.after).toBe("This balance is inaccurate. [NEED: what is reported, what is correct, why it is wrong]");
+    expect(r.need).toContain("[NEED: field-level explanation]");
   });
   it("counts answer deadlines by state", () => {
     expect(clocksFor("answer", "2026-12-01", "FL", [])[0].date).toBe("2026-12-21");
