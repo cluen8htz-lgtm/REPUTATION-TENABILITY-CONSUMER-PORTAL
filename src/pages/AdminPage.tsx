@@ -48,20 +48,18 @@ export default function AdminPage() {
   });
   const orphans = trpc.office.orphans.useQuery(undefined, { enabled: user?.role === "admin" && tab === "clients" });
   const removeOrphans = trpc.office.removeOrphans.useMutation({
-    onSuccess: async (r) => { await orphans.refetch(); setMessage(`Deleted ${r.total} leftover record${r.total === 1 ? "" : "s"} and ${r.files} file${r.files === 1 ? "" : "s"}.`); },
-    onError: (error) => setMessage(error.message),
+    onSuccess: async (r) => { setConfirmLeftovers(false); await orphans.refetch(); setCleanup(`Deleted ${r.total} leftover record${r.total === 1 ? "" : "s"} and ${r.files} file${r.files === 1 ? "" : "s"}.`); },
+    onError: (error) => setCleanup(`Not deleted: ${error.message}`),
   });
   const deleteClient = trpc.office.deleteClient.useMutation({
-    onSuccess: async (r) => { await Promise.all([utils.portal.adminOverview.invalidate(), utils.office.clients.invalidate(), utils.auth.me.invalidate()]); setMessage(`Client deleted with ${r.rows} record${r.rows === 1 ? "" : "s"} and ${r.files} file${r.files === 1 ? "" : "s"}.`); },
-    onError: (error) => setMessage(error.message),
+    onSuccess: async (r) => { setPendingDelete(null); setTyped(""); await Promise.all([utils.portal.adminOverview.invalidate(), utils.office.clients.invalidate(), utils.auth.me.invalidate(), orphans.refetch()]); setCleanup(`Client deleted with ${r.rows} record${r.rows === 1 ? "" : "s"} and ${r.files} file${r.files === 1 ? "" : "s"}.`); },
+    onError: (error) => setCleanup(`Not deleted: ${error.message}`),
   });
-  function confirmDelete(client: { id: number; name: string | null; email: string | null }) {
-    const who = client.name || client.email || `Client #${client.id}`;
-    const typed = prompt(`Permanently delete ${who}${client.email ? ` (${client.email})` : ""}? Their login, documents, letters and every record in their file are erased. This cannot be undone.\n\nType DELETE to confirm.`);
-    if (typed === null) return;
-    if (typed.trim() !== "DELETE") { setMessage("Not deleted: you must type DELETE to confirm."); return; }
-    deleteClient.mutate({ clientId: client.id, confirm: "DELETE" });
-  }
+  // Confirmations are shown on the page, not as browser pop-ups (phones can block those silently).
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; name: string | null; email: string | null } | null>(null);
+  const [typed, setTyped] = useState("");
+  const [confirmLeftovers, setConfirmLeftovers] = useState(false);
+  const [cleanup, setCleanup] = useState("");
   const resetPassword = trpc.auth.resetClientPassword.useMutation({ onSuccess: setIssued, onError: (error) => setMessage(error.message) });
 
   if (authLoading || (user?.role === "admin" && overview.isLoading)) return <LoadingPanel />;
@@ -125,9 +123,19 @@ export default function AdminPage() {
         <button className="gold-button" disabled={inviteClient.isPending}><UserPlus />{inviteClient.isPending ? "Creating…" : "Create account"}</button>
       </form>
       {issued && <div className="temp-password" role="status"><p><strong>Temporary password for {issued.email}</strong> — shown once. Share it securely (phone or in person, not in the same email as the sign-in link). Ask the client to change it under Account after signing in.</p><code>{issued.temporaryPassword}</code><button type="button" className="outline-button" onClick={() => navigator.clipboard.writeText(issued.temporaryPassword)}>Copy</button><button type="button" className="text-switch" onClick={() => setIssued(null)}>Done</button></div>}
-      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Email</th><th>Role</th><th>Joined</th><th>Intake</th><th>Last sign-in</th><th></th></tr></thead><tbody>{data.clients.map((client) => <tr key={client.id}><td><strong>{client.name || "Unnamed client"}</strong></td><td>{client.email || "Not provided"}</td><td>{client.role}</td><td>{formatDate(client.createdAt)}</td><td>{client.role !== "user" ? "" : client.submittedAt ? `Submitted ${formatDate(client.submittedAt)}` : "Not submitted"}</td><td>{formatDate(client.lastSignInAt)}</td><td className="admin-actions">{client.role === "user" && <button type="button" className="gold-button" disabled={selectClient.isPending} onClick={() => openFile(client.id)}><FolderOpen />Open file</button>}<button type="button" className="outline-button" disabled={resetPassword.isPending} onClick={() => { if (confirm(`Issue a new temporary password for ${client.email ?? client.name}? Their current password stops working.`)) resetPassword.mutate({ userId: client.id }); }}><KeyRound />Reset password</button>{client.role === "user" && <button type="button" className="outline-button danger" disabled={deleteClient.isPending} onClick={() => confirmDelete(client)}><Trash2 />Delete client</button>}</td></tr>)}</tbody></table></div>
+      {cleanup && <p className="form-message" role="status">{cleanup}</p>}
+      {pendingDelete && <div className="confirm-panel" role="alertdialog" aria-label="Confirm delete client">
+        <p><strong>Permanently delete {pendingDelete.name || pendingDelete.email || `Client #${pendingDelete.id}`}{pendingDelete.email ? ` (${pendingDelete.email})` : ""}?</strong> Their login, documents, letters and every record in their file are erased. This cannot be undone.</p>
+        <label>Type DELETE to confirm<input autoFocus autoCapitalize="characters" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+        <div className="confirm-actions">
+          <button type="button" className="outline-button danger" disabled={typed.trim().toUpperCase() !== "DELETE" || deleteClient.isPending} onClick={() => deleteClient.mutate({ clientId: pendingDelete.id, confirm: "DELETE" })}><Trash2 />{deleteClient.isPending ? "Deleting…" : "Delete permanently"}</button>
+          <button type="button" className="text-switch" onClick={() => { setPendingDelete(null); setTyped(""); }}>Cancel</button>
+        </div>
+      </div>}
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Email</th><th>Role</th><th>Joined</th><th>Intake</th><th>Last sign-in</th><th></th></tr></thead><tbody>{data.clients.map((client) => <tr key={client.id}><td><strong>{client.name || "Unnamed client"}</strong></td><td>{client.email || "Not provided"}</td><td>{client.role}</td><td>{formatDate(client.createdAt)}</td><td>{client.role !== "user" ? "" : client.submittedAt ? `Submitted ${formatDate(client.submittedAt)}` : "Not submitted"}</td><td>{formatDate(client.lastSignInAt)}</td><td className="admin-actions">{client.role === "user" && <button type="button" className="gold-button" disabled={selectClient.isPending} onClick={() => openFile(client.id)}><FolderOpen />Open file</button>}<button type="button" className="outline-button" disabled={resetPassword.isPending} onClick={() => { if (confirm(`Issue a new temporary password for ${client.email ?? client.name}? Their current password stops working.`)) resetPassword.mutate({ userId: client.id }); }}><KeyRound />Reset password</button>{client.role === "user" && <button type="button" className="outline-button danger" disabled={deleteClient.isPending} onClick={() => { setCleanup(""); setTyped(""); setPendingDelete(client); }}><Trash2 />Delete client</button>}</td></tr>)}</tbody></table></div>
       <div className="admin-maintenance"><h3>Leftover records</h3>{orphans.isLoading ? <p>Checking…</p> : !orphans.data?.total ? <p>No records left behind by deleted accounts.</p> : <>
         <p>{orphans.data.total} record{orphans.data.total === 1 ? "" : "s"} belong to accounts that were deleted: {orphans.data.tables.map((t) => `${t.table} (${t.rows})`).join(", ")}.</p>
-        <button type="button" className="outline-button" disabled={removeOrphans.isPending} onClick={() => { if (confirm(`Permanently delete these ${orphans.data!.total} leftover records and their files? This cannot be undone.`)) removeOrphans.mutate(); }}><Trash2 />{removeOrphans.isPending ? "Deleting…" : "Delete leftovers"}</button></>}</div></section>}
+        {confirmLeftovers ? <div className="confirm-panel" role="alertdialog" aria-label="Confirm delete leftovers"><p><strong>Permanently delete these {orphans.data.total} leftover records and their files?</strong> This cannot be undone.</p><div className="confirm-actions"><button type="button" className="outline-button danger" disabled={removeOrphans.isPending} onClick={() => removeOrphans.mutate()}><Trash2 />{removeOrphans.isPending ? "Deleting…" : "Yes, delete leftovers"}</button><button type="button" className="text-switch" onClick={() => setConfirmLeftovers(false)}>Cancel</button></div></div>
+          : <button type="button" className="outline-button" onClick={() => { setCleanup(""); setConfirmLeftovers(true); }}><Trash2 />Delete leftovers</button>}</>}{cleanup && <p className="form-message" role="status">{cleanup}</p>}</div></section>}
   </>;
 }
