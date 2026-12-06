@@ -6,6 +6,7 @@ import { getDb } from "./queries/connection";
 import { createRouter, adminQuery } from "./middleware";
 import { actingCookie } from "./lib/acting";
 import { log } from "./lib/logger";
+import { orphanRecords } from "./account-delete";
 
 /** Back office: staff pick the client whose file they are working on. */
 export const officeRouter = createRouter({
@@ -25,4 +26,14 @@ export const officeRouter = createRouter({
       ctx.resHeaders.append("set-cookie", actingCookie(ctx.req.headers, input.clientId));
       return { clientId: input.clientId };
     }),
+
+  /** Maintenance: records left behind by deleted accounts (counts only). */
+  orphans: adminQuery.query(() => orphanRecords(false)),
+
+  /** Maintenance: deletes those records and their stored files. */
+  removeOrphans: adminQuery.mutation(async ({ ctx }) => {
+    const result = await orphanRecords(true);
+    log.info("office: orphaned records deleted", { staffId: ctx.user.id, total: result.total, files: result.files, tables: result.tables.map((t) => `${t.table}:${t.rows}`).join(",") });
+    return result;
+  }),
 });
