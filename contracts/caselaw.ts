@@ -336,7 +336,7 @@ export const PATTERN_BANKS: { bank: string; statute: Statute; topics: { label: s
   {
     bank: "Billing error / FCBA", statute: "fcba",
     topics: [
-      { label: "Krieger line — reasonable investigation beyond surface verification [VERIFY: Krieger v. Bank of America, N.A., 890 F.3d 429 (3d Cir. 2018)]", topic: "reasonable_reinvestigation" },
+      { label: "Krieger v. Bank of America, N.A., 890 F.3d 429 (3d Cir. 2018) — reinstated FCBA/TILA claims where the bank neither credited a timely disputed charge nor reasonably investigated; the 60-day period ran from the written notice; the court also addressed timing after a charge was reinstated [VERIFY holding and pinpoints]", topic: "reasonable_reinvestigation" },
       { label: "Official Comment 13(b)(1)-2 / -3 — timing of the 60-day notice window", topic: "billing_error_definition" },
       { label: "§ 1666(e) forfeiture awards", topic: null },
     ],
@@ -348,7 +348,7 @@ export const PATTERN_BANKS: { bank: string; statute: Statute; topics: { label: s
       { label: "DOFD misreporting (§ 605(c) / § 1681c(c))", topic: "maximum_possible_accuracy" },
       { label: "e-OSCAR's limits as evidence of an unreasonable reinvestigation", topic: "reasonable_reinvestigation" },
       { label: "§ 1681s-2(b) duties after an ACDV", topic: "reasonable_reinvestigation" },
-      { label: "§ 1681s-2(a)(7) 30-day negative-information notice (FTC staff opinion to Novak, 09-09-98)", topic: null },
+      { label: "§ 1681s-2(a)(7) 30-day negative-information notice (financial institutions; enforced by agencies only, § 1681s-2(c)–(d))", topic: null },
     ],
   },
   {

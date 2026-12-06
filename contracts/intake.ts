@@ -433,7 +433,7 @@ export function routing(p: Values, flags: RedFlag[], sheets: Sheet[]): { routes:
   const notes: string[] = [];
   if (!theories.length) notes.push("Pick at least one theory in Section C so the case can be routed.");
   if (role && role !== "original_creditor" && (theories.includes("fcba") || theories.includes("tila_disclosure")))
-    notes.push("Your opponent is not the original creditor. FCBA/TILA claims run against the § 1602(g) creditor; lock down who that is before relying on them (assignee defenses, e.g. Vincent v. The Money Store, 736 F.3d 88 (2d Cir. 2013)).");
+    notes.push("Your opponent is not the original creditor. FCBA/TILA claims run against the § 1602(g) creditor; lock down who that is before relying on them (an assignee's TILA liability is limited: 15 U.S.C. § 1641).");
   if (str(p, "opposingAttorneys") && (role === "collector" || role === "debt_buyer"))
     notes.push("A lawyer who regularly collects consumer debts can be a debt collector under the FDCPA (Heintz v. Jenkins, 514 U.S. 291 (1995)). Consider each attorney of record separately.");
   if (theories.length > 1) notes.push("Mixed case: keep each theory's violations separate and cross-reference them rather than merging counts.");

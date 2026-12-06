@@ -86,6 +86,7 @@ describe("letters and next step", () => {
     expect(fl).toMatch(/K1 original-creditor segment/);
     expect(fl).not.toMatch(/Novak|1681s-2\(a\)\(7\)/); // (a)(7) is a creditor's duty, not a collector's
     expect(fl).toMatch(/original-creditor record you took it from/);
+    expect(letterFor(dispute(), f, [...rs, f], c, [], "2026-12-01")).not.toMatch(/Novak/); // staff letter does not establish (a)(7) duties
     expect(fl).toMatch(/\[CERTIFIED NUMBER\]/);
     const e = round({ kind: "escalation" });
     expect(letterFor(dispute(), e, [...rs, { ...f, mailedDate: "2026-12-02", result: "verified" }, e], c, [], "2026-12-20")).toMatch(/without the § 1681s-2\(a\)\(7\) notices/);
