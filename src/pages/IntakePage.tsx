@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Save } from "lucide-react";
+import { Check, CircleAlert, FileUp, Save, Send } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { DOCUMENT_CATEGORIES, SERVICE_AREAS, SERVICE_INTERESTS } from "@contracts/portal";
 import { trpc } from "@/providers/trpc";
@@ -9,26 +9,29 @@ import { Tabs } from "@/components/ModuleKit";
 import { IntakeModule, type IntakeTab } from "@/components/IntakeModule";
 import { Scanner } from "@/components/scanner/Scanner";
 import { fileToBase64 } from "@/lib/files";
+import { formatDate } from "@/lib/format";
 
 type IntakeProfile = {
   fullName: string | null;
   email: string | null;
   phone: string | null;
+  address: string | null;
   state: string | null;
   county: string | null;
   serviceInterest: string | null;
   contactPreference: string | null;
   intakeNotes: string | null;
+  submittedAt?: Date | string | null;
 };
 
 type ContactPreference = "Email" | "Phone" | "Text" | "Secure message";
 
-type Tab = "contact" | "scan" | IntakeTab;
+type Tab = "contact" | "upload" | "scan" | IntakeTab;
 
 /**
- * Client intake. Clients see their contact details, the case questionnaire and the document scanner (scans are filed
- * to their record for staff). In the back office (`office`), staff also see the extraction sheets, master timeline
- * and routing for the selected client.
+ * Client intake. Clients fill in their contact details, upload or scan their documents, and press Submit, which sends
+ * the file to the back office and has the AI agent read the documents. In the back office (`office`), staff also see
+ * the case questionnaire, extraction sheets, master timeline and routing for the selected client.
  */
 export default function IntakePage({ office = false }: { office?: boolean }) {
   const { data, isLoading, error } = trpc.portal.dashboard.useQuery();
@@ -41,7 +44,8 @@ export default function IntakePage({ office = false }: { office?: boolean }) {
   const i = intake.data;
   const tabs: Array<{ value: Tab; label: string; count?: number }> = [
     { value: "contact", label: "Contact" },
-    { value: "questionnaire", label: "Case questionnaire" },
+    ...(office ? [{ value: "questionnaire" as const, label: "Case questionnaire" }] : []),
+    { value: "upload", label: "Upload documents", count: data?.documents.length || undefined },
     { value: "scan", label: "Scan documents" },
     ...(office ? [
       { value: "sheets" as const, label: "Extraction sheets", count: i?.sheets.length },
@@ -53,12 +57,83 @@ export default function IntakePage({ office = false }: { office?: boolean }) {
   return <>
     {office
       ? <PageTitle eyebrow="BACK OFFICE · INTAKE REVIEW" title="Intake review" description="The client's contact details, questionnaire and scanned documents, plus the extraction sheets, master timeline and routing built from them." />
-      : <PageTitle eyebrow="CLIENT INTAKE" title="Tell us what brings you here." description="Start with your contact details, then the case questionnaire. Scan or upload your papers under Scan documents; they go straight to your file for staff review. Do not enter a full Social Security number." />}
+      : <PageTitle eyebrow="CLIENT INTAKE" title="Tell us what brings you here." description="1. Fill in your contact details. 2. Upload your PDFs or scan your papers. 3. Press Submit. Your file goes to our back office, where it is reviewed. Do not enter a full Social Security number." />}
     <Tabs<Tab> value={shown} onChange={setTab} tabs={tabs} />
-    {shown === "contact" ? <IntakeForm profile={data?.profile} />
+    {shown === "contact" ? <IntakeForm profile={data?.profile} onSaved={office ? undefined : () => setTab("upload")} />
+      : shown === "upload" ? <UploadToFile office={office} />
       : shown === "scan" ? <ScanToFile office={office} />
       : <IntakeModule tab={shown} />}
+    {!office && <SubmitPanel profile={data?.profile} documents={data?.documents.length ?? 0} />}
   </>;
+}
+
+const MAX_UPLOAD = 15 * 1024 * 1024;
+
+/** Upload PDFs or photos from the device; each file goes to the client's documents. */
+function UploadToFile({ office }: { office: boolean }) {
+  const utils = trpc.useUtils();
+  const docs = trpc.portal.listDocuments.useQuery();
+  const [category, setCategory] = useState<string>("other");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const upload = trpc.portal.uploadDocument.useMutation();
+  async function send(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    const notSent: string[] = [];
+    let sent = 0;
+    for (const f of Array.from(files)) {
+      setMessage(`Uploading ${f.name}…`);
+      if (f.size > MAX_UPLOAD) { notSent.push(`${f.name} (over 15 MB)`); continue; }
+      try {
+        await upload.mutateAsync({ name: f.name, contentBase64: await fileToBase64(f), contentType: f.type || undefined, category });
+        sent++;
+      } catch (e) {
+        notSent.push(`${f.name} (${e instanceof Error ? e.message : "failed"})`);
+      }
+    }
+    await Promise.all([utils.portal.listDocuments.invalidate(), utils.portal.dashboard.invalidate()]);
+    setBusy(false);
+    setMessage(`${sent} file${sent === 1 ? "" : "s"} uploaded.${notSent.length ? ` Not uploaded: ${notSent.join("; ")}.` : ""}${!office && sent ? " Press Submit below when you're done." : ""}`);
+  }
+  return <section className="upload-panel">
+    <label className="scan-category">What is this document?<select value={category} onChange={(e) => setCategory(e.target.value)}>{DOCUMENT_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+    <label className={`upload-drop ${busy ? "busy" : ""}`}>
+      <FileUp aria-hidden="true" />
+      <strong>{busy ? "Uploading…" : "Choose PDF files or photos"}</strong>
+      <small>PDF, JPG, PNG · up to 15 MB each · you can pick several</small>
+      <input type="file" accept="application/pdf,image/*" multiple disabled={busy} onChange={(e) => { void send(e.target.files); e.target.value = ""; }} />
+    </label>
+    {message && <p className="form-message" role="status">{message}</p>}
+    <h3 className="upload-list-title">{office ? "This client's documents" : "Your documents"}</h3>
+    {(docs.data ?? []).length === 0 ? <p className="muted-copy">No documents yet.</p>
+      : <ul className="upload-list">{docs.data!.map((d) => <li key={d.id}><span>{d.fileName}</span><small>{d.folder} · {formatDate(d.createdAt)}</small></li>)}</ul>}
+  </section>;
+}
+
+/** Client only: checks the file is ready and sends it to the back office and the AI agent. */
+function SubmitPanel({ profile, documents }: { profile?: IntakeProfile | null; documents: number }) {
+  const utils = trpc.useUtils();
+  const [message, setMessage] = useState("");
+  const submit = trpc.agent.submit.useMutation({
+    onSuccess: async (r) => {
+      await utils.portal.dashboard.invalidate();
+      setMessage(r.unread ? `Submitted. Our back office received your file and ${r.unread} new document${r.unread === 1 ? " is" : "s are"} being reviewed. You can add more documents and submit again.` : "Submitted. Our back office received your file. You can add documents and submit again.");
+    },
+    onError: (e) => setMessage(e.message),
+  });
+  const contactDone = Boolean(profile?.fullName && profile.email && profile.phone && profile.address && profile.state && profile.county);
+  return <section className="submit-panel" aria-label="Submit your intake">
+    <h2>Submit to our back office</h2>
+    <ul>
+      <li className={contactDone ? "done" : ""}>{contactDone ? <Check /> : <CircleAlert />}Contact details: {contactDone ? "saved" : "fill in and save name, email, phone, address, state and county"}</li>
+      <li className={documents ? "done" : ""}>{documents ? <Check /> : <CircleAlert />}Documents: {documents ? `${documents} on file` : "none yet (upload or scan them)"}</li>
+    </ul>
+    {profile?.submittedAt && <p className="muted-copy">Last submitted {formatDate(profile.submittedAt)}.</p>}
+    {message && <p className="form-message" role="status">{message}</p>}
+    <button type="button" className="gold-button" disabled={submit.isPending || !contactDone} onClick={() => { setMessage(""); submit.mutate(); }}><Send />{submit.isPending ? "Submitting…" : profile?.submittedAt ? "Submit again" : "Submit"}</button>
+    <p className="submit-note">Reputation Tenability is not a law firm. Submitting does not create an attorney-client relationship or guarantee any outcome. Staff review everything, including any AI-assisted summaries.</p>
+  </section>;
 }
 
 /** The scanner, filing each finished scan to the client's documents for staff review. */
@@ -69,7 +144,7 @@ function ScanToFile({ office }: { office: boolean }) {
   const upload = trpc.portal.uploadDocument.useMutation({
     onSuccess: async () => {
       await Promise.all([utils.portal.listDocuments.invalidate(), utils.portal.dashboard.invalidate()]);
-      setMessage(office ? "Scan filed to this client's documents." : "Scan sent to your file. Staff will review it.");
+      setMessage(office ? "Scan filed to this client's documents." : "Scan saved to your file. Press Submit below when you're done.");
     },
     onError: (e) => setMessage(e.message),
   });
@@ -89,7 +164,7 @@ function ScanToFile({ office }: { office: boolean }) {
   </section>;
 }
 
-function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
+function IntakeForm({ profile, onSaved }: { profile?: IntakeProfile | null; onSaved?: () => void }) {
   const utils = trpc.useUtils();
   const { user } = useAuth();
   const account = user?.officeClient ?? user; // in the back office, the picked client's account
@@ -97,6 +172,7 @@ function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
     fullName: profile?.fullName || account?.name || "",
     email: profile?.email || account?.email || "",
     phone: profile?.phone ?? "",
+    address: profile?.address ?? "",
     state: (profile?.state === "CA" ? "CA" : "FL") as "FL" | "CA",
     county: profile?.county || "Miami-Dade",
     serviceInterest: profile?.serviceInterest || SERVICE_INTERESTS[0] as string,
@@ -105,26 +181,28 @@ function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
   }));
   const [message, setMessage] = useState("");
   const saveIntake = trpc.portal.saveIntake.useMutation({
-    onSuccess: async (_, variables) => {
+    onSuccess: async () => {
       await utils.portal.dashboard.invalidate();
-      setMessage(variables.intakeCompleted ? "Intake submitted. Next: answer the case questionnaire and scan your documents." : "Draft saved securely. Return whenever you are ready.");
+      setMessage("Saved.");
+      onSaved?.();
     },
     onError: (error) => setMessage(error.message),
   });
 
   const counties = SERVICE_AREAS.find((area) => area.state === form.state)?.counties ?? [];
 
-  function save(intakeCompleted: boolean) {
+  function save() {
     setMessage("");
-    saveIntake.mutate({ ...form, intakeCompleted });
+    saveIntake.mutate(form);
   }
 
   return <>
-    <form className="form-layout" onSubmit={(event) => { event.preventDefault(); save(true); }}>
+    <form className="form-layout" onSubmit={(event) => { event.preventDefault(); save(); }}>
       <section className="form-section"><div><span>01</span><h2>Contact and location</h2></div><div className="field-grid">
         <label className="field-wide">Full name<input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} autoComplete="name" required maxLength={160} /></label>
         <label>Email<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" autoComplete="email" required maxLength={320} /></label>
         <label>Phone number<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" autoComplete="tel" required maxLength={40} /></label>
+        <label className="field-wide">Mailing address<input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} autoComplete="street-address" required maxLength={300} placeholder="Street, city, state, ZIP" /></label>
         <label>Preferred contact<select value={form.contactPreference} onChange={(e) => setForm({ ...form, contactPreference: e.target.value as ContactPreference })}><option>Secure message</option><option>Email</option><option>Phone</option><option>Text</option></select></label>
         <label>State<select value={form.state} onChange={(e) => { const state = e.target.value as "FL" | "CA"; setForm({ ...form, state, county: SERVICE_AREAS.find((area) => area.state === state)!.counties[0] }); }}><option value="FL">Florida</option><option value="CA">California</option></select></label>
         <label>County<select value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })}>{counties.map((county) => <option key={county}>{county}</option>)}</select></label>
@@ -133,9 +211,8 @@ function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
         <label className="field-wide">Primary concern<select value={form.serviceInterest} onChange={(e) => setForm({ ...form, serviceInterest: e.target.value })}>{SERVICE_INTERESTS.map((item) => <option key={item}>{item}</option>)}</select></label>
         <label className="field-wide">What happened?<textarea value={form.intakeNotes} onChange={(e) => setForm({ ...form, intakeNotes: e.target.value })} rows={7} placeholder="List the companies involved, documents you received, and any dates you want staff to review. Do not guess at legal deadlines." /></label>
       </div></section>
-      <div className="form-consent"><p>Submitting this form does not create an attorney-client relationship or guarantee services or outcomes. Court deadlines must be verified independently.</p></div>
-      {message && <p className="form-message" role="status">{message}</p>}
-      <div className="form-actions"><button type="button" className="outline-button" disabled={saveIntake.isPending} onClick={() => save(false)}><Save />Save draft</button><button type="submit" className="gold-button" disabled={saveIntake.isPending}><Check />{saveIntake.isPending ? "Saving…" : "Complete intake"}</button></div>
+            {message && <p className="form-message" role="status">{message}</p>}
+      <div className="form-actions"><button type="submit" className="gold-button" disabled={saveIntake.isPending}><Save />{saveIntake.isPending ? "Saving…" : onSaved ? "Save and continue" : "Save"}</button></div>
     </form>
   </>;
 }

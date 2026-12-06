@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "cfb1bb53-e306-433c-8809-86e3376cf435",
+  "id": "7d68673f-5c39-4dad-92b2-a9a067c659cc",
   "prevId": "ead534e3-5cc8-4fc6-996d-8566cdf739c9",
   "tables": {
     "agentProposals": {
@@ -531,6 +531,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "address": {
+          "name": "address",
+          "type": "varchar(300)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "state": {
           "name": "state",
           "type": "varchar(2)",
@@ -573,6 +580,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "submittedAt": {
+          "name": "submittedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "updatedAt": {
           "name": "updatedAt",

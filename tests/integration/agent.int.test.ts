@@ -69,6 +69,32 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect(await db.select().from(schema.courtCases).where(eq(schema.courtCases.caseNumber, "AGENT-TEST-1"))).toHaveLength(0);
   });
 
+  it("a client can submit only with contact details saved; submitting stamps the file", async () => {
+    const asClient = appRouter.createCaller({ req: new Request("http://localhost/"), resHeaders: new Headers(), user: client });
+    await expect(asClient.agent.submit()).rejects.toThrow(/full name, email, phone number, mailing address/);
+    await asClient.portal.saveIntake({ fullName: "Agent Test", email: "agent@example.test", phone: "305-555-0100", address: "1 Main St, Miami, FL 33101", state: "FL", county: "Miami-Dade", serviceInterest: "Debt-collection lawsuit", contactPreference: "Email" });
+    const r = await asClient.agent.submit();
+    expect(r.unread).toBe(0); // the summons was already read above
+    const p = await db.query.clientProfiles.findFirst({ where: eq(schema.clientProfiles.userId, USER) });
+    expect(p?.intakeCompleted).toBe(true);
+    expect(p?.submittedAt).toBeInstanceOf(Date);
+  });
+
+  it("background reads and staff reads never read the same document twice", async () => {
+    const key2 = `${key}.2`;
+    const { blob } = await import("../../api/lib/blob");
+    await blob().put(key2, new TextEncoder().encode("letter"), "text/plain");
+    const [{ id }] = await db.insert(schema.documents).values({ userId: USER, fileKey: key2, fileName: "letter.txt", contentType: "text/plain", size: 6, category: "other", folder: "Other" }).$returningId();
+    let calls = 0;
+    const slow = async () => { calls++; await new Promise((r) => setTimeout(r, 50)); return { ...reading, courtCase: null, sheet: [], events: [], summary: "Letter." }; };
+    await Promise.all([agent.readAllInBackground(USER, slow), agent.readNextDocument(USER, slow)]);
+    expect(calls).toBe(1);
+    const notes = await db.select().from(schema.agentProposals).where(eq(schema.agentProposals.documentId, id));
+    expect(notes).toHaveLength(1);
+    await db.delete(schema.agentProposals).where(eq(schema.agentProposals.documentId, id));
+    await db.delete(schema.documents).where(eq(schema.documents.id, id));
+  });
+
   it("only staff with a client picked can use it", async () => {
     const asClient = appRouter.createCaller({ req: new Request("http://localhost/"), resHeaders: new Headers(), user: client });
     await expect(asClient.agent.load()).rejects.toThrow(/Choose a client/);

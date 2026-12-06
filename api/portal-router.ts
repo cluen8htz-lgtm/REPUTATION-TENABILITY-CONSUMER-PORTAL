@@ -77,12 +77,13 @@ export const portalRouter = createRouter({
       fullName: z.string().trim().max(160).optional(),
       email: z.union([z.literal(""), z.string().trim().email().max(320)]).optional(),
       phone: z.string().max(40).optional(),
+      address: z.string().trim().max(300).optional(),
       state: z.enum(["FL", "CA"]),
       county: countySchema,
       serviceInterest: z.string().min(2).max(80),
       contactPreference: z.enum(["Email", "Phone", "Text", "Secure message"]),
       intakeNotes: z.string().max(5000).optional(),
-      intakeCompleted: z.boolean(),
+      intakeCompleted: z.boolean().optional(), // set by agent.submit; saving details doesn't change it
     }))
     .mutation(async ({ ctx, input }) => {
       assertServiceArea(input.state, input.county);
@@ -294,7 +295,8 @@ export const portalRouter = createRouter({
   adminOverview: adminQuery.query(async () => {
     const db = getDb();
     const [clients, cases, docs, videos] = await Promise.all([
-      db.select({ id: users.id, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignInAt: users.lastSignInAt }).from(users).orderBy(desc(users.createdAt)),
+      db.select({ id: users.id, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignInAt: users.lastSignInAt, submittedAt: clientProfiles.submittedAt })
+        .from(users).leftJoin(clientProfiles, eq(clientProfiles.userId, users.id)).orderBy(desc(users.createdAt)),
       db.select().from(courtCases).orderBy(desc(courtCases.createdAt)),
       db.select().from(documents).orderBy(desc(documents.createdAt)),
       db.select().from(videoLessons).orderBy(desc(videoLessons.createdAt)),
