@@ -7,7 +7,9 @@ import { getDb } from "./queries/connection";
 import { createRouter, adminQuery } from "./middleware";
 import { actingCookie } from "./lib/acting";
 import { log } from "./lib/logger";
-import { orphanRecords } from "./account-delete";
+import { deleteAccountData, orphanRecords } from "./account-delete";
+import * as cookie from "cookie";
+import { ACTING_COOKIE } from "./lib/acting";
 import { generateTemporaryPassword, hashPassword } from "./lib/password";
 import { findUserByUnionId } from "./queries/users";
 import { assertServiceArea } from "./portal-router";
@@ -70,5 +72,21 @@ export const officeRouter = createRouter({
       ctx.resHeaders.append("set-cookie", actingCookie(ctx.req.headers, client.id));
       log.info("office: new client created", { staffId: ctx.user.id, clientId: client.id });
       return { clientId: client.id, email: input.email, temporaryPassword };
+    }),
+
+  /**
+   * Permanently deletes a client account with all its records and stored files (same as the client's own
+   * "Delete account"). Staff accounts can never be deleted here, and staff must type DELETE to confirm.
+   */
+  deleteClient: adminQuery
+    .input(z.object({ clientId: z.number().int().positive(), confirm: z.literal("DELETE") }))
+    .mutation(async ({ ctx, input }) => {
+      const client = await getDb().query.users.findFirst({ where: and(eq(users.id, input.clientId), eq(users.role, "user")) });
+      if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "That client account was not found. Staff accounts cannot be deleted here." });
+      const result = await deleteAccountData(client.id);
+      // If this client's file was open in the back office, close it.
+      if (Number(cookie.parse(ctx.req.headers.get("cookie") || "")[ACTING_COOKIE]) === client.id) ctx.resHeaders.append("set-cookie", actingCookie(ctx.req.headers, null));
+      log.info("office: client deleted", { staffId: ctx.user.id, clientId: client.id, rows: result.rows, files: result.files });
+      return { clientId: client.id, ...result };
     }),
 });
