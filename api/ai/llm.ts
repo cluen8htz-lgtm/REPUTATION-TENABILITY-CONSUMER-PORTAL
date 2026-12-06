@@ -7,13 +7,15 @@
  *     keeps working (rule engine, template letters) when AI is unavailable.
  *   - Source documents are sent to Claude natively (PDF document blocks and
  *     image blocks), never as a lossy `bytes.toString()` dump.
- *   - Structured extraction uses structured outputs validated by Zod.
+ *   - Structured extraction uses structured outputs validated by Zod. Schemas too large for structured outputs'
+ *     grammar (the AI agent's document reading) use extractJson: the JSON Schema goes in the system prompt and
+ *     the reply is validated by the same Zod schema, with one corrective retry.
  *   - Server-side refusal fallbacks are enabled; a refusal is surfaced as
  *     AiUnavailable rather than silently returning empty text.
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type * as z from "zod/v4";
+import * as z from "zod/v4";
 import { env } from "../lib/env";
 import { log } from "../lib/logger";
 
@@ -125,6 +127,63 @@ export async function extractStructured<S extends z.ZodType>(opts: {
     if (message.stop_reason === "refusal") throw new AiUnavailable("The AI declined this request.", "refused");
     if (message.parsed_output == null) throw new AiUnavailable("The AI response could not be parsed.", "invalid");
     return message.parsed_output as z.infer<S>;
+  } catch (error) {
+    const mapped = mapError(error);
+    log.warn("ai extraction failed", { reason: mapped.reason, error: error instanceof Error ? error.message : String(error) });
+    throw mapped;
+  }
+}
+
+/** Pulls the JSON object out of a model reply (tolerates code fences or a stray sentence) and validates it. */
+export function parseJsonReply<S extends z.ZodType>(text: string, schema: S): { ok: true; value: z.infer<S> } | { ok: false; problem: string } {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return { ok: false, problem: "The reply contained no JSON object." };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.slice(start, end + 1));
+  } catch (error) {
+    return { ok: false, problem: `The JSON did not parse: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return { ok: true, value: parsed.data };
+  return { ok: false, problem: parsed.error.issues.slice(0, 12).map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ") };
+}
+
+/**
+ * Like extractStructured, for schemas too large for structured outputs: the model replies with JSON that is
+ * validated against the Zod schema; one corrective retry if it doesn't match.
+ */
+export async function extractJson<S extends z.ZodType>(opts: {
+  schema: S;
+  system: string;
+  prompt: string;
+  attachments?: Attachment[];
+  effort?: Effort;
+}): Promise<z.infer<S>> {
+  const system = `${opts.system}
+
+Reply with exactly one JSON object and nothing else (no prose, no code fence). It must match this JSON Schema; use null where the schema allows it and a value is not printed:
+${JSON.stringify(z.toJSONSchema(opts.schema))}`;
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: [...toBlocks(opts.attachments ?? []), { type: "text", text: opts.prompt }] }];
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const message = await getClient().beta.messages.create({
+        model: env.anthropicModel,
+        max_tokens: 16000,
+        betas: BETAS,
+        fallbacks: "default",
+        output_config: { effort: opts.effort ?? "medium" },
+        system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+        messages,
+      });
+      const text = textOf(message);
+      const result = parseJsonReply(text, opts.schema);
+      if (result.ok) return result.value;
+      log.warn("ai json reply did not match", { attempt, problem: result.problem.slice(0, 500) });
+      messages.push({ role: "assistant", content: text || "{}" }, { role: "user", content: `That reply did not match the schema (${result.problem}). Reply again with the corrected JSON object only.` });
+    }
+    throw new AiUnavailable("The AI response could not be parsed.", "invalid");
   } catch (error) {
     const mapped = mapError(error);
     log.warn("ai extraction failed", { reason: mapped.reason, error: error instanceof Error ? error.message : String(error) });
