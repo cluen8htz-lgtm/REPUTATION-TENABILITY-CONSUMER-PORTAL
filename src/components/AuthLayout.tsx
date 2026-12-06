@@ -1,33 +1,87 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { NavLink } from "react-router";
-import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Car, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, ScanLine, TriangleAlert, UserRound, X } from "lucide-react";
+import { Navigate, NavLink, Outlet, useLocation } from "react-router";
+import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Car, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, TriangleAlert, UserRound, Users, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LOGIN_PATH } from "@/const";
+import { trpc } from "@/providers/trpc";
+import { useSelectClient } from "@/hooks/useSelectClient";
 import { AuthLayoutSkeleton } from "./AuthLayoutSkeleton";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette, type PaletteLink } from "./CommandPalette";
+import { EmptyState } from "./PortalComponents";
 
-const navigation = [
-  { to: "/portal", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/portal/intake", label: "My intake", icon: UserRound },
-  { to: "/portal/cases", label: "Court cases", icon: BriefcaseBusiness },
-  { to: "/portal/documents", label: "Documents", icon: FileText },
+type NavItem = PaletteLink & { end?: boolean };
+
+/** Client portal: only what the client fills in or uses themselves. */
+const CLIENT_NAV: NavItem[] = [
+  { to: "/portal/intake", label: "Client intake", icon: UserRound },
   { to: "/portal/calls", label: "Call log", icon: PhoneCall },
-  { to: "/portal/scanner", label: "Scanner", icon: ScanLine },
-  { to: "/portal/billing-error", label: "Billing error", icon: TriangleAlert },
-  { to: "/portal/audit", label: "Credit report audit", icon: FileSearch },
-  { to: "/portal/disputes", label: "Dispute Center", icon: Gavel },
-  { to: "/portal/caselaw", label: "Case-law bank", icon: Scale },
-  { to: "/portal/operator", label: "The Operator", icon: Bot },
-  { to: "/portal/templates", label: "Template revision", icon: FilePen },
-  { to: "/portal/output", label: "Output contract", icon: ShieldCheck },
-  { to: "/portal/repossession", label: "Repossession", icon: Car },
   { to: "/portal/learn", label: "Learn", icon: BookOpen },
-  { to: "/portal/workspace", label: "Workspace", icon: Library },
   { to: "/portal/account", label: "Account", icon: KeyRound },
 ];
 
-export default function AuthLayout({ children }: { children: ReactNode }) {
-  const { user, isLoading, logout } = useAuth({ redirectOnUnauthenticated: true, redirectPath: LOGIN_PATH });
+/** Back office: staff work on one client's file at a time. */
+const OFFICE_NAV: NavItem[] = [
+  { to: "/office", label: "Clients", icon: Users, end: true },
+  { to: "/office/overview", label: "Overview", icon: LayoutDashboard },
+  { to: "/office/intake", label: "Intake review", icon: ClipboardList },
+  { to: "/office/cases", label: "Court cases", icon: BriefcaseBusiness },
+  { to: "/office/documents", label: "Documents", icon: FileText },
+  { to: "/office/billing-error", label: "Billing error", icon: TriangleAlert },
+  { to: "/office/audit", label: "Credit report audit", icon: FileSearch },
+  { to: "/office/disputes", label: "Dispute Center", icon: Gavel },
+  { to: "/office/caselaw", label: "Case-law bank", icon: Scale },
+  { to: "/office/operator", label: "The Operator", icon: Bot },
+  { to: "/office/templates", label: "Template revision", icon: FilePen },
+  { to: "/office/output", label: "Output contract", icon: ShieldCheck },
+  { to: "/office/calls", label: "Call log", icon: PhoneCall },
+  { to: "/office/repossession", label: "Repossession", icon: Car },
+  { to: "/office/workspace", label: "Litigation Counsel workspace", icon: Library },
+  { to: "/office/learn", label: "Learn videos", icon: BookOpen },
+  { to: "/office/account", label: "Account", icon: KeyRound },
+];
+
+/** Client portal layout. Staff are sent to the same page in the back office. */
+export function ClientLayout() {
+  const auth = useAuth({ redirectOnUnauthenticated: true, redirectPath: LOGIN_PATH });
+  const location = useLocation();
+  if (auth.isLoading) return <AuthLayoutSkeleton />;
+  if (!auth.user) return null;
+  if (auth.user.role === "admin") return <Navigate to={location.pathname.replace(/^\/portal/, "/office") + location.search} replace />;
+  return <Shell label="CLIENT PORTAL" nav={CLIENT_NAV} auth={auth}><Outlet /></Shell>;
+}
+
+/** Back-office layout (staff only), with the client picker at the top. */
+export function OfficeLayout() {
+  const auth = useAuth({ redirectOnUnauthenticated: true, redirectPath: LOGIN_PATH });
+  if (auth.isLoading) return <AuthLayoutSkeleton />;
+  if (!auth.user) return null;
+  if (auth.user.role !== "admin") return <Navigate to="/portal/intake" replace />;
+  return <Shell label="BACK OFFICE" nav={OFFICE_NAV} auth={auth} picker={<ClientPicker />}><Outlet /></Shell>;
+}
+
+/** Wraps back-office pages that show one client's file. */
+export function RequireClient({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (!user?.officeClient) return <EmptyState title="Choose a client first" text="Pick a client at the top of the menu, or from the Clients page. This page then shows that client's file." link="/office" linkText="Go to Clients" />;
+  return <>{children}</>;
+}
+
+function ClientPicker() {
+  const { user } = useAuth();
+  const clients = trpc.office.clients.useQuery();
+  const select = useSelectClient();
+  const current = user?.officeClient?.id ?? "";
+  return <label className="office-picker">
+    <span>Client file</span>
+    <select value={current} disabled={select.isPending} onChange={(e) => select.mutate({ clientId: e.target.value ? Number(e.target.value) : null })}>
+      <option value="">— Choose a client —</option>
+      {(clients.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name || c.email || `Client ${c.id}`}</option>)}
+    </select>
+  </label>;
+}
+
+function Shell({ label, nav, auth, picker, children }: { label: string; nav: NavItem[]; auth: ReturnType<typeof useAuth>; picker?: ReactNode; children: ReactNode }) {
+  const { user, logout } = auth;
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -36,10 +90,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (isLoading) return <AuthLayoutSkeleton />;
   if (!user) return null;
-
-  const links = navigation;
+  const home = nav[0].to;
 
   return (
     <div className="workspace-shell">
@@ -48,10 +100,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <img src="/reputation-tenability-logo-600.webp" alt="" />
           <span>REPUTATION<br />TENABILITY</span>
         </NavLink>
+        <p className="workspace-label">{label}</p>
+        {picker}
         <button type="button" className="palette-hint" onClick={() => window.dispatchEvent(new Event("open-command-palette"))}><span>Search & jump</span><kbd>⌘K</kbd></button>
-        <nav aria-label="Client workspace">
-          {links.map((item) => <WorkspaceLink key={item.to} {...item} />)}
-          {user.role === "admin" && <NavLink to="/portal/admin" className={({ isActive }) => `workspace-link ${isActive ? "active" : ""}`}><UserRound />Staff review</NavLink>}
+        <nav aria-label={label}>
+          {nav.map((item) => <WorkspaceLink key={item.to} {...item} />)}
         </nav>
         <div className="workspace-account">
           <span className="account-avatar">{user.name?.charAt(0).toUpperCase() ?? "C"}</span>
@@ -61,26 +114,26 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <header className="workspace-mobile-header">
-        <NavLink to="/portal" className="workspace-brand"><img src="/reputation-tenability-logo-600.webp" alt="" /><span>REPUTATION TENABILITY</span></NavLink>
+        <NavLink to={home} className="workspace-brand"><img src="/reputation-tenability-logo-600.webp" alt="" /><span>REPUTATION TENABILITY</span></NavLink>
         <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu /></button>
       </header>
 
       {menuOpen && <button className="menu-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
       <div className={`mobile-menu ${menuOpen ? "open" : ""}`} aria-hidden={!menuOpen}>
-        <div className="mobile-menu-top"><strong>CLIENT WORKSPACE</strong><button type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X /></button></div>
-        <nav aria-label="Mobile client workspace">
-          {links.map((item) => <WorkspaceLink key={item.to} {...item} onSelect={() => setMenuOpen(false)} />)}
-          {user.role === "admin" && <NavLink to="/portal/admin" onClick={() => setMenuOpen(false)} className="workspace-link"><UserRound />Staff review</NavLink>}
+        <div className="mobile-menu-top"><strong>{label}</strong><button type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X /></button></div>
+        {picker}
+        <nav aria-label={`Mobile ${label.toLowerCase()}`}>
+          {nav.map((item) => <WorkspaceLink key={item.to} {...item} onSelect={() => setMenuOpen(false)} />)}
         </nav>
         <button type="button" className="mobile-signout" onClick={logout}><LogOut />Sign out</button>
       </div>
 
-      <CommandPalette isAdmin={user.role === "admin"} />
+      <CommandPalette pages={nav} />
       <main className="workspace-main" id="main">{children}</main>
     </div>
   );
 }
 
-function WorkspaceLink({ to, label, icon: Icon, end, onSelect }: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; onSelect?: () => void }) {
+function WorkspaceLink({ to, label, icon: Icon, end, onSelect }: NavItem & { onSelect?: () => void }) {
   return <NavLink to={to} end={end} onClick={onSelect} className={({ isActive }) => `workspace-link ${isActive ? "active" : ""}`}><Icon aria-hidden="true" /><span>{label}</span></NavLink>;
 }

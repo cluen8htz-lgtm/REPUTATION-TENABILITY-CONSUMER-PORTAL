@@ -214,7 +214,14 @@
 .workspace-brand { display: flex; align-items: center; gap: 12px; color: #e9e1d3; font-size: 10px; font-weight: 700; letter-spacing: .14em; line-height: 1.55; }
 .workspace-brand img { width: 43px; height: 43px; flex: 0 0 auto; object-fit: cover; }
 .workspace-sidebar > .workspace-brand { padding: 0 8px 30px; border-bottom: 1px solid #302a22; }
-.workspace-sidebar nav { display: flex; flex-direction: column; gap: 5px; margin-top: 33px; }
+.workspace-sidebar nav { display: flex; flex-direction: column; gap: 5px; margin-top: 18px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.workspace-label { margin: 18px 8px 0; color: var(--gold-light); font-size: 9px; font-weight: 700; letter-spacing: .16em; }
+.office-picker { display: flex; flex-direction: column; gap: 6px; margin: 14px 8px 0; color: #8c8478; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.workspace-sidebar .palette-hint { margin: 14px 8px 0; }
+.office-picker select { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid #3a3228; color: #e8e1d5; background: #171511; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.mobile-menu .office-picker { flex: none; margin: 16px 0 0; }
+.scan-category { display: flex; flex-direction: column; gap: 6px; max-width: 420px; margin: 0 0 18px; color: var(--muted-ink); font-size: 12px; }
+.admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .workspace-link { display: flex; align-items: center; gap: 13px; min-height: 45px; padding: 0 13px; position: relative; color: #928b81; font-size: 11px; transition: color .2s, background .2s; }
 .workspace-link svg { width: 17px; height: 17px; stroke-width: 1.5; }
 .workspace-link:hover { color: #e8dfd0; background: #171511; }
@@ -555,14 +562,14 @@ select { appearance: auto; }
   .workspace-mobile-header > button svg { width: 22px; }
   .workspace-main { margin-left: 0; padding: 38px 28px 65px; }
   .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 45; border: 0; background: rgba(0,0,0,.62); backdrop-filter: blur(3px); }
-  .mobile-menu { display: flex; flex-direction: column; width: min(330px, 88vw); position: fixed; inset: 0 0 0 auto; z-index: 50; padding: 24px; color: #e8e1d5; background: #0d0d0c; transform: translateX(102%); visibility: hidden; transition: transform .25s ease, visibility .25s; }
+  .mobile-menu { display: flex; flex-direction: column; width: min(330px, 88vw); height: 100dvh; position: fixed; inset: 0 0 0 auto; z-index: 50; padding: 24px; color: #e8e1d5; background: #0d0d0c; transform: translateX(102%); visibility: hidden; transition: transform .25s ease, visibility .25s; }
   .mobile-menu.open { transform: translateX(0); visibility: visible; }
   .mobile-menu-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 24px; border-bottom: 1px solid #302a22; color: var(--gold-light); font-size: 9px; letter-spacing: .16em; }
   .mobile-menu-top button { display: grid; place-items: center; width: 38px; height: 38px; border: 0; color: #ddd3c3; background: transparent; }
   .mobile-menu-top svg { width: 20px; }
-  .mobile-menu nav { display: flex; flex-direction: column; gap: 5px; margin-top: 25px; }
-  .mobile-signout { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 18px 10px 0; border: 0; border-top: 1px solid #302a22; color: #9e9588; background: transparent; font-size: 10px; }
-  .mobile-signout svg { width: 16px; }
+  .mobile-menu nav { display: flex; flex-direction: column; gap: 5px; margin-top: 25px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .mobile-signout { display: flex; flex: none; align-items: center; gap: 10px; margin-top: 12px; padding: 16px 10px calc(4px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid #302a22; color: #ddd3c3; background: transparent; font-size: 14px; }
+  .mobile-signout svg { width: 18px; }
   .dashboard-grid { grid-template-columns: 1fr; }
   .form-section { grid-template-columns: 160px 1fr; gap: 25px; }
   .form-consent, .check-consent { padding-left: 185px; }

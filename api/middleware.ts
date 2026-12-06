@@ -47,16 +47,20 @@ function requireRole(role: string) {
   return t.middleware(async (opts) => {
     const { ctx, next } = opts;
 
-    if (!ctx.user || ctx.user.role !== role) {
+    // Role checks use the real signed-in user, never the client picked in the back office.
+    const self = ctx.staff ?? ctx.user;
+    if (!self || self.role !== role) {
       throw new TRPCError({
         code: "FORBIDDEN",
         message: ErrorMessages.insufficientRole,
       });
     }
 
-    return next({ ctx: { ...ctx, user: ctx.user } });
+    return next({ ctx: { ...ctx, user: self } });
   });
 }
 
 export const authedQuery = t.procedure.use(requireAuth);
+/** The signed-in person themselves (staff stay staff even with a client picked): account settings, sign-out. */
+export const selfQuery = authedQuery.use(t.middleware(({ ctx, next }) => next({ ctx: { ...ctx, user: ctx.staff ?? ctx.user! } })));
 export const adminQuery = authedQuery.use(requireRole("admin"));

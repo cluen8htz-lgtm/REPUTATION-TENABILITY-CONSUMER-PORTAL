@@ -12,6 +12,7 @@ import path from "node:path";
 import type { Context, Hono } from "hono";
 import type { HttpBindings } from "@hono/node-server";
 import { authenticateRequest } from "./kimi/auth";
+import { resolveActing } from "./lib/acting";
 
 type App = Hono<{ Bindings: HttpBindings }>;
 
@@ -31,7 +32,8 @@ export function loadWorkspace(dir = DIR): WorkspaceDoc {
 
 async function signedIn(c: Context) {
   try {
-    return (await authenticateRequest(c.req.raw.headers)) ?? null;
+    const user = await authenticateRequest(c.req.raw.headers);
+    return user ? (await resolveActing(user, c.req.raw.headers)).user : null;
   } catch {
     return null;
   }

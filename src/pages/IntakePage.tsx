@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Check, Save } from "lucide-react";
-import { useNavigate } from "react-router";
-import { SERVICE_AREAS, SERVICE_INTERESTS } from "@contracts/portal";
+import { Link, useSearchParams } from "react-router";
+import { DOCUMENT_CATEGORIES, SERVICE_AREAS, SERVICE_INTERESTS } from "@contracts/portal";
 import { trpc } from "@/providers/trpc";
 import { LoadingPanel, PageTitle } from "@/components/PortalComponents";
 import { Tabs } from "@/components/ModuleKit";
 import { IntakeModule, type IntakeTab } from "@/components/IntakeModule";
+import { Scanner } from "@/components/scanner/Scanner";
+import { fileToBase64 } from "@/lib/files";
 
 type IntakeProfile = {
   phone: string | null;
@@ -18,31 +20,73 @@ type IntakeProfile = {
 
 type ContactPreference = "Email" | "Phone" | "Text" | "Secure message";
 
-type Tab = "contact" | IntakeTab;
+type Tab = "contact" | "scan" | IntakeTab;
 
-/** My intake: the contact form plus the workspace Intake module (questionnaire, extraction sheets, timeline, routing). */
-export default function IntakePage() {
+/**
+ * Client intake. Clients see their contact details, the case questionnaire and the document scanner (scans are filed
+ * to their record for staff). In the back office (`office`), staff also see the extraction sheets, master timeline
+ * and routing for the selected client.
+ */
+export default function IntakePage({ office = false }: { office?: boolean }) {
   const { data, isLoading, error } = trpc.portal.dashboard.useQuery();
   const intake = trpc.intake.load.useQuery();
-  const [tab, setTab] = useState<Tab>("contact");
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get("tab") as Tab | null) ?? "contact";
+  const setTab = (next: Tab) => setParams(next === "contact" ? {} : { tab: next }, { replace: true });
   if (isLoading) return <LoadingPanel />;
-  if (error) return <div className="error-panel">Your intake could not be loaded. Refresh the page or contact support.</div>;
+  if (error) return <div className="error-panel">The intake could not be loaded. Refresh the page or contact support.</div>;
   const i = intake.data;
+  const tabs: Array<{ value: Tab; label: string; count?: number }> = [
+    { value: "contact", label: "Contact" },
+    { value: "questionnaire", label: "Case questionnaire" },
+    { value: "scan", label: "Scan documents" },
+    ...(office ? [
+      { value: "sheets" as const, label: "Extraction sheets", count: i?.sheets.length },
+      { value: "timeline" as const, label: "Master timeline", count: i?.timeline.length },
+      { value: "routing" as const, label: "Routing", count: i ? i.routes.filter((r) => r.urgent).length || undefined : undefined },
+    ] : []),
+  ];
+  const shown: Tab = tabs.some((t) => t.value === tab) ? tab : "contact";
   return <>
-    <PageTitle eyebrow="SECURE INTAKE · STAGE 01" title="Tell us what brings you here." description="Start with your contact details, then the case questionnaire. Make an extraction sheet for each document; the master timeline and routing build themselves. Do not enter a full Social Security number." />
-    <Tabs<Tab> value={tab} onChange={setTab} tabs={[
-      { value: "contact", label: "Contact" },
-      { value: "questionnaire", label: "Case questionnaire" },
-      { value: "sheets", label: "Extraction sheets", count: i?.sheets.length },
-      { value: "timeline", label: "Master timeline", count: i?.timeline.length },
-      { value: "routing", label: "Routing", count: i ? i.routes.filter((r) => r.urgent).length || undefined : undefined },
-    ]} />
-    {tab === "contact" ? <IntakeForm profile={data?.profile} /> : <IntakeModule tab={tab} />}
+    {office
+      ? <PageTitle eyebrow="BACK OFFICE · INTAKE REVIEW" title="Intake review" description="The client's contact details, questionnaire and scanned documents, plus the extraction sheets, master timeline and routing built from them." />
+      : <PageTitle eyebrow="CLIENT INTAKE" title="Tell us what brings you here." description="Start with your contact details, then the case questionnaire. Scan or upload your papers under Scan documents; they go straight to your file for staff review. Do not enter a full Social Security number." />}
+    <Tabs<Tab> value={shown} onChange={setTab} tabs={tabs} />
+    {shown === "contact" ? <IntakeForm profile={data?.profile} />
+      : shown === "scan" ? <ScanToFile office={office} />
+      : <IntakeModule tab={shown} />}
   </>;
 }
 
+/** The scanner, filing each finished scan to the client's documents for staff review. */
+function ScanToFile({ office }: { office: boolean }) {
+  const utils = trpc.useUtils();
+  const [category, setCategory] = useState<string>("other");
+  const [message, setMessage] = useState("");
+  const upload = trpc.portal.uploadDocument.useMutation({
+    onSuccess: async () => {
+      await Promise.all([utils.portal.listDocuments.invalidate(), utils.portal.dashboard.invalidate()]);
+      setMessage(office ? "Scan filed to this client's documents." : "Scan sent to your file. Staff will review it.");
+    },
+    onError: (e) => setMessage(e.message),
+  });
+  async function file(scan: File) {
+    setMessage("Sending…");
+    try {
+      upload.mutate({ name: scan.name, contentBase64: await fileToBase64(scan), contentType: scan.type || "application/pdf", category });
+    } catch {
+      setMessage("The scan could not be read. Try again.");
+    }
+  }
+  return <section className="scanner-panel">
+    <label className="scan-category">What is this document?<select value={category} onChange={(e) => setCategory(e.target.value)}>{DOCUMENT_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+    {message && <p className="form-message" role="status">{message}</p>}
+    <Scanner useLabel={upload.isPending ? "Sending…" : office ? "File to this client" : "Send to my file"} onUse={(f) => { void file(f); }} onError={setMessage} />
+    {!office && <p className="scanner-footnote">On Android, the <Link to="/app">RT Scanner app</Link> does the same on your phone.</p>}
+  </section>;
+}
+
 function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
-  const navigate = useNavigate();
   const utils = trpc.useUtils();
   const [form, setForm] = useState(() => ({
     phone: profile?.phone ?? "",
@@ -56,8 +100,7 @@ function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
   const saveIntake = trpc.portal.saveIntake.useMutation({
     onSuccess: async (_, variables) => {
       await utils.portal.dashboard.invalidate();
-      if (variables.intakeCompleted) navigate("/portal");
-      else setMessage("Draft saved securely. Return whenever you are ready.");
+      setMessage(variables.intakeCompleted ? "Intake submitted. Next: answer the case questionnaire and scan your documents." : "Draft saved securely. Return whenever you are ready.");
     },
     onError: (error) => setMessage(error.message),
   });

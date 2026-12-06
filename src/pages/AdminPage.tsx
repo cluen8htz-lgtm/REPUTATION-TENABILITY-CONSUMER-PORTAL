@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { BookPlus, Check, Download, FileCheck2, KeyRound, Play, UserPlus, Users, Video } from "lucide-react";
+import { useNavigate } from "react-router";
+import { BookPlus, Check, Download, FileCheck2, FolderOpen, KeyRound, Play, UserPlus, Users, Video } from "lucide-react";
+import { useSelectClient } from "@/hooks/useSelectClient";
 import { useAuth } from "@/hooks/useAuth";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle, StatusBadge } from "@/components/PortalComponents";
@@ -10,9 +12,12 @@ type AdminTab = "documents" | "videos" | "cases" | "clients";
 
 export default function AdminPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const selectClient = useSelectClient();
+  const openFile = (clientId: number) => selectClient.mutate({ clientId }, { onSuccess: () => navigate("/office/overview") });
   const utils = trpc.useUtils();
   const overview = trpc.portal.adminOverview.useQuery(undefined, { enabled: user?.role === "admin" });
-  const [tab, setTab] = useState<AdminTab>("documents");
+  const [tab, setTab] = useState<AdminTab>("clients");
   const [docFilter, setDocFilter] = useState("pending");
   const [summaries, setSummaries] = useState<Record<number, string>>({});
   const [video, setVideo] = useState(blankVideo);
@@ -69,16 +74,16 @@ export default function AdminPage() {
   }
 
   return <>
-    <PageTitle eyebrow="AUTHORIZED STAFF ONLY" title="Review the source. Clarify the record." description="Open original uploads, write factual client-facing summaries, and publish educational resources. Review does not establish legal conclusions or guarantee an outcome." />
+    <PageTitle eyebrow="BACK OFFICE · AUTHORIZED STAFF ONLY" title="Clients" description="Open a client's file to work on their overview, intake, cases, documents, billing errors, credit report audit and disputes. Review uploads, write factual client-facing summaries, and publish educational videos. Review does not establish legal conclusions or guarantee an outcome." />
 
     <section className="admin-metrics" aria-label="Staff overview"><div><span>PENDING REVIEW</span><strong>{pendingCount}</strong></div><div><span>CLIENT ACCOUNTS</span><strong>{data.clients.length}</strong></div><div><span>CASE RECORDS</span><strong>{data.cases.length}</strong></div><div><span>VIDEO CLASSES</span><strong>{data.videos.length}</strong></div></section>
     {message && <p className="form-message" role="status">{message}</p>}
 
     <div className="admin-tabs" role="tablist" aria-label="Staff records">
+      <button role="tab" aria-selected={tab === "clients"} className={tab === "clients" ? "active" : ""} onClick={() => setTab("clients")}><Users />Clients</button>
       <button role="tab" aria-selected={tab === "documents"} className={tab === "documents" ? "active" : ""} onClick={() => setTab("documents")}><FileCheck2 />Documents</button>
       <button role="tab" aria-selected={tab === "videos"} className={tab === "videos" ? "active" : ""} onClick={() => setTab("videos")}><Video />Video classes</button>
       <button role="tab" aria-selected={tab === "cases"} className={tab === "cases" ? "active" : ""} onClick={() => setTab("cases")}><BookPlus />Cases</button>
-      <button role="tab" aria-selected={tab === "clients"} className={tab === "clients" ? "active" : ""} onClick={() => setTab("clients")}><Users />Clients</button>
     </div>
 
     {tab === "documents" && <section className="admin-section">
@@ -104,6 +109,6 @@ export default function AdminPage() {
         <button className="gold-button" disabled={inviteClient.isPending}><UserPlus />{inviteClient.isPending ? "Creating…" : "Create account"}</button>
       </form>
       {issued && <div className="temp-password" role="status"><p><strong>Temporary password for {issued.email}</strong> — shown once. Share it securely (phone or in person, not in the same email as the sign-in link). Ask the client to change it under Account after signing in.</p><code>{issued.temporaryPassword}</code><button type="button" className="outline-button" onClick={() => navigator.clipboard.writeText(issued.temporaryPassword)}>Copy</button><button type="button" className="text-switch" onClick={() => setIssued(null)}>Done</button></div>}
-      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Email</th><th>Role</th><th>Joined</th><th>Last sign-in</th><th></th></tr></thead><tbody>{data.clients.map((client) => <tr key={client.id}><td><strong>{client.name || "Unnamed client"}</strong></td><td>{client.email || "Not provided"}</td><td>{client.role}</td><td>{formatDate(client.createdAt)}</td><td>{formatDate(client.lastSignInAt)}</td><td><button type="button" className="outline-button" disabled={resetPassword.isPending} onClick={() => { if (confirm(`Issue a new temporary password for ${client.email ?? client.name}? Their current password stops working.`)) resetPassword.mutate({ userId: client.id }); }}><KeyRound />Reset password</button></td></tr>)}</tbody></table></div></section>}
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Email</th><th>Role</th><th>Joined</th><th>Last sign-in</th><th></th></tr></thead><tbody>{data.clients.map((client) => <tr key={client.id}><td><strong>{client.name || "Unnamed client"}</strong></td><td>{client.email || "Not provided"}</td><td>{client.role}</td><td>{formatDate(client.createdAt)}</td><td>{formatDate(client.lastSignInAt)}</td><td className="admin-actions">{client.role === "user" && <button type="button" className="gold-button" disabled={selectClient.isPending} onClick={() => openFile(client.id)}><FolderOpen />Open file</button>}<button type="button" className="outline-button" disabled={resetPassword.isPending} onClick={() => { if (confirm(`Issue a new temporary password for ${client.email ?? client.name}? Their current password stops working.`)) resetPassword.mutate({ userId: client.id }); }}><KeyRound />Reset password</button></td></tr>)}</tbody></table></div></section>}
   </>;
 }
