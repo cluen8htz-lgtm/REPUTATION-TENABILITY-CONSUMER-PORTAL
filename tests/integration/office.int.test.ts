@@ -87,4 +87,23 @@ describe.skipIf(!run)("back office client picker (integration)", () => {
     await api.auth.logout();
     expect(ctx.resHeaders.get("set-cookie")).toMatch(/rt_office_client=;/);
   });
+
+  it("New client creates the client's own account and file and opens it", async () => {
+    const { api, ctx } = await caller(staffCookie);
+    const email = `newclient-${stamp}@example.test`;
+    const r = await api.office.newClient({ fullName: "New Client Test", email, phone: "305-555-0101", state: "FL", county: "Miami-Dade" });
+    expect(r.temporaryPassword.length).toBeGreaterThan(8);
+    expect(ctx.resHeaders.get("set-cookie")).toMatch(new RegExp(`rt_office_client=${r.clientId};`));
+    const u = await db.query.users.findFirst({ where: eq(schema.users.id, r.clientId) });
+    expect(u).toMatchObject({ role: "user", email, name: "New Client Test" });
+    const p = await db.query.clientProfiles.findFirst({ where: eq(schema.clientProfiles.userId, r.clientId) });
+    expect(p).toMatchObject({ fullName: "New Client Test", state: "FL", county: "Miami-Dade", address: null });
+    await expect(api.office.newClient({ fullName: "Again", email, state: "FL", county: "Miami-Dade" })).rejects.toThrow(/already exists/);
+    // Staff can send the file to the agent with just name and service area.
+    const opened = await caller(`${staffCookie}; rt_office_client=${r.clientId}`);
+    expect(await opened.api.agent.submit()).toMatchObject({ unread: 0 });
+    const client = await caller(clientCookie);
+    await expect(client.api.office.newClient({ fullName: "Nope", email: `x-${email}`, state: "FL", county: "Miami-Dade" })).rejects.toThrow();
+    await (await import("../../api/account-delete")).deleteAccountData(r.clientId);
+  });
 });

@@ -7,6 +7,7 @@ import Signup from "@/pages/Signup";
 import NotFound from "@/pages/NotFound";
 import DashboardPage from "@/pages/DashboardPage";
 import IntakePage from "@/pages/IntakePage";
+import NewClientPage from "./pages/NewClientPage";
 import CasesPage from "@/pages/CasesPage";
 import DocumentsPage from "@/pages/DocumentsPage";
 import CallsPage from "@/pages/CallsPage";
@@ -50,6 +51,7 @@ export default function App() {
       <Route index element={<AdminPage />} />
       <Route path="overview" element={file(<DashboardPage />)} />
       <Route path="agent" element={file(<AgentPage />)} />
+      <Route path="new" element={<NewClientPage />} />
       <Route path="intake" element={file(<IntakePage office />)} />
       <Route path="cases" element={file(<CasesPage />)} />
       <Route path="documents" element={file(<DocumentsPage />)} />

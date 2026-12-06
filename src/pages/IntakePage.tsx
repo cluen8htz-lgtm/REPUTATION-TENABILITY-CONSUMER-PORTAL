@@ -67,7 +67,7 @@ export default function IntakePage({ office = false }: { office?: boolean }) {
       : shown === "upload" ? <UploadToFile office={office} sentAt={office ? 0 : sentAt} sent={office ? 0 : sent} />
       : shown === "scan" ? <ScanToFile office={office} />
       : <IntakeModule tab={shown} />}
-    {!office && <SubmitPanel profile={data?.profile} documents={fresh.length} sent={sent} />}
+    <SubmitPanel profile={data?.profile} documents={fresh.length} sent={sent} office={office} />
   </>;
 }
 
@@ -118,27 +118,29 @@ function UploadToFile({ office, sentAt, sent }: { office: boolean; sentAt: numbe
 }
 
 /** Client only: checks the file is ready and sends it to the back office and the AI agent. */
-function SubmitPanel({ profile, documents, sent }: { profile?: IntakeProfile | null; documents: number; sent: number }) {
+function SubmitPanel({ profile, documents, sent, office }: { profile?: IntakeProfile | null; documents: number; sent: number; office: boolean }) {
   const utils = trpc.useUtils();
   const [message, setMessage] = useState("");
   const submit = trpc.agent.submit.useMutation({
     onSuccess: async (r) => {
       await utils.portal.dashboard.invalidate();
+      if (office) { setMessage(r.agent ? `Sent. The AI agent is reading ${r.unread} new document${r.unread === 1 ? "" : "s"}; open AI agent to follow it.` : r.unread ? "Marked as submitted. The AI agent is not set up on this server." : "Marked as submitted. No new documents to read."); return; }
       setMessage(r.unread ? `Submitted. Our back office received your file and ${r.unread} new document${r.unread === 1 ? " is" : "s are"} being reviewed. You can add more documents and submit again.` : "Submitted. Our back office received your file. You can add documents and submit again.");
     },
     onError: (e) => setMessage(e.message),
   });
-  const contactDone = Boolean(profile?.fullName && profile.email && profile.phone && profile.address && profile.state && profile.county);
-  return <section className="submit-panel" aria-label="Submit your intake">
-    <h2>Submit to our back office</h2>
+  // Staff can send a file with just the name and service area; clients fill in every contact detail.
+  const contactDone = office ? Boolean(profile?.fullName && profile.state && profile.county) : Boolean(profile?.fullName && profile.email && profile.phone && profile.address && profile.state && profile.county);
+  return <section className="submit-panel" aria-label={office ? "Send to the AI agent" : "Submit your intake"}>
+    <h2>{office ? "Send to the AI agent" : "Submit to our back office"}</h2>
     <ul>
       <li className={contactDone ? "done" : ""}>{contactDone ? <Check /> : <CircleAlert />}Contact details: {contactDone ? "saved" : "fill in and save name, email, phone, address, state and county"}</li>
       <li className={documents || sent ? "done" : ""}>{documents || sent ? <Check /> : <CircleAlert />}Documents: {documents ? `${documents} new, ready to send` : sent ? `${sent} already sent (add more if you have them)` : "none yet (upload or scan them)"}</li>
     </ul>
     {profile?.submittedAt && <p className="muted-copy">Last submitted {formatDate(profile.submittedAt)}.</p>}
     {message && <p className="form-message" role="status">{message}</p>}
-    <button type="button" className="gold-button" disabled={submit.isPending || !contactDone} onClick={() => { setMessage(""); submit.mutate(); }}><Send />{submit.isPending ? "Submitting…" : profile?.submittedAt ? "Submit again" : "Submit"}</button>
-    <p className="submit-note">Reputation Tenability is not a law firm. Submitting does not create an attorney-client relationship or guarantee any outcome. Staff review everything, including any AI-assisted summaries.</p>
+    <button type="button" className="gold-button" disabled={submit.isPending || !contactDone} onClick={() => { setMessage(""); submit.mutate(); }}><Send />{submit.isPending ? "Sending…" : office ? "Send to the AI agent" : profile?.submittedAt ? "Submit again" : "Submit"}</button>
+    {!office && <p className="submit-note">Reputation Tenability is not a law firm. Submitting does not create an attorney-client relationship or guarantee any outcome. Staff review everything, including any AI-assisted summaries.</p>}
   </section>;
 }
 
