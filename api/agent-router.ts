@@ -22,7 +22,7 @@ import { getDb } from "./queries/connection";
 import { authedQuery, createRouter, officeQuery } from "./middleware";
 import { blob } from "./lib/blob";
 import { log } from "./lib/logger";
-import { AiUnavailable, aiConfigured, extractStructured, type Attachment } from "./ai/llm";
+import { AiUnavailable, aiConfigured, extractJson, type Attachment } from "./ai/llm";
 import { EventInput, addEvent, saveSheet } from "./intake-router";
 import { IdentitySchema, TradelineSchema, loadAudit, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, addServiceEntry, listServiceRegister } from "./fcba/service";
@@ -163,7 +163,7 @@ export function proposalsFrom(reading: DocumentReading, fileName: string) {
 }
 
 const defaultReader: Reader = ({ prompt, system, attachment }) =>
-  extractStructured({ schema: DocumentReading, system, prompt, attachments: [attachment], effort: "medium" });
+  extractJson({ schema: DocumentReading, system, prompt, attachments: [attachment], effort: "medium" });
 
 async function unreadDocuments(userId: number) {
   const db = getDb();
