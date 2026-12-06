@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { BookPlus, Check, Download, FileCheck2, FolderOpen, KeyRound, Play, Trash2, UserPlus, Users, Video } from "lucide-react";
 import { useSelectClient } from "@/hooks/useSelectClient";
 import { useAuth } from "@/hooks/useAuth";
@@ -107,7 +107,7 @@ export default function AdminPage() {
 
     {tab === "cases" && <section className="admin-section"><div className="admin-section-heading"><div><h2>Client-entered case records</h2><p>Dates and allegations are client-supplied until independently reviewed.</p></div></div>{data.cases.length === 0 ? <EmptyState title="No case records" text="Client-entered court records will appear here." /> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Case</th><th>Court / number</th><th>Date to verify</th><th>Status</th></tr></thead><tbody>{data.cases.map((item) => <tr key={item.id}><td>{clientsById.get(item.userId)?.name || `Client #${item.userId}`}</td><td><strong>{item.title}</strong><small>{item.plaintiff} v. {item.defendant}</small></td><td>{item.court || "Not entered"}<small>{item.caseNumber || "No case number"}</small></td><td>{formatDate(item.nextDeadline)}<small>{item.deadlineLabel || "Unverified entry"}</small></td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></table></div>}</section>}
 
-    {tab === "clients" && <section className="admin-section"><div className="admin-section-heading"><div><h2>Client accounts</h2><p>Authorized staff access only. Do not export or reuse client information for unsolicited marketing.</p></div></div><form className="invite-form" onSubmit={(event) => { event.preventDefault(); inviteClient.mutate(invite); }}>
+    {tab === "clients" && <section className="admin-section"><div className="admin-section-heading"><div><h2>Client accounts</h2><p>Authorized staff access only. Do not export or reuse client information for unsolicited marketing.</p></div><Link className="gold-button" to="/office/new"><UserPlus />New client</Link></div><form className="invite-form" onSubmit={(event) => { event.preventDefault(); inviteClient.mutate(invite); }}>
         <label>Client name<input required minLength={2} value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} /></label>
         <label>Email<input required type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} /></label>
         <label>Access<select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value as "user" | "admin" })}><option value="user">Client</option><option value="admin">Staff</option></select></label>

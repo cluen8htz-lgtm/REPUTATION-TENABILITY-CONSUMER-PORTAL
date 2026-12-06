@@ -1,12 +1,16 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
-import { users } from "@db/schema";
+import { clientProfiles, users } from "@db/schema";
+import { SERVICE_INTERESTS } from "@contracts/portal";
 import { getDb } from "./queries/connection";
 import { createRouter, adminQuery } from "./middleware";
 import { actingCookie } from "./lib/acting";
 import { log } from "./lib/logger";
 import { orphanRecords } from "./account-delete";
+import { generateTemporaryPassword, hashPassword } from "./lib/password";
+import { findUserByUnionId } from "./queries/users";
+import { assertServiceArea } from "./portal-router";
 
 /** Back office: staff pick the client whose file they are working on. */
 export const officeRouter = createRouter({
@@ -36,4 +40,35 @@ export const officeRouter = createRouter({
     log.info("office: orphaned records deleted", { staffId: ctx.user.id, total: result.total, files: result.files, tables: result.tables.map((t) => `${t.table}:${t.rows}`).join(",") });
     return result;
   }),
+
+  /**
+   * New client: creates the client's own account (with a temporary password staff can hand them) and intake file,
+   * then opens that file in the back office so staff can upload documents and send them to the AI agent.
+   */
+  newClient: adminQuery
+    .input(z.object({
+      fullName: z.string().trim().min(2).max(160),
+      email: z.string().trim().toLowerCase().email().max(320),
+      phone: z.string().trim().max(40).optional(),
+      address: z.string().trim().max(300).optional(),
+      state: z.enum(["FL", "CA"]),
+      county: z.string().min(2).max(80),
+      serviceInterest: z.string().min(2).max(80).default(SERVICE_INTERESTS[0]),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      assertServiceArea(input.state, input.county);
+      const unionId = `local:${input.email}`;
+      if (await findUserByUnionId(unionId)) throw new TRPCError({ code: "CONFLICT", message: "An account with that email already exists. Pick that client from the list instead." });
+      const temporaryPassword = generateTemporaryPassword();
+      const db = getDb();
+      await db.insert(users).values({ unionId, name: input.fullName, email: input.email, role: "user", passwordHash: await hashPassword(temporaryPassword) });
+      const client = (await findUserByUnionId(unionId))!;
+      await db.insert(clientProfiles).values({
+        userId: client.id, fullName: input.fullName, email: input.email, phone: input.phone || null, address: input.address || null,
+        state: input.state, county: input.county, serviceInterest: input.serviceInterest, contactPreference: "Phone",
+      });
+      ctx.resHeaders.append("set-cookie", actingCookie(ctx.req.headers, client.id));
+      log.info("office: new client created", { staffId: ctx.user.id, clientId: client.id });
+      return { clientId: client.id, email: input.email, temporaryPassword };
+    }),
 });

@@ -401,7 +401,8 @@ export const agentRouter = createRouter({
   submit: authedQuery.mutation(async ({ ctx }) => {
     const db = getDb();
     const profile = await db.query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, ctx.user.id) });
-    const missing = missingContact(profile);
+    // Staff sending a file on a client's behalf need only the name and service area.
+    const missing = missingContact(profile).filter((m) => !ctx.staff || ["full name", "state", "county"].includes(m));
     if (missing.length) throw new TRPCError({ code: "BAD_REQUEST", message: `Before you submit, fill in and save your ${missing.join(", ")} on the Contact tab.` });
     await db.update(clientProfiles).set({ intakeCompleted: true, submittedAt: new Date() }).where(eq(clientProfiles.userId, ctx.user.id));
     const unread = (await unreadDocuments(ctx.user.id)).length;
