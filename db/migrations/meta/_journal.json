@@ -85,6 +85,13 @@
       "when": 1796522663823,
       "tag": "0011_template_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1796560525751,
+      "tag": "0012_agent_proposals",
+      "breakpoints": true
     }
   ]
 }

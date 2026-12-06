@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
-import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Car, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, TriangleAlert, UserRound, Users, X } from "lucide-react";
+import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Car, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, TriangleAlert, UserRound, Sparkles, Users, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LOGIN_PATH } from "@/const";
 import { trpc } from "@/providers/trpc";
@@ -23,6 +23,7 @@ const CLIENT_NAV: NavItem[] = [
 const OFFICE_NAV: NavItem[] = [
   { to: "/office", label: "Clients", icon: Users, end: true },
   { to: "/office/overview", label: "Overview", icon: LayoutDashboard },
+  { to: "/office/agent", label: "AI agent", icon: Sparkles },
   { to: "/office/intake", label: "Intake review", icon: ClipboardList },
   { to: "/office/cases", label: "Court cases", icon: BriefcaseBusiness },
   { to: "/office/documents", label: "Documents", icon: FileText },

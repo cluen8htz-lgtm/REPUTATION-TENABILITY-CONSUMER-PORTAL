@@ -543,3 +543,22 @@ export type RepoCase = typeof repoCases.$inferSelect;
 export type RepoDocument = typeof repoDocuments.$inferSelect;
 export type RepoViolation = typeof repoViolations.$inferSelect;
 export type RepoDraft = typeof repoDrafts.$inferSelect;
+
+/**
+ * Back-office AI agent: entries the agent drafted from a client's documents and intake. Nothing reaches a module
+ * until staff accept it; "note" rows record that a document was read (and what it appears to be).
+ */
+export const agentProposals = mysqlTable("agentProposals", {
+  id: serial("id").primaryKey(),
+  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+  documentId: bigint("documentId", { mode: "number", unsigned: true }),
+  kind: mysqlEnum("kind", ["note", "sheet", "case", "tradeline", "event"]).notNull(),
+  summary: varchar("summary", { length: 600 }).notNull(),
+  payload: text("payload").notNull(),
+  status: mysqlEnum("status", ["proposed", "accepted", "rejected", "info"]).default("proposed").notNull(),
+  error: varchar("error", { length: 500 }),
+  decidedBy: bigint("decidedBy", { mode: "number", unsigned: true }),
+  decidedAt: timestamp("decidedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type AgentProposal = typeof agentProposals.$inferSelect;
