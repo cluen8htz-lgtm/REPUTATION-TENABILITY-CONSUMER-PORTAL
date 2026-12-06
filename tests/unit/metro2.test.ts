@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  audit, bureauLetters, defectTable, escalation, fieldVerdicts, isNegative, monthIndex, noticeDemandLetters, parsePaymentHistory,
+  audit, bureauLetters, defectTable, dofdSchedule, dofdScheduleText, escalation, fieldVerdicts, isNegative, monthIndex, noticeDemandLetters, parsePaymentHistory,
   qualityChecks, runFlags, statusCode, type Identity, type Tradeline,
 } from "../../contracts/metro2";
 
 const base = (t: Partial<Tradeline> & Pick<Tradeline, "id" | "bureau" | "furnisher" | "accountRoot">): Tradeline => ({ role: "original_creditor", ...t });
 
-// Modeled on the SOP's CAMPBELL case study.
+// Modeled on the SOP's worked example (fictional identifiers).
 const dadeExp = base({ id: 1, bureau: "experian", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "30 days past due", paymentHistory: "2024-01:OK, 2024-02:OK, 2024-03:30, 2024-04:30", dofd: "2024-02-05", currentBalance: 800, excerpt: "30 days past due Mar 2024" , ecoa: "1" });
 const dadeEfx = base({ id: 2, bureau: "equifax", furnisher: "Dade County FCU", accountRoot: "0815", accountStatus: "150 days past due", paymentHistory: "2024-01:150, 2024-02:OK", dofd: "2024-02-05", currentBalance: 800, ecoa: "1" });
 const creditOne = base({ id: 3, bureau: "experian", furnisher: "Credit One Bank", accountRoot: "4796", accountStatus: "Pays as agreed", paymentHistory: "2023-06:OK, 2023-07:OK, 2023-08:OK", currentBalance: 0, ecoa: "3 Authorized user" });
@@ -78,9 +78,9 @@ describe("field verdicts (Phase 4)", () => {
 
 describe("12-flag matrix (Phase 3)", () => {
   const ids: Identity[] = [
-    { bureau: "consumer", names: "Dominique L Campbell", ssnLast4: "7531" },
-    { bureau: "experian", names: "Dominique L Campbell; DOPMINIQUE L CAMBELL", ssnLast4: "8531", addresses: "MIAMIMIAMI FL 33179" },
-    { bureau: "equifax", names: "Dominique L Campbell", ssnLast4: "7531" },
+    { bureau: "consumer", names: "Jordan L Rivers", ssnLast4: "2468" },
+    { bureau: "experian", names: "Jordan L Rivers; JORDAM L RIVRES", ssnLast4: "1357", addresses: "TAMPATAMPA FL 33601" },
+    { bureau: "equifax", names: "Jordan L Rivers", ssnLast4: "2468" },
   ];
   const flags = runFlags([dadeExp, dadeEfx, creditOne, lvnv, jefferson, capOne], ids);
   const has = (n: number, item?: RegExp) => flags.some((f) => f.flag === n && (!item || item.test(f.item)));
@@ -106,9 +106,9 @@ describe("12-flag matrix (Phase 3)", () => {
     expect(f.defect).toContain('"3 Authorized user"');
     expect(f.defect).toContain('"1 Individual"');
     const id = flags.find((x) => x.flag === 12)!;
-    expect(id.defect).toContain('SSN last 4 "8531"');
-    expect(id.defect).toContain('"DOPMINIQUE L CAMBELL"');
-    expect(id.defect).toContain('"MIAMIMIAMI FL 33179"');
+    expect(id.defect).toContain('SSN last 4 "1357"');
+    expect(id.defect).toContain('"JORDAM L RIVRES"');
+    expect(id.defect).toContain('"TAMPATAMPA FL 33601"');
   });
 
   it("flags stale dispute codes 45+ days after the dispute", () => {
@@ -121,7 +121,7 @@ describe("12-flag matrix (Phase 3)", () => {
 describe("letters and checklists (Phases 5–8)", () => {
   const lines = [dadeExp, dadeEfx, lvnv];
   const findings = runFlags(lines);
-  const consumer = { name: "Dominique Campbell", address: "1 Main St, Miami, FL 33179", ssnLast4: "7531" };
+  const consumer = { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601", ssnLast4: "2468" };
 
   it("writes one furnisher dispute per furnisher per negative tradeline, with all four blocks", () => {
     const letters = noticeDemandLetters(lines, findings, consumer, "2026-12-05");
@@ -129,7 +129,7 @@ describe("letters and checklists (Phases 5–8)", () => {
     const t = letters[0].text;
     for (const block of ["BLOCK 1", "BLOCK 2", "BLOCK 3", "BLOCK 4"]) expect(t).toContain(block);
     expect(t).toContain("prior to, or no later than 30 days after, furnishing the negative information");
-    expect(t).toContain("SSN: XXX-XX-7531");
+    expect(t).toContain("SSN: XXX-XX-2468");
     expect(t).toContain('Experian: "30 days past due Mar 2024"');
     expect(t).toContain("Equifax: [REQUIRES PROOF");
     expect(t).toContain("Certified No. [CERTIFIED NUMBER");
@@ -163,5 +163,73 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(a.verdicts.length).toBe(3);
     expect(defectTable(a.findings)).toContain("EXECUTIVE DEFECT TABLE");
     expect(defectTable([])).toContain("(no defects found)");
+  });
+});
+
+describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.1)", () => {
+  const row = (lines: Tradeline[], id: number) => dofdSchedule(lines).find((r) => r.tradelineId === id)!;
+
+  it("derives the first late month from the grid and flags a later reported DOFD as RE-AGED", () => {
+    const r = row([dadeEfx], 2);
+    expect(r.firstLate).toBe("2024-01");
+    expect(r.varianceMonths).toBe(1);
+    expect(r.verdict).toBe("RE-AGED");
+    const ok = row([dadeExp], 1); // first late 2024-03, DOFD 2024-02 (the missed payment before the first 30-day mark)
+    expect(ok.varianceMonths).toBe(-1);
+    expect(ok.verdict).toBe("COMPLIANT");
+  });
+
+  it("flags a collection DOFD after, or equal to, the month the collection was opened", () => {
+    const after = base({ id: 30, bureau: "transunion", furnisher: "Midland Credit", accountRoot: "5521", role: "debt_buyer", originalCreditor: "Synchrony Bank", accountStatus: "Collection", dofd: "2025-03-01", dateOpened: "2024-11-15", currentBalance: 900 });
+    expect(row([after], 30).verdict).toBe("IMPOSSIBLE");
+    const proxy = { ...after, id: 31, dofd: "2024-11-15" }; // SOP § 5B: the same month does not predate the collection
+    expect(row([proxy], 31).verdict).toBe("IMPOSSIBLE");
+    expect(row([proxy], 31).reasons.some((x) => /open date appears to be used/.test(x.text))).toBe(true);
+    const flags = runFlags([after, proxy]);
+    expect(flags.filter((f) => f.flag === 0).map((f) => f.verdict)).toEqual(["IMPOSSIBLE", "IMPOSSIBLE"]);
+  });
+
+  it("flags DOFD drift between bureaus and from the original creditor to the buyer as a CONTINUITY BREAK", () => {
+    const tu = { ...dadeExp, id: 32, bureau: "transunion" as const, dofd: "2024-06-01", paymentHistory: "2024-03:30" };
+    expect(row([dadeExp, tu], 1).verdict).toBe("CONTINUITY BREAK");
+    const oc = base({ id: 33, bureau: "experian", furnisher: "Synchrony Bank", accountRoot: "5521", accountStatus: "Charged off", paymentHistory: "2023-01:30, 2023-02:60, 2023-03:CO", dofd: "2023-01-01" });
+    const buyer = base({ id: 34, bureau: "experian", furnisher: "Midland Credit", accountRoot: "5521", role: "debt_buyer", originalCreditor: "Synchrony Bank", accountStatus: "Collection", dofd: "2023-09-01", dateOpened: "2023-10-01" });
+    expect(row([oc, buyer], 34).verdict).toBe("CONTINUITY BREAK");
+    expect(row([oc, buyer], 34).reasons.some((x) => /must be the same/.test(x.text))).toBe(true);
+  });
+
+  it("measures the purge date from the first late month and reports it as a flag 0 defect", () => {
+    const t = base({ id: 35, bureau: "equifax", furnisher: "Chase", accountRoot: "1010", accountStatus: "Charged off", paymentHistory: "2019-01:30, 2019-02:60, 2019-03:CO", dofd: "2021-01", onRecordUntil: "2028-06", currentBalance: 500 });
+    const r = row([t], 35);
+    expect(r.lawfulPurge).toBe("2026-06");
+    expect(r.verdict).toBe("RE-AGED");
+    expect(runFlags([t]).some((f) => f.flag === 0 && /2026-06/.test(f.defect))).toBe(true);
+    expect(() => fieldVerdicts({ ...t, dofd: "01/2021" })).not.toThrow();
+  });
+
+  it("marks a DOFD on a never-late account IMPOSSIBLE and missing data REQUIRES PROOF", () => {
+    const never = base({ id: 36, bureau: "experian", furnisher: "Bank", accountRoot: "7", accountStatus: "Paid, closed", paymentHistory: "2022-01:OK, 2022-02:OK", dofd: "2022-02-01", pastDue: 10 });
+    expect(row([never], 36).verdict).toBe("IMPOSSIBLE");
+    expect(row([jefferson], 5).verdict).toBe("REQUIRES PROOF"); // no grid transcribed
+  });
+
+  it("adds the DOFD schedule and § 1681s-2(a)(5) demands to every letter", () => {
+    const lines = [dadeExp, dadeEfx, lvnv];
+    const findings = runFlags(lines);
+    const [dade, buyer] = noticeDemandLetters(lines, findings, {}, "2026-12-05");
+    expect(dade.text).toContain("BLOCK 5 — DATE OF FIRST DELINQUENCY");
+    expect(dade.text).toContain("Dade County FCU …0815 | Equifax | 2024-01 | 2024-02-05 | +1 mo");
+    expect(buyer.text).toContain("not later than 90 days after furnishing the information");
+    expect(buyer.text).toContain("§ 1681s-2(a)(5)(B)(i)");
+    expect(buyer.text).toContain("Correct the date of first delinquency to the first late month");
+    expect(buyer.text).not.toMatch(/Each monthly Metro 2 transmission/);
+    expect(buyer.text).toContain("SPECIAL NOTE TO COLLECTION COMPANIES — NOTICE OF RE-AGING OF ACCOUNT");
+    expect(buyer.text).toContain("a false certification under § 1681i(a)(7).\nEND OF SPECIAL NOTE\n[CITE-CHECK");
+    expect(dade.text).not.toContain("SPECIAL NOTE"); // original creditor: no collection-company note
+    const efx = bureauLetters(lines, findings, {}, "2026-12-05").find((l) => l.to === "Equifax")!;
+    expect(efx.text).toContain("EXHIBIT A — DOFD SCHEDULE");
+    expect(efx.text).toContain("Date of first delinquency (Exhibit A): RE-AGED");
+    expect(dofdScheduleText(dofdSchedule(lines))).toContain("DOFD SCHEDULE");
+    expect(audit(lines, [], {}, "2026-12-05").dofd.length).toBe(3);
   });
 });

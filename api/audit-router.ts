@@ -1,5 +1,5 @@
 /**
- * audit-router.ts — Metro 2 credit-report audit (workspace SOP-FCRA-001) for the website. The app uses the same
+ * audit-router.ts — Metro 2 credit-report audit (workspace SOP-FCRA-001 v2.1) for the website. The app uses the same
  * functions through /api/mobile/audit (see mobile-route.ts). The rules live in contracts/metro2.ts.
  */
 import { and, asc, eq } from "drizzle-orm";

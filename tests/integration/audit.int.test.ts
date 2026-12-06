@@ -51,13 +51,13 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
   });
 
   it("upserts identifiers and flags corrupted ones, using yours on the letters", async () => {
-    await api.audit.saveIdentity({ bureau: "consumer", names: "Dominique L Campbell", ssnLast4: "7531", addresses: "1 Main St, Miami, FL 33179" });
-    await api.audit.saveIdentity({ bureau: "experian", names: "DOPMINIQUE L CAMBELL", ssnLast4: "8531" });
-    await api.audit.saveIdentity({ bureau: "experian", names: "DOPMINIQUE L CAMBELL", ssnLast4: "8531", addresses: "MIAMIMIAMI FL 33179" });
+    await api.audit.saveIdentity({ bureau: "consumer", names: "Jordan L Rivers", ssnLast4: "2468", addresses: "1 Main St, Tampa, FL 33601" });
+    await api.audit.saveIdentity({ bureau: "experian", names: "JORDAM L RIVRES", ssnLast4: "1357" });
+    await api.audit.saveIdentity({ bureau: "experian", names: "JORDAM L RIVRES", ssnLast4: "1357", addresses: "TAMPATAMPA FL 33601" });
     const a = await api.audit.load();
     expect(a.identities.filter((i) => i.bureau === "experian")).toHaveLength(1);
-    expect(a.findings.find((f) => f.flag === 12)!.defect).toContain("MIAMIMIAMI");
-    expect(a.letters[0].text).toContain("Dominique L Campbell\n1 Main St, Miami, FL 33179\nSSN: XXX-XX-7531");
+    expect(a.findings.find((f) => f.flag === 12)!.defect).toContain("TAMPATAMPA");
+    expect(a.letters[0].text).toContain("Jordan L Rivers\n1 Main St, Tampa, FL 33601\nSSN: XXX-XX-2468");
     await expect(api.audit.saveIdentity({ bureau: "consumer", ssnLast4: "123456789" })).rejects.toThrow(/last 4/);
   });
 
@@ -78,7 +78,7 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     const tu = body.tradelines.find((t) => t.bureau === "transunion")!;
     expect((await app.request(`/api/mobile/audit/tradelines/${tu.id}`, { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", furnisher: "LVNV Funding", accountRoot: "4796", role: "debt_buyer", originalCreditor: "Credit One Bank" }) })).status).toBe(200);
     expect((await app.request("/api/mobile/audit/tradelines", { method: "POST", headers: auth, body: JSON.stringify({ bureau: "transunion" }) })).status).toBe(400);
-    expect((await app.request("/api/mobile/audit/identity", { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", ssnLast4: "7531" }) })).status).toBe(200);
+    expect((await app.request("/api/mobile/audit/identity", { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", ssnLast4: "2468" }) })).status).toBe(200);
     const del = await app.request(`/api/mobile/audit/tradelines/${tu.id}`, { method: "DELETE", headers: auth });
     expect(((await del.json()) as { tradelines: unknown[] }).tradelines).toHaveLength(2);
   });

@@ -1,6 +1,14 @@
 /**
- * metro2.ts — Metro 2 credit-report audit (workspace SOP-FCRA-001). Pure; shared by server and browser; unit-tested.
+ * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.1 (replaces v1.0), which incorporates Master
+ * Prompt v2.0 (§ 1681s-2(a)(5) DOFD / anti-re-aging audit) as its Section 5A and the collection-account DOFD rule
+ * and Special Note to Collection Companies as its Section 5B. Pure; shared by server and browser;
+ * unit-tested. The SOP text is in the workspace library (content/workspace/workspace.json, section 16).
  *
+ * Not carried over from the SOP (the statute's text does not support them): the "recurring-furnishing" theory
+ * (§ 1681s-2(a)(7)(A)(ii) allows further negative information on the same account without another notice) and the
+ * § 1681s-2(a)(7) notice demand to debt buyers and collectors (the duty is on the institution that extended credit).
+ *
+ *   Pass 0   DOFD schedule: first late month from the F18 grid vs. the reported DOFD, re-aging indicators, purge date
  *   Phase 1  tradelines transcribed per bureau (F8–F46, K1/K2) and the identifier block per bureau
  *   Phase 2  payment-history tests: rebuilt F18 grid, implied DOFD, chronological impossibility, aging, reconciliation, cadence
  *   Phase 3  12-flag cross-bureau matrix → executive defect table
@@ -87,6 +95,7 @@ export type Finding = {
 export type FieldVerdict = { field: string; verdict: Verdict; note: string; cite?: string };
 
 export const FLAG_TITLES: Record<number, string> = {
+  0: "Date of first delinquency re-aged or impossible (§ 1681s-2(a)(5))",
   1: "Same account, different payment history (F18) between bureaus",
   2: "Different date of first delinquency (F25) between bureaus or original creditor vs. buyer",
   3: "Tradeline reported at one bureau only (retired: not a defect; furnishing to every bureau is not required)",
@@ -125,6 +134,13 @@ function dayIndex(raw: string | null | undefined): number | null {
   if (d) return Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])) / 86_400_000;
   const mi = monthIndex(raw);
   return mi === null ? null : Date.UTC(Math.floor(mi / 12), mi % 12, 1) / 86_400_000;
+}
+
+/** "YYYY-MM-DD" for a full date, or the 1st of the month for month-only dates ("YYYY-MM", "MM/YYYY"). */
+function isoDay(raw: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) return raw.trim();
+  const m = monthIndex(raw);
+  return m === null ? null : `${monthLabel(m)}-01`;
 }
 
 function addDaysIso(iso: string, days: number) {
@@ -273,7 +289,7 @@ export function fieldVerdicts(t: Tradeline): FieldVerdict[] {
   if (negative && dofd === null && code !== "11" && code !== "13") out.push({ field: "F25 DOFD", verdict: "MISSING", note: "A derogatory tradeline must report the date of first delinquency.", cite: "CRRG Exhibit 9; 15 U.S.C. § 1681s-2(a)(5)" });
   else if (dofd !== null && grid.some((e) => isLate(e) && e.month < dofd)) {
     const early = grid.filter((e) => isLate(e) && e.month < dofd);
-    out.push({ field: "F25 DOFD", verdict: "IMPOSSIBLE", note: `Rating ${early.map((e) => `${monthLabel(e.month)} ${e.raw}`).join(", ")} is dated before the reported DOFD ${t.dofd}.`, cite: "CRRG Exhibit 9 / FAQ 22" });
+    out.push({ field: "F25 DOFD", verdict: "IMPOSSIBLE", note: `Re-aged: rating ${early.map((e) => `${monthLabel(e.month)} ${e.raw}`).join(", ")} is dated before the reported DOFD ${t.dofd}; the DOFD must be the month the customer was first late.`, cite: "CRRG Exhibit 9 / FAQ 22" });
   } else if (dofd !== null && firstLate && firstLate.level! <= 6) {
     const implied = firstLate.month - firstLate.level!;
     if (Math.abs(implied - dofd) > 1) out.push({ field: "F25 DOFD", verdict: "DEFECT", note: `The grid implies delinquency began about ${monthLabel(implied)} (first mark ${monthLabel(firstLate.month)} ${firstLate.raw}); reported DOFD ${t.dofd}.`, cite: "CRRG Exhibit 9" });
@@ -296,16 +312,109 @@ export function fieldVerdicts(t: Tradeline): FieldVerdict[] {
   if (opened !== null && first !== null && first - opened >= 6) out.push({ field: "Cadence", verdict: "DEFECT", note: `Opened ${t.dateOpened} but first reported ${t.firstReported} (${first - opened} months).`, cite: "CRRG § 2-2" });
 
   // Obsolescence
-  if (t.dofd && t.onRecordUntil) {
+  if (t.dofd && t.onRecordUntil && purgeMonth(t.dofd) !== null) {
     // § 1681c(c)(1): the 7 years start after a 180-day period from the commencement of the delinquency.
-    const purge = monthIndex(addDaysIso(t.dofd, 180))! + 84;
+    const purge = purgeMonth(t.dofd);
     const until = monthIndex(t.onRecordUntil);
-    if (until !== null && until > purge) out.push({ field: "Purge date", verdict: "DEFECT", note: `On record until ${t.onRecordUntil}, but DOFD ${t.dofd} + 180 days + 7 years = ${monthLabel(purge)}.`, cite: "15 U.S.C. § 1681c(a)(4), (c)(1)" });
+    if (until !== null && until > purge!) out.push({ field: "Purge date", verdict: "DEFECT", note: `On record until ${t.onRecordUntil}, but DOFD ${t.dofd} + 180 days + 7 years = ${monthLabel(purge!)}.`, cite: "15 U.S.C. § 1681c(a)(4), (c)(1)" });
   }
 
   // Golden Rule
   if (negative && !t.excerpt) out.push({ field: "Quoted excerpt", verdict: "MISSING", note: "[REQUIRES PROOF] Paste the report's exact wording for this tradeline before mailing." });
   return out;
+}
+
+// ── Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging audit (SOP-FCRA-001 v2.1, Sections 5A–5B) ──
+
+/** Lawful purge month: DOFD + 180 days + 7 years (15 U.S.C. § 1681c(a)(4), (c)(1)). */
+function purgeMonth(raw: string): number | null {
+  const day = isoDay(raw);
+  return day ? monthIndex(addDaysIso(day, 180))! + 84 : null;
+}
+
+/** Placed for collection, charged off, or a similar action (the accounts § 1681s-2(a)(5) covers). */
+const ACTION_CODES = new Set(["62", "64", "93", "94", "95", "96", "97", "DA", "DF"]);
+export const isCollectionOrChargeOff = (t: Tradeline) =>
+  t.role !== "original_creditor" || ACTION_CODES.has(statusCode(t.accountStatus) ?? "") || parsePaymentHistory(t.paymentHistory).some((e) => e.level === 7);
+
+export type DofdVerdict = "RE-AGED" | "CONTINUITY BREAK" | "IMPOSSIBLE" | "COMPLIANT" | "REQUIRES PROOF";
+type ReasonCode = "no_grid" | "no_dofd" | "reaged" | "placement" | "proxy" | "never_late" | "continuity" | "purge" | "note";
+export type DofdRow = {
+  tradelineId: number; item: string; bureau: Bureau;
+  /** First month the F18 grid shows any late rating (the DOFD candidate). */
+  firstLate: string | null;
+  reportedDofd: string | null;
+  /** Reported DOFD minus first late month; positive = reported later = re-aged. */
+  varianceMonths: number | null;
+  /** First late month (or the reported DOFD, if earlier) + 180 days + 7 years. */
+  lawfulPurge: string | null;
+  retention: string | null;
+  verdict: DofdVerdict;
+  collection: boolean;
+  reasons: { code: ReasonCode; text: string }[];
+};
+
+const VERDICT_RANK: DofdVerdict[] = ["IMPOSSIBLE", "RE-AGED", "CONTINUITY BREAK", "REQUIRES PROOF", "COMPLIANT"];
+
+/** Pass 0.1–0.4: one schedule row per negative tradeline. */
+export function dofdSchedule(lines: Tradeline[]): DofdRow[] {
+  const pairs = ocBuyerPairs(lines);
+  return lines.filter(isNegative).map((t) => {
+    const grid = parsePaymentHistory(t.paymentHistory);
+    const first = grid.find(isLate) ?? null;
+    const reported = monthIndex(t.dofd);
+    const reasons: DofdRow["reasons"] = [];
+    const verdicts = new Set<DofdVerdict>();
+    const add = (code: ReasonCode, text: string, v?: DofdVerdict) => { reasons.push({ code, text }); if (v) verdicts.add(v); };
+    const variance = first && reported !== null ? reported - first.month : null;
+
+    if (!grid.length) add("no_grid", "No month-by-month payment grid transcribed, so the first late month cannot be derived [REQUIRES PROOF].", "REQUIRES PROOF");
+    if (reported === null) add("no_dofd", "No date of first delinquency reported [REQUIRES PROOF].", "REQUIRES PROOF");
+    if (first && first === grid[0] && first.level !== null && first.level > 1 && first.level <= 6) add("note", `The grid begins already ${first.raw} days late in ${monthLabel(first.month)}, so the delinquency began on or before that month.`);
+    // 0.2(a)/(b): reported DOFD later than the first late month.
+    if (variance !== null && variance > 0) add("reaged", `Reported DOFD ${t.dofd} is ${variance} month${variance === 1 ? "" : "s"} after the first late month ${monthLabel(first!.month)} (rated ${first!.raw}).`, "RE-AGED");
+    // 0.2(d), 0.3 and SOP § 5B predate test: a collection's DOFD must be earlier than the collection account's Date Opened.
+    const placed = t.role !== "original_creditor" ? monthIndex(t.dateOpened) : null;
+    if (reported !== null && placed !== null && reported > placed) add("placement", `Reported DOFD ${t.dofd} does not predate the collection account, which was opened ${t.dateOpened}; the DOFD must precede the collection placement or charge-off.`, "IMPOSSIBLE");
+    else if (reported !== null && placed !== null && reported === placed) add("proxy", `Reported DOFD ${t.dofd} does not predate the collection account: it is the month the collection account was opened (${t.dateOpened}), so the open date appears to be used as the delinquency date.`, "IMPOSSIBLE");
+    // 0.2(e): a DOFD on an account whose own grid was never late.
+    if (t.role === "original_creditor" && reported !== null && grid.length && !first) add("never_late", `A DOFD (${t.dofd}) is reported, but the transcribed grid shows no late month: no delinquency commenced on this record.`, "IMPOSSIBLE");
+    // 0.2(c): continuity across bureaus and from the original creditor to the buyer.
+    for (const o of lines) {
+      if (o.id === t.id || accountKey(o) !== accountKey(t) || !o.dofd || reported === null || monthIndex(o.dofd) === reported) continue;
+      add("continuity", `${BUREAU_LABEL[o.bureau]} reports DOFD ${o.dofd} for the same account; ${BUREAU_LABEL[t.bureau]} reports ${t.dofd}.`, "CONTINUITY BREAK");
+    }
+    for (const [oc, buyer] of pairs) {
+      if ((oc.id !== t.id && buyer.id !== t.id) || !oc.dofd || !buyer.dofd || monthIndex(oc.dofd) === monthIndex(buyer.dofd)) continue;
+      add("continuity", `Original creditor ${oc.furnisher} reports DOFD ${oc.dofd}; ${buyer.furnisher} reports ${buyer.dofd}. Under § 1681s-2(a)(5)(B)(i) they must be the same.`, "CONTINUITY BREAK");
+    }
+    // 0.3: retention date vs. the lawful purge date measured from the first late month.
+    const basis = [first?.month, reported].filter((x): x is number => x !== null && x !== undefined);
+    const lawful = basis.length ? purgeMonth(`${monthLabel(Math.min(...basis))}-01`) : null;
+    const until = monthIndex(t.onRecordUntil);
+    if (lawful !== null && until !== null && until > lawful) add("purge", `On record until ${t.onRecordUntil}, but the ${first && first.month <= (reported ?? Infinity) ? "first late month" : "reported DOFD"} + 180 days + 7 years = ${monthLabel(lawful)}.`, "RE-AGED");
+
+    const verdict = VERDICT_RANK.find((v) => verdicts.has(v)) ?? "COMPLIANT";
+    return {
+      tradelineId: t.id, item: itemName(t), bureau: t.bureau,
+      firstLate: first ? monthLabel(first.month) : null, reportedDofd: t.dofd ?? null, varianceMonths: variance,
+      lawfulPurge: lawful !== null ? monthLabel(lawful) : null, retention: t.onRecordUntil ?? null,
+      verdict, collection: isCollectionOrChargeOff(t), reasons,
+    };
+  });
+}
+
+export const DOFD_HEADER = "Item | Bureau | First late month (from the payment grid) | Reported DOFD | Variance | Purge date (first late + 180 days + 7 years) vs. on record until | Verdict";
+
+export function dofdRowText(r: DofdRow) {
+  const v = r.varianceMonths === null ? "—" : `${r.varianceMonths > 0 ? "+" : ""}${r.varianceMonths} mo`;
+  return `${r.item} | ${BUREAU_LABEL[r.bureau]} | ${r.firstLate ?? "[REQUIRES PROOF]"} | ${r.reportedDofd ?? "[not reported]"} | ${v} | ${r.lawfulPurge ?? "—"} vs. ${r.retention ?? "[not shown]"} | ${r.verdict}`;
+}
+
+/** Pass 0.4 DOFD schedule as plain text (the re-aging exhibit). */
+export function dofdScheduleText(rows: DofdRow[]): string {
+  const body = rows.flatMap((r, i) => [`${i + 1}. ${dofdRowText(r)}`, ...r.reasons.map((x) => `   - ${x.text}`)]);
+  return ["DOFD SCHEDULE — 15 U.S.C. § 1681s-2(a)(5) date of first delinquency / anti-re-aging (Pass 0)", "The DOFD is the month the customer was first late, the commencement of the delinquency that immediately preceded the collection placement or charge-off.", "", DOFD_HEADER, "", ...(body.length ? body : ["(no negative items)"]), "", OUTPUT_FOOTER].join("\n");
 }
 
 // ── Phase 3: 12-flag matrix ────────────────────────────────────────────
@@ -395,6 +504,16 @@ export function runFlags(lines: Tradeline[], identities: Identity[] = []): Findi
     if (buyer.dofd && ocGrid.length && !ocGrid.some(isLate) && (ocCode === "11" || ocCode === "13")) add({ flag: 5, item: name, bureaus: [buyer.bureau], fields: "F25", defect: `${buyer.furnisher} DOFD ${buyer.dofd}, but ${oc.furnisher}'s own grid shows the account never late`, cite: "CRRG Exhibit 9", verdict: "IMPOSSIBLE", tradelineIds: [oc.id, buyer.id] });
   }
 
+  // Flag 0 — Pass 0 re-aging defects not already reported by flags 2, 5 and 10.
+  const dofdRows = dofdSchedule(lines);
+  for (const r of dofdRows) {
+    const t = lines.find((x) => x.id === r.tradelineId)!;
+    const lateByDofdPurge = fieldVerdicts(t).some((v) => v.field === "Purge date" && v.verdict !== "COMPLIANT");
+    const own = r.reasons.filter((x) => x.code === "placement" || x.code === "proxy" || x.code === "never_late" || (x.code === "purge" && !lateByDofdPurge));
+    if (!own.length) continue;
+    add({ flag: 0, item: r.item, bureaus: [r.bureau], fields: "F25, F18", defect: `${BUREAU_LABEL[r.bureau]}: ${own.map((x) => x.text).join(" ")}`, cite: "15 U.S.C. § 1681s-2(a)(5); § 1681c(c); CRRG Exhibit 9", verdict: own.some((x) => x.code === "placement" || x.code === "proxy" || x.code === "never_late") ? "IMPOSSIBLE" : "DEFECT", tradelineIds: [r.tradelineId] });
+  }
+
   // Flag 12 — identifiers
   const me = identities.find((i) => i.bureau === "consumer");
   for (const id of identities.filter((i) => i.bureau !== "consumer") as (Identity & { bureau: Bureau })[]) {
@@ -429,9 +548,40 @@ const serviceLine = "Served via U.S. Mail, Certified No. [CERTIFIED NUMBER — l
 
 export type Letter = { kind: "notice_demand" | "bureau_dispute"; to: string; title: string; text: string; tradelineIds: number[] };
 
+/** SOP-FCRA-001 v2.1 § 5B: reproduced verbatim in every collection-company letter. */
+export const SPECIAL_NOTE = [
+  "SPECIAL NOTE TO COLLECTION COMPANIES — NOTICE OF RE-AGING OF ACCOUNT",
+  "To every debt buyer and collection agency furnishing a collection tradeline: the Date of First Delinquency you report must be — and can only be — the date the underlying account FIRST went delinquent with the original creditor (the first-late month/year that immediately preceded the placement for collection or charge-off), as required by 15 U.S.C. § 1681s-2(a)(5)(A) and the continuity rule of § 1681s-2(a)(5)(B)(i)-(iii). This letter serves as your formal NOTICE OF RE-AGING OF ACCOUNT: if the DOFD you report does not predate your collection account’s Date Opened, or is later than the original creditor’s DOFD, or has moved forward across reporting periods, you are re-aging the account in violation of § 1681s-2(a)(5) and unlawfully extending the FCRA § 605(c) reporting period. You are hereby directed to (1) correct the Date of First Delinquency to the date the account first went delinquent, or (2) delete the tradeline under Metro 2 Account Status DA, and to notify all consumer reporting agencies under § 1681s-2(b)(1)(E)-(F). Verification of a re-aged DOFD is a per se failure of your reasonable investigation duty under § 1681s-2(b) and a false certification under § 1681i(a)(7).",
+  "END OF SPECIAL NOTE",
+];
+/** Staff review note printed after the Special Note; delete it before mailing. */
+export const SPECIAL_NOTE_CITE_CHECK = "[CITE-CHECK before mailing: § 1681i(a)(7) sets the consumer reporting agency's duty to describe its reinvestigation procedure; confirm it supports the “false certification” sentence against a furnisher. Delete this line before mailing.]";
+
+const A5_QUOTE = "“A person who furnishes information to a consumer reporting agency regarding a delinquent account being placed for collection, charged to profit or loss, or subjected to any similar action shall, not later than 90 days after furnishing the information, notify the agency of the date of delinquency on the account, which shall be the month and year of the commencement of the delinquency on the account that immediately preceded the action.”";
+const BAD_DOFD: DofdVerdict[] = ["RE-AGED", "IMPOSSIBLE", "CONTINUITY BREAK"];
+
+/** Pass 0.5: the DOFD schedule rows and demands added to every furnisher letter. */
+function dofdBlock(rows: DofdRow[]): string[] {
+  if (!rows.length) return [];
+  const collection = rows.some((r) => r.collection);
+  const bad = rows.some((r) => BAD_DOFD.includes(r.verdict));
+  return [
+    "BLOCK 5 — DATE OF FIRST DELINQUENCY (15 U.S.C. § 1681s-2(a)(5)) — DOFD SCHEDULE",
+    DOFD_HEADER, ...rows.flatMap((r) => [dofdRowText(r), ...r.reasons.map((x) => `   - ${x.text}`)]),
+    ...(collection ? [
+      `§ 1681s-2(a)(5)(A): ${A5_QUOTE}`,
+      "1. Produce the notice of the date of delinquency you furnished to each consumer reporting agency within 90 days of first furnishing this account, with the date it was furnished.",
+      "2. Identify the source of the date of first delinquency you report: § 1681s-2(a)(5)(B)(i) (the date the original creditor reported), (ii) (the date obtained from the creditor or another reliable source), or (iii) (a date set by your procedures that precedes the collection placement or charge-off).",
+      "3. Correct the date of first delinquency to the first late month shown in the payment history, or delete this item.",
+      ...(bad ? ["4. A furnisher that verifies a re-aged date of first delinquency has not conducted a reasonable investigation of this item under § 1681s-2(b)."] : []),
+    ] : ["This account is not reported as placed for collection or charged off. The schedule is included so that any date of first delinquency reported matches the first late month in the payment history."]),
+  ];
+}
+
 /** § 1681s-2(a)(7) notice demand + direct dispute: one per furnisher per negative tradeline (Blocks 1–4). */
 export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string): Letter[] {
   const letters: Letter[] = [];
+  const schedule = dofdSchedule(lines);
   for (const g of groups(lines).filter((g) => g.some(isNegative))) {
     const t = g[0];
     const ids = g.map((x) => x.id);
@@ -456,6 +606,8 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
       "If a consumer reporting agency forwards my dispute, § 1681s-2(b)(1) requires a reasonable investigation of each field disputed below. A \"verified\" response should identify the records reviewed; I ask that it also state whether the § 1681s-2(a)(7) notice was given.", "",
       "BLOCK 3 — METRO 2 FIELD DEFECTS (each an independent ground for deletion)",
       "As reported:", ...quoted.map((x) => `   ${x}`), ...defects, "",
+      ...dofdBlock(schedule.filter((r) => ids.includes(r.tradelineId))), "",
+      ...(collection ? [...SPECIAL_NOTE, SPECIAL_NOTE_CITE_CHECK, ""] : []),
       "BLOCK 4 — DEMAND AND RESERVATION",
       "Delete this tradeline (Metro 2 Status DA / ECOA Z) or correct every field listed above; notify every consumer reporting agency you furnished it to (§ 1681s-2(b)(1)(D)–(E)); and respond in writing within 30 days. I reserve all rights, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and may submit this matter to the CFPB.", "",
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
@@ -466,9 +618,23 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
   return letters;
 }
 
+const dofdLine = (r: DofdRow | undefined) => r ? [`   Date of first delinquency (Exhibit A): ${r.verdict} — first late ${r.firstLate ?? "[REQUIRES PROOF]"}, reported ${r.reportedDofd ?? "[not reported]"}${r.varianceMonths ? ` (${r.varianceMonths > 0 ? "+" : ""}${r.varianceMonths} months)` : ""}.`] : [];
+
+/** Pass 0.5 for bureau disputes: the DOFD schedule as the re-aging exhibit. */
+function bureauDofdExhibit(rows: DofdRow[]): string[] {
+  if (!rows.length) return [];
+  return [
+    "EXHIBIT A — DOFD SCHEDULE (re-aging exhibit, 15 U.S.C. § 1681s-2(a)(5) and § 1681c(c))", DOFD_HEADER,
+    ...rows.flatMap((r) => [dofdRowText(r), ...r.reasons.map((x) => `   - ${x.text}`)]),
+    ...(rows.some((r) => BAD_DOFD.includes(r.verdict)) ? ["For each item marked RE-AGED, IMPOSSIBLE or CONTINUITY BREAK, the date of first delinquency must be the month I was first late. Require the furnisher to correct it or delete the item, and do not report it past the purge date shown."] : []),
+    "",
+  ];
+}
+
 /** One dispute letter per bureau (Phase 7, items 13–17). */
 export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string): Letter[] {
   const letters: Letter[] = [];
+  const schedule = dofdSchedule(lines);
   for (const bureau of BUREAUS) {
     const mine = lines.filter((t) => t.bureau === bureau && isNegative(t));
     const idFindings = findings.filter((f) => f.flag === 12 && f.bureaus.includes(bureau));
@@ -479,7 +645,7 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
       const reasons = fs.length ? fs.map((f) => `   - ${f.fields}: ${f.defect} (${f.cite})`) : ["   - [No field defect found yet; complete the audit for this tradeline before mailing.]"];
       return [`${i + 1}. ${t.furnisher}, account ending ${rootOf(t) || "[XXXX]"}, balance ${money(t.currentBalance)}`,
         `   As reported: ${t.excerpt ? `"${t.excerpt}"` : "[REQUIRES PROOF — paste the report's exact wording]"}`,
-        ...reasons, "   Requested action: DELETE, or produce the records used to verify every field listed."].join("\n");
+        ...reasons, ...dofdLine(schedule.find((r) => r.tradelineId === t.id)), "   Requested action: DELETE, or produce the records used to verify every field listed."].join("\n");
     });
     const text = [
       ...header(consumer, date),
@@ -489,6 +655,7 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
       ...(items.length ? items : ["(No tradeline disputes in this letter.)"]), "",
       "Method of verification (§ 1681i(a)(7)): if any furnisher certifies these items as verified, disclose the method of verification, including whether the furnisher provided the notice required by § 1681s-2(a)(7).", "",
       "Accuracy standard (§ 1681e(b)): reinvestigate against the CDIA Credit Reporting Resource Guide field standards, not merely by forwarding an automated dispute to the furnisher.", "",
+      ...bureauDofdExhibit(schedule.filter((r) => mine.some((t) => t.id === r.tradelineId))),
       ...(idFindings.length ? ["Personal identifiers: your file contains " + idFindings.map((f) => f.defect).join("; ") + ". Correct my identifiers and re-associate every tradeline to the correct consumer.", ""] : []),
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
       "Enclosures: copy of photo ID, proof of address, marked-up report pages [list]", "",
@@ -533,8 +700,11 @@ export function qualityChecks(lines: Tradeline[], identities: Identity[]): QcIte
 
 export function audit(lines: Tradeline[], identities: Identity[], consumer: Consumer, date: string) {
   const findings = runFlags(lines, identities);
+  const dofd = dofdSchedule(lines);
   return {
     findings,
+    dofd,
+    dofdText: dofdScheduleText(dofd),
     verdicts: lines.map((t) => ({ tradelineId: t.id, negative: isNegative(t), fields: fieldVerdicts(t) })),
     letters: [...noticeDemandLetters(lines, findings, consumer, date), ...bureauLetters(lines, findings, consumer, date)],
     qc: qualityChecks(lines, identities),

@@ -142,6 +142,10 @@ export function registerFileRoutes(app: App) {
     }
     // Credit report audit: the furnisher and bureau dispute letters the rule engine drafted (staff review before mailing).
     const audit = await loadAudit(user.id);
+    if (audit.dofd.length) {
+      files["Letters/Credit audit/00 DOFD schedule (re-aging exhibit).pdf"] = await textToPdf("DOFD schedule", audit.dofdText);
+      manifest.push("", `DOFD SCHEDULE (re-aging exhibit): ${audit.dofd.length} negative item(s), ${audit.dofd.filter((r) => r.verdict !== "COMPLIANT").length} not compliant`);
+    }
     if (audit.letters.length) {
       manifest.push("", "DISPUTE LETTERS (Credit report audit; drafts for review before mailing)");
       for (const [i, l] of audit.letters.entries()) {
