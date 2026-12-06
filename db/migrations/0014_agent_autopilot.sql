@@ -1,0 +1,1 @@
+ALTER TABLE `agentProposals` MODIFY COLUMN `kind` enum('note','exhibit','sheet','case','tradeline','identity','mail','event') NOT NULL;

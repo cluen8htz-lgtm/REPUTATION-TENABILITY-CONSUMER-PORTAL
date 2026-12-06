@@ -1,13 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { proposalsFrom, type DocumentReading } from "../../api/agent-router";
 
-const base: DocumentReading = { docType: "other", summary: "A letter.", suggestedPage: "documents", sheetTitle: null, sheet: [], courtCase: null, tradelines: [], events: [] };
+const base: DocumentReading = { docType: "other", summary: "A letter.", docDate: null, proves: "A letter from the bank.", suggestedPage: "documents", sheetTitle: null, sheet: [], courtCase: null, tradelines: [], events: [], reportIdentity: null, certifiedMail: [] };
 
 describe("agent proposals", () => {
-  it("always records a note and nothing else for an empty reading", () => {
-    const rows = proposalsFrom(base, "a.pdf");
-    expect(rows).toHaveLength(1);
+  it("always records a note and files the document as evidence", () => {
+    const rows = proposalsFrom({ ...base, docDate: "2026-03-01" }, "a.pdf");
+    expect(rows.map((r) => r.kind)).toEqual(["note", "exhibit"]);
     expect(rows[0]).toMatchObject({ kind: "note", status: "info" });
+    expect(rows[1].payload).toMatchObject({ category: "disputes", docDate: "2026-03-01", proves: "A letter from the bank." });
+  });
+
+  it("logs certified-mail numbers (digits only, 20-22 long, once each) and routes bureau mail as FCRA", () => {
+    const rows = proposalsFrom({ ...base, docType: "mail_receipt", certifiedMail: [
+      { trackingNumber: "9589 0710 5270 1234 5678 90", addressee: "Equifax Information Services\nP.O. Box 740256", mailedDate: "2026-11-02", letter: null },
+      { trackingNumber: "9589071052701234567890", addressee: "Equifax", mailedDate: null, letter: null },
+      { trackingNumber: "1234", addressee: "Short Number Co", mailedDate: null, letter: null },
+      { trackingNumber: "7019 0700 0000 1111 2222", addressee: null, mailedDate: "Nov 2", letter: "Furnisher dispute" },
+    ] }, "receipts.jpg");
+    const mail = rows.filter((r) => r.kind === "mail").map((r) => r.payload as Record<string, unknown>);
+    expect(mail).toHaveLength(2);
+    expect(mail[0]).toMatchObject({ trackingNumber: "9589071052701234567890", letterType: "fcra_bureau", mailedDate: "2026-11-02", letter: "Letter to Equifax Information Services" });
+    expect(mail[1]).toMatchObject({ trackingNumber: "70190700000011112222", addressee: "Addressee not printed", letter: "Furnisher dispute" });
+    expect(mail[1].mailedDate).toBeUndefined();
+    expect(rows.find((r) => r.kind === "exhibit")!.payload).toMatchObject({ category: "tracking" });
+  });
+
+  it("takes a credit report's identity section with the SSN cut to its last 4 digits", () => {
+    const rows = proposalsFrom({ ...base, docType: "credit_report", reportIdentity: { bureau: "transunion", names: "JANE DOE\nJANE A DOE", addresses: "1 MAIN ST MIAMI FL", ssnLast4: "XXX-XX-1234", dob: "1980-05-06" } }, "tu.pdf");
+    expect(rows.find((r) => r.kind === "identity")!.payload).toMatchObject({ bureau: "transunion", ssnLast4: "1234", dob: "1980-05-06" });
+    expect(rows.find((r) => r.kind === "exhibit")!.payload).toMatchObject({ category: "credit_reports" });
   });
 
   it("keeps valid sheet values and drops bad ones instead of the whole sheet", () => {
