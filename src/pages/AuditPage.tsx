@@ -10,7 +10,7 @@ import { Notice, Tabs } from "@/components/ModuleKit";
 import { todayIso } from "@/lib/files";
 import { BUREAUS, BUREAU_LABEL, FLAG_TITLES, ROLES, ROLE_LABEL, escalation, type Bureau, type Role, type Tradeline } from "@contracts/metro2";
 
-type Tab = "tradelines" | "findings" | "verdicts" | "letters" | "identifiers" | "checklist";
+type Tab = "tradelines" | "dofd" | "findings" | "verdicts" | "letters" | "identifiers" | "checklist";
 type NoticeState = { tone: "info" | "success" | "warn"; text: string } | null;
 
 const TEXT_FIELDS: { key: keyof Tradeline; label: string; hint?: string; wide?: boolean }[] = [
@@ -98,11 +98,12 @@ export default function AuditPage() {
   const set = (k: string) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return <>
-    <PageTitle eyebrow="METRO 2 AUDIT · SOP-FCRA-001" title="Credit report audit" description="Transcribe each tradeline from each bureau's report. The audit runs the cross-bureau flag matrix and the field-by-field rubric, quotes what you entered, and drafts a direct dispute and records demand per furnisher (with the § 1681s-2(a)(7) notice request for original creditors) and one dispute letter per bureau for your review." />
+    <PageTitle eyebrow="METRO 2 AUDIT · MASTER PROMPT v2.0" title="Credit report audit" description="Transcribe each tradeline from each bureau's report. The audit first checks every negative account's date of first delinquency against the month the payment grid first shows a late payment (re-aging, § 1681s-2(a)(5)), then runs the cross-bureau flag matrix and the field-by-field rubric, quotes what you entered, and drafts a direct dispute and records demand per furnisher (with the § 1681s-2(a)(7) notice request for original creditors) and one dispute letter per bureau for your review." />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
     <Tabs<Tab> value={tab} onChange={setTab} tabs={[
       { value: "tradelines", label: "Tradelines", count: a.tradelines.length },
+      { value: "dofd", label: "DOFD schedule", count: a.dofd.filter((r) => r.verdict !== "COMPLIANT").length },
       { value: "findings", label: "Defects", count: a.findings.length },
       { value: "verdicts", label: "Field verdicts" },
       { value: "letters", label: "Letters", count: a.letters.length },
@@ -150,6 +151,24 @@ export default function AuditPage() {
             </tr>;
           })}</tbody>
         </table></div>}
+    </>}
+
+    {tab === "dofd" && <>
+      <p className="muted-copy">Pass 0: the date of first delinquency must be the month the customer was first late (15 U.S.C. § 1681s-2(a)(5)). Each negative account's reported DOFD is compared with the first late month in its payment grid, across bureaus and from the original creditor to the buyer. The schedule is attached to every letter.</p>
+      {a.dofd.length === 0 ? <EmptyState title="No negative accounts yet" text="Add tradelines with their payment-history grid and date of first delinquency." /> :
+        <div className="evidence-table-wrap"><table className="evidence-table">
+          <thead><tr><th>Item</th><th>Bureau</th><th>First late</th><th>Reported DOFD</th><th>Variance</th><th>Purge vs. on record until</th><th>Verdict</th></tr></thead>
+          <tbody>{a.dofd.map((r) => <tr key={r.tradelineId}>
+            <td>{r.item}{r.reasons.map((x, i) => <small key={i} className="evidence-statute">{x.text}</small>)}</td><td>{BUREAU_LABEL[r.bureau]}</td>
+            <td>{r.firstLate ?? "—"}</td><td>{r.reportedDofd ?? "—"}</td><td>{r.varianceMonths === null ? "—" : `${r.varianceMonths > 0 ? "+" : ""}${r.varianceMonths} mo`}</td>
+            <td>{r.lawfulPurge ?? "—"} vs. {r.retention ?? "—"}</td>
+            <td><span className={`audit-verdict ${r.verdict === "COMPLIANT" ? "compliant" : r.verdict === "REQUIRES PROOF" ? "missing" : r.verdict === "IMPOSSIBLE" ? "impossible" : "defect"}`}>{r.verdict}</span></td>
+          </tr>)}</tbody>
+        </table></div>}
+      <div className="form-actions">
+        <button type="button" className="outline-button" onClick={() => copy(a.dofdText, "DOFD schedule")}><ClipboardCopy />Copy schedule</button>
+        <button type="button" className="outline-button" onClick={() => save("DOFD_Schedule.txt", a.dofdText)}><Download />Download .txt</button>
+      </div>
     </>}
 
     {tab === "findings" && <>

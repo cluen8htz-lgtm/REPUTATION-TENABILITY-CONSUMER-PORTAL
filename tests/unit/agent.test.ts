@@ -51,7 +51,16 @@ describe("agent proposals", () => {
     const rows = proposalsFrom({ ...base, tradelines: [t], events: [{ date: "2026-01-05", event: "Letter sent" }, { date: "Jan 2026", event: "bad date" }] }, "report.pdf");
     const tl = rows.find((r) => r.kind === "tradeline")!.payload as Record<string, unknown>;
     expect(tl).toMatchObject({ accountRoot: "9363", dofd: "2023-04-01", currentBalance: 713 });
-    expect(tl.dateOpened).toBeUndefined();
+    expect(tl.dateOpened).toBe("2019-02"); // month and year only: kept for the DOFD audit
     expect(rows.filter((r) => r.kind === "event")).toHaveLength(1);
+  });
+
+  it("keeps credit-report dates printed as month and year only, for the DOFD re-aging audit", () => {
+    const line = { bureau: "equifax" as const, furnisher: "Midland Credit", accountRoot: "XXXX5521", role: "debt_buyer" as const, originalCreditor: "Synchrony Bank",
+      accountStatus: "Collection", paymentHistory: "2024-01:COLL", specialComment: null, ccc: null, ecoa: "1", creditLimit: null, highCredit: null, currentBalance: 900, pastDue: 900,
+      dateOpened: "11/2024", dofd: "2024-03", dateClosed: null, lastPayment: "March 2024", dateReported: "2026-11-30", firstReported: null, onRecordUntil: "03/2031", reportDate: null, reportNumber: null, excerpt: "Collection" };
+    const t = proposalsFrom({ ...base, docType: "credit_report", tradelines: [line] }, "efx.pdf").find((r) => r.kind === "tradeline")!.payload;
+    expect(t).toMatchObject({ accountRoot: "5521", dateOpened: "2024-11", dofd: "2024-03", onRecordUntil: "2031-03", dateReported: "2026-11-30" });
+    expect((t as Record<string, unknown>).lastPayment).toBeUndefined();
   });
 });

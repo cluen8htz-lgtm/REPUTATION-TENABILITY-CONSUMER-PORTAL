@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  audit, bureauLetters, defectTable, escalation, fieldVerdicts, isNegative, monthIndex, noticeDemandLetters, parsePaymentHistory,
+  audit, bureauLetters, defectTable, dofdSchedule, dofdScheduleText, escalation, fieldVerdicts, isNegative, monthIndex, noticeDemandLetters, parsePaymentHistory,
   qualityChecks, runFlags, statusCode, type Identity, type Tradeline,
 } from "../../contracts/metro2";
 
@@ -163,5 +163,70 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(a.verdicts.length).toBe(3);
     expect(defectTable(a.findings)).toContain("EXECUTIVE DEFECT TABLE");
     expect(defectTable([])).toContain("(no defects found)");
+  });
+});
+
+describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (master prompt v2.0)", () => {
+  const row = (lines: Tradeline[], id: number) => dofdSchedule(lines).find((r) => r.tradelineId === id)!;
+
+  it("derives the first late month from the grid and flags a later reported DOFD as RE-AGED", () => {
+    const r = row([dadeEfx], 2);
+    expect(r.firstLate).toBe("2024-01");
+    expect(r.varianceMonths).toBe(1);
+    expect(r.verdict).toBe("RE-AGED");
+    const ok = row([dadeExp], 1); // first late 2024-03, DOFD 2024-02 (the missed payment before the first 30-day mark)
+    expect(ok.varianceMonths).toBe(-1);
+    expect(ok.verdict).toBe("COMPLIANT");
+  });
+
+  it("flags a collection DOFD after, or equal to, the month the collection was opened", () => {
+    const after = base({ id: 30, bureau: "transunion", furnisher: "Midland Credit", accountRoot: "5521", role: "debt_buyer", originalCreditor: "Synchrony Bank", accountStatus: "Collection", dofd: "2025-03-01", dateOpened: "2024-11-15", currentBalance: 900 });
+    expect(row([after], 30).verdict).toBe("IMPOSSIBLE");
+    const proxy = { ...after, id: 31, dofd: "2024-11-15" };
+    expect(row([proxy], 31).verdict).toBe("RE-AGED");
+    expect(row([proxy], 31).reasons.some((x) => /open date appears to be used/.test(x.text))).toBe(true);
+    const flags = runFlags([after, proxy]);
+    expect(flags.filter((f) => f.flag === 0).map((f) => f.verdict)).toEqual(["IMPOSSIBLE", "DEFECT"]);
+  });
+
+  it("flags DOFD drift between bureaus and from the original creditor to the buyer as a CONTINUITY BREAK", () => {
+    const tu = { ...dadeExp, id: 32, bureau: "transunion" as const, dofd: "2024-06-01", paymentHistory: "2024-03:30" };
+    expect(row([dadeExp, tu], 1).verdict).toBe("CONTINUITY BREAK");
+    const oc = base({ id: 33, bureau: "experian", furnisher: "Synchrony Bank", accountRoot: "5521", accountStatus: "Charged off", paymentHistory: "2023-01:30, 2023-02:60, 2023-03:CO", dofd: "2023-01-01" });
+    const buyer = base({ id: 34, bureau: "experian", furnisher: "Midland Credit", accountRoot: "5521", role: "debt_buyer", originalCreditor: "Synchrony Bank", accountStatus: "Collection", dofd: "2023-09-01", dateOpened: "2023-10-01" });
+    expect(row([oc, buyer], 34).verdict).toBe("CONTINUITY BREAK");
+    expect(row([oc, buyer], 34).reasons.some((x) => /must be the same/.test(x.text))).toBe(true);
+  });
+
+  it("measures the purge date from the first late month and reports it as a flag 0 defect", () => {
+    const t = base({ id: 35, bureau: "equifax", furnisher: "Chase", accountRoot: "1010", accountStatus: "Charged off", paymentHistory: "2019-01:30, 2019-02:60, 2019-03:CO", dofd: "2021-01", onRecordUntil: "2028-06", currentBalance: 500 });
+    const r = row([t], 35);
+    expect(r.lawfulPurge).toBe("2026-06");
+    expect(r.verdict).toBe("RE-AGED");
+    expect(runFlags([t]).some((f) => f.flag === 0 && /2026-06/.test(f.defect))).toBe(true);
+    expect(() => fieldVerdicts({ ...t, dofd: "01/2021" })).not.toThrow();
+  });
+
+  it("marks a DOFD on a never-late account IMPOSSIBLE and missing data REQUIRES PROOF", () => {
+    const never = base({ id: 36, bureau: "experian", furnisher: "Bank", accountRoot: "7", accountStatus: "Paid, closed", paymentHistory: "2022-01:OK, 2022-02:OK", dofd: "2022-02-01", pastDue: 10 });
+    expect(row([never], 36).verdict).toBe("IMPOSSIBLE");
+    expect(row([jefferson], 5).verdict).toBe("REQUIRES PROOF"); // no grid transcribed
+  });
+
+  it("adds the DOFD schedule and § 1681s-2(a)(5) demands to every letter", () => {
+    const lines = [dadeExp, dadeEfx, lvnv];
+    const findings = runFlags(lines);
+    const [dade, buyer] = noticeDemandLetters(lines, findings, {}, "2026-12-05");
+    expect(dade.text).toContain("BLOCK 5 — DATE OF FIRST DELINQUENCY");
+    expect(dade.text).toContain("Dade County FCU …0815 | Equifax | 2024-01 | 2024-02-05 | +1 mo");
+    expect(buyer.text).toContain("not later than 90 days after furnishing the information");
+    expect(buyer.text).toContain("§ 1681s-2(a)(5)(B)(i)");
+    expect(buyer.text).toContain("Correct the date of first delinquency to the first late month");
+    expect(buyer.text).not.toMatch(/Each monthly Metro 2 transmission/);
+    const efx = bureauLetters(lines, findings, {}, "2026-12-05").find((l) => l.to === "Equifax")!;
+    expect(efx.text).toContain("EXHIBIT A — DOFD SCHEDULE");
+    expect(efx.text).toContain("Date of first delinquency (Exhibit A): RE-AGED");
+    expect(dofdScheduleText(dofdSchedule(lines))).toContain("DOFD SCHEDULE");
+    expect(audit(lines, [], {}, "2026-12-05").dofd.length).toBe(3);
   });
 });

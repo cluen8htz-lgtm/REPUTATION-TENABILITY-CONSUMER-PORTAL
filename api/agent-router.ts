@@ -77,8 +77,13 @@ Rules:
 - Account numbers: last digits only, never a full account or Social Security number.
 - Do not calculate legal deadlines. Fill nextDeadline only with a response date printed on a court paper, and say in deadlineLabel that staff must verify it.
 - No legal conclusions: do not call anything a violation, unlawful or invalid.
-- courtCase only for a summons, complaint or other court paper. tradelines only for a credit report (one per account per bureau).
+- courtCase only for a summons, complaint or other court paper. tradelines only for a credit report from Experian, Equifax or TransUnion (one per account per bureau).
 - For each tradeline, put the report's exact wording for that account (status, balance, dates, remarks) in excerpt, copied word for word; the dispute letters quote it.
+- Credit-report account dates printed as month and year only: write YYYY-MM.
+- paymentHistory: transcribe EVERY month of the account's payment-history grid, oldest first, as "YYYY-MM:rating" separated by commas, with the rating exactly as printed (OK, 30, 60, 90, 120, 150, 180, CO, COLL, VS, R, FC, ND). Include the current months as well as the late ones and never summarize: the audit derives the month the customer was first late from this grid (the date of first delinquency / re-aging audit, 15 U.S.C. § 1681s-2(a)(5)).
+- dofd: only the date the report labels as the date of first delinquency (e.g. "Date of 1st Delinquency", "Date of First Delinquency"). Never put the date opened, date of last activity, date of last payment or charge-off date in dofd.
+- onRecordUntil: the date the report says the item remains until or will be removed ("On record until", "Estimated month and year this item will be removed").
+- For collection and debt-buyer accounts, copy the original creditor name exactly as printed into originalCreditor and the collection account's date opened into dateOpened.
 - events: dated facts printed on the document (statement date, letter date, filing date, service date), one line each.
 - reportIdentity only for a credit report: copy the names, addresses (one per line), date of birth and the LAST 4 digits of the SSN as the bureau prints them.
 - certifiedMail: copy every certified-mail number exactly, digit for digit, from labels, PS Form 3800 receipts and green cards. Never invent or complete a number.`;
@@ -101,6 +106,13 @@ function sheetValues(items: DocumentReading["sheet"]) {
 }
 
 const date = (v: string | null | undefined) => (v && ISO.test(v.trim()) ? v.trim() : undefined);
+/** Credit-report dates: a full date, or month and year only ("YYYY-MM"; "MM/YYYY" is converted). */
+const monthOrDate = (v: string | null | undefined) => {
+  const t = v?.trim() ?? "";
+  if (ISO.test(t) || /^\d{4}-(0[1-9]|1[0-2])$/.test(t)) return t;
+  const m = /^(0?[1-9]|1[0-2])\/(\d{4})$/.exec(t);
+  return m ? `${m[2]}-${m[1].padStart(2, "0")}` : undefined;
+};
 const text = (v: string | null | undefined, max: number) => (v && v.trim() ? v.trim().slice(0, max) : undefined);
 
 /** Turns a reading into proposal rows (validated against each module's own input rules). */
@@ -132,8 +144,8 @@ export function proposalsFrom(reading: DocumentReading, fileName: string) {
   for (const t of reading.tradelines) {
     const parsed = TradelineSchema.safeParse(Object.fromEntries(Object.entries({
       ...t, accountRoot: t.accountRoot.replace(/\D/g, "").slice(-4) || t.accountRoot.slice(-4),
-      dateOpened: date(t.dateOpened), dofd: date(t.dofd), dateClosed: date(t.dateClosed), lastPayment: date(t.lastPayment), dateReported: date(t.dateReported),
-      firstReported: date(t.firstReported), onRecordUntil: date(t.onRecordUntil), reportDate: date(t.reportDate),
+      dateOpened: monthOrDate(t.dateOpened), dofd: monthOrDate(t.dofd), dateClosed: monthOrDate(t.dateClosed), lastPayment: monthOrDate(t.lastPayment), dateReported: monthOrDate(t.dateReported),
+      firstReported: monthOrDate(t.firstReported), onRecordUntil: monthOrDate(t.onRecordUntil), reportDate: date(t.reportDate),
     }).filter(([, v]) => v !== null && v !== undefined && v !== "")));
     if (parsed.success) rows.push({ kind: "tradeline", status: "proposed", summary: `Tradeline: ${parsed.data.furnisher} …${parsed.data.accountRoot} (${parsed.data.bureau})`, payload: parsed.data });
   }
