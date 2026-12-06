@@ -34,7 +34,7 @@ describe.skipIf(!run)("case-law bank (integration)", () => {
     await clean();
     const [p] = await db.select().from(schema.intakeParams).where(eq(schema.intakeParams.userId, USER));
     savedParams = p?.data ?? null;
-    const data = JSON.stringify({ ...(p ? JSON.parse(p.data) : {}), state: "FL" });
+    const data = JSON.stringify({ ...(p ? JSON.parse(p.data) : {}), state: "FL", forum: "federal_court" });
     await db.insert(schema.intakeParams).values({ userId: USER, data }).onDuplicateKeyUpdate({ set: { data } });
     const [{ id }] = await db.insert(schema.fcbaStatements).values({
       userId: USER, fileKey: `caselaw-test-${Date.now()}`, fileName: "acdv-response.pdf", exhibitLabel: "Exhibit Z", category: "correspondence", folder: "test",
@@ -64,6 +64,7 @@ describe.skipIf(!run)("case-law bank (integration)", () => {
     await expect(api.caselaw.remove({ id })).rejects.toThrow(/append-only/);
     const e = (await api.caselaw.load()).entries.find((x) => x.id === id)!;
     expect(e.weight.binding).toBe(true);
+    expect((await api.caselaw.load()).forum).toBe("federal");
     expect(e.bankLine).toMatch(/\| 11th Cir\. 2023 \|[\s\S]*\| Binding$/);
   });
 
@@ -77,7 +78,7 @@ describe.skipIf(!run)("case-law bank (integration)", () => {
     let bank = await api.caselaw.load();
     expect(bank.uses[0].block).toBe([
       "PRECEDENT ATTACHED: Test v. Furnisher, 11th Cir. 2023, at 7 — \"Checking a box is not an investigation.\"",
-      "WEIGHT: binding — controlling circuit? Y",
+      "WEIGHT: binding in federal court — controlling circuit? Y",
       "USE HERE BECAUSE: Experian verified in 2 days — Exhibit Z (acdv-response.pdf)",
     ].join("\n"));
     expect(bank.uses[0].problems).toEqual([]);
