@@ -74,6 +74,8 @@ export const portalRouter = createRouter({
 
   saveIntake: authedQuery
     .input(z.object({
+      fullName: z.string().trim().max(160).optional(),
+      email: z.union([z.literal(""), z.string().trim().email().max(320)]).optional(),
       phone: z.string().max(40).optional(),
       state: z.enum(["FL", "CA"]),
       county: countySchema,

@@ -140,7 +140,7 @@ export async function readNextDocument(userId: number, reader: Reader = defaultR
     return { read: doc.fileName, remaining: queue.length - 1 };
   }
   const profile = await db.query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, userId) });
-  const prompt = `Client intake: state ${profile?.state ?? "not given"}, county ${profile?.county ?? "not given"}, concern "${profile?.serviceInterest ?? "not given"}".
+  const prompt = `Client intake: name ${profile?.fullName || "not given"}, state ${profile?.state ?? "not given"}, county ${profile?.county ?? "not given"}, concern "${profile?.serviceInterest ?? "not given"}".
 Client's own account (their words, not evidence): ${(profile?.intakeNotes ?? "none").slice(0, 2000)}
 Document: "${doc.fileName}", uploaded as "${doc.folder}".
 Extraction sheet fields you may fill (key, label, type): ${SHEET_FIELDS.map(describeField).join("; ")}.`;

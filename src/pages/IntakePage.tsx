@@ -3,6 +3,7 @@ import { Check, Save } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { DOCUMENT_CATEGORIES, SERVICE_AREAS, SERVICE_INTERESTS } from "@contracts/portal";
 import { trpc } from "@/providers/trpc";
+import { useAuth } from "@/hooks/useAuth";
 import { LoadingPanel, PageTitle } from "@/components/PortalComponents";
 import { Tabs } from "@/components/ModuleKit";
 import { IntakeModule, type IntakeTab } from "@/components/IntakeModule";
@@ -10,6 +11,8 @@ import { Scanner } from "@/components/scanner/Scanner";
 import { fileToBase64 } from "@/lib/files";
 
 type IntakeProfile = {
+  fullName: string | null;
+  email: string | null;
   phone: string | null;
   state: string | null;
   county: string | null;
@@ -88,7 +91,11 @@ function ScanToFile({ office }: { office: boolean }) {
 
 function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
   const utils = trpc.useUtils();
+  const { user } = useAuth();
+  const account = user?.officeClient ?? user; // in the back office, the picked client's account
   const [form, setForm] = useState(() => ({
+    fullName: profile?.fullName || account?.name || "",
+    email: profile?.email || account?.email || "",
     phone: profile?.phone ?? "",
     state: (profile?.state === "CA" ? "CA" : "FL") as "FL" | "CA",
     county: profile?.county || "Miami-Dade",
@@ -115,7 +122,9 @@ function IntakeForm({ profile }: { profile?: IntakeProfile | null }) {
   return <>
     <form className="form-layout" onSubmit={(event) => { event.preventDefault(); save(true); }}>
       <section className="form-section"><div><span>01</span><h2>Contact and location</h2></div><div className="field-grid">
-        <label>Phone number<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" autoComplete="tel" /></label>
+        <label className="field-wide">Full name<input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} autoComplete="name" required maxLength={160} /></label>
+        <label>Email<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" autoComplete="email" required maxLength={320} /></label>
+        <label>Phone number<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" autoComplete="tel" required maxLength={40} /></label>
         <label>Preferred contact<select value={form.contactPreference} onChange={(e) => setForm({ ...form, contactPreference: e.target.value as ContactPreference })}><option>Secure message</option><option>Email</option><option>Phone</option><option>Text</option></select></label>
         <label>State<select value={form.state} onChange={(e) => { const state = e.target.value as "FL" | "CA"; setForm({ ...form, state, county: SERVICE_AREAS.find((area) => area.state === state)!.counties[0] }); }}><option value="FL">Florida</option><option value="CA">California</option></select></label>
         <label>County<select value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })}>{counties.map((county) => <option key={county}>{county}</option>)}</select></label>

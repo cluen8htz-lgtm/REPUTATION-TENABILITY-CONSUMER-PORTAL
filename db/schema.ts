@@ -29,6 +29,8 @@ export const users = mysqlTable("users", {
 export const clientProfiles = mysqlTable("clientProfiles", {
   id: serial("id").primaryKey(),
   userId: bigint("userId", { mode: "number", unsigned: true }).notNull().unique(),
+  fullName: varchar("fullName", { length: 160 }),
+  email: varchar("email", { length: 320 }),
   phone: varchar("phone", { length: 40 }),
   state: varchar("state", { length: 2 }),
   county: varchar("county", { length: 80 }),
