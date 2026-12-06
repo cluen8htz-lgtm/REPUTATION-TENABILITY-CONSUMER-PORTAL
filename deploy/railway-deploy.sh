@@ -12,7 +12,7 @@ set -euo pipefail
 : "${RAILWAY_TOKEN:?Set RAILWAY_TOKEN (Railway account or team token) in the environment.}"
 : "${RAILWAY_SERVICE_ID:?Set RAILWAY_SERVICE_ID (the portal app service).}"
 : "${RAILWAY_ENVIRONMENT_ID:?Set RAILWAY_ENVIRONMENT_ID (production).}"
-API=https://backboard.railway.com/graphql/v2
+API="${RAILWAY_API:-https://backboard.railway.com/graphql/v2}"  # override only for the local test (deploy/test-railway-deploy.sh)
 
 gql() {
   python3 -c 'import json,sys; print(json.dumps({"query": sys.argv[1]}))' "$1" \
@@ -65,12 +65,12 @@ D="$(gql "mutation{serviceInstanceDeployV2(serviceId:\"$RAILWAY_SERVICE_ID\", en
 echo "deployment $D"
 status=""
 for _ in $(seq 1 45); do
-  status="$(gql "query{deployment(id:\"$D\"){status}}" | grep -o '"status":"[A-Z_]*"' || true)"
+  status="$(gql "query{deployment(id:\"$D\"){status}}" | grep -o '"status": *"[A-Z_]*"' || true)"
   echo "$status"
   case "$status" in *SUCCESS*|*FAILED*|*CRASHED*|*REMOVED*) break;; esac
   sleep 20
 done
-gql "query{deploymentLogs(deploymentId:\"$D\", limit:200){message}}" | grep -o '"message":"[^"]*"' \
+gql "query{deploymentLogs(deploymentId:\"$D\", limit:200){message}}" | grep -o '"message": *"[^"]*"' \
   | grep -iE "migrations|Server running|error" | head || true
 [[ "$status" == *SUCCESS* ]] || { echo "Deploy did not succeed: $status" >&2; exit 3; }
 

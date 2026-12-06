@@ -25,6 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --legacy-peer-deps
+      - run: bash deploy/test-railway-deploy.sh
       - run: npm run check
       - run: npm run lint
       - run: npm test
