@@ -42,10 +42,14 @@ export default function IntakePage({ office = false }: { office?: boolean }) {
   if (isLoading) return <LoadingPanel />;
   if (error) return <div className="error-panel">The intake could not be loaded. Refresh the page or contact support.</div>;
   const i = intake.data;
+  // Clients see a clean slate after Submit: documents already sent stay in the back office, out of their list.
+  const sentAt = data?.profile?.submittedAt ? new Date(data.profile.submittedAt).getTime() : 0;
+  const fresh = (data?.documents ?? []).filter((d) => new Date(d.createdAt).getTime() > sentAt);
+  const sent = (data?.documents.length ?? 0) - fresh.length;
   const tabs: Array<{ value: Tab; label: string; count?: number }> = [
     { value: "contact", label: "Contact" },
     ...(office ? [{ value: "questionnaire" as const, label: "Case questionnaire" }] : []),
-    { value: "upload", label: "Upload documents", count: data?.documents.length || undefined },
+    { value: "upload", label: "Upload documents", count: (office ? data?.documents.length : fresh.length) || undefined },
     { value: "scan", label: "Scan documents" },
     ...(office ? [
       { value: "sheets" as const, label: "Extraction sheets", count: i?.sheets.length },
@@ -60,17 +64,17 @@ export default function IntakePage({ office = false }: { office?: boolean }) {
       : <PageTitle eyebrow="CLIENT INTAKE" title="Tell us what brings you here." description="1. Fill in your contact details. 2. Upload your PDFs or scan your papers. 3. Press Submit. Your file goes to our back office, where it is reviewed. Do not enter a full Social Security number." />}
     <Tabs<Tab> value={shown} onChange={setTab} tabs={tabs} />
     {shown === "contact" ? <IntakeForm profile={data?.profile} onSaved={office ? undefined : () => setTab("upload")} />
-      : shown === "upload" ? <UploadToFile office={office} />
+      : shown === "upload" ? <UploadToFile office={office} sentAt={office ? 0 : sentAt} sent={office ? 0 : sent} />
       : shown === "scan" ? <ScanToFile office={office} />
       : <IntakeModule tab={shown} />}
-    {!office && <SubmitPanel profile={data?.profile} documents={data?.documents.length ?? 0} />}
+    {!office && <SubmitPanel profile={data?.profile} documents={fresh.length} sent={sent} />}
   </>;
 }
 
 const MAX_UPLOAD = 15 * 1024 * 1024;
 
 /** Upload PDFs or photos from the device; each file goes to the client's documents. */
-function UploadToFile({ office }: { office: boolean }) {
+function UploadToFile({ office, sentAt, sent }: { office: boolean; sentAt: number; sent: number }) {
   const utils = trpc.useUtils();
   const docs = trpc.portal.listDocuments.useQuery();
   const [category, setCategory] = useState<string>("other");
@@ -96,6 +100,7 @@ function UploadToFile({ office }: { office: boolean }) {
     setBusy(false);
     setMessage(`${sent} file${sent === 1 ? "" : "s"} uploaded.${notSent.length ? ` Not uploaded: ${notSent.join("; ")}.` : ""}${!office && sent ? " Press Submit below when you're done." : ""}`);
   }
+  const shownDocs = (docs.data ?? []).filter((d) => new Date(d.createdAt).getTime() > sentAt);
   return <section className="upload-panel">
     <label className="scan-category">What is this document?<select value={category} onChange={(e) => setCategory(e.target.value)}>{DOCUMENT_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
     <label className={`upload-drop ${busy ? "busy" : ""}`}>
@@ -105,14 +110,15 @@ function UploadToFile({ office }: { office: boolean }) {
       <input type="file" accept="application/pdf,image/*" multiple disabled={busy} onChange={(e) => { void send(e.target.files); e.target.value = ""; }} />
     </label>
     {message && <p className="form-message" role="status">{message}</p>}
-    <h3 className="upload-list-title">{office ? "This client's documents" : "Your documents"}</h3>
-    {(docs.data ?? []).length === 0 ? <p className="muted-copy">No documents yet.</p>
-      : <ul className="upload-list">{docs.data!.map((d) => <li key={d.id}><span>{d.fileName}</span><small>{d.folder} · {formatDate(d.createdAt)}</small></li>)}</ul>}
+    <h3 className="upload-list-title">{office ? "This client's documents" : sent ? "New documents" : "Your documents"}</h3>
+    {sent > 0 && <p className="muted-copy">{sent} document{sent === 1 ? " was" : "s were"} already sent to our back office. Only new uploads are listed here.</p>}
+    {shownDocs.length === 0 ? <p className="muted-copy">{sent ? "No new documents yet." : "No documents yet."}</p>
+      : <ul className="upload-list">{shownDocs.map((d) => <li key={d.id}><span>{d.fileName}</span><small>{d.folder} · {formatDate(d.createdAt)}</small></li>)}</ul>}
   </section>;
 }
 
 /** Client only: checks the file is ready and sends it to the back office and the AI agent. */
-function SubmitPanel({ profile, documents }: { profile?: IntakeProfile | null; documents: number }) {
+function SubmitPanel({ profile, documents, sent }: { profile?: IntakeProfile | null; documents: number; sent: number }) {
   const utils = trpc.useUtils();
   const [message, setMessage] = useState("");
   const submit = trpc.agent.submit.useMutation({
@@ -127,7 +133,7 @@ function SubmitPanel({ profile, documents }: { profile?: IntakeProfile | null; d
     <h2>Submit to our back office</h2>
     <ul>
       <li className={contactDone ? "done" : ""}>{contactDone ? <Check /> : <CircleAlert />}Contact details: {contactDone ? "saved" : "fill in and save name, email, phone, address, state and county"}</li>
-      <li className={documents ? "done" : ""}>{documents ? <Check /> : <CircleAlert />}Documents: {documents ? `${documents} on file` : "none yet (upload or scan them)"}</li>
+      <li className={documents || sent ? "done" : ""}>{documents || sent ? <Check /> : <CircleAlert />}Documents: {documents ? `${documents} new, ready to send` : sent ? `${sent} already sent (add more if you have them)` : "none yet (upload or scan them)"}</li>
     </ul>
     {profile?.submittedAt && <p className="muted-copy">Last submitted {formatDate(profile.submittedAt)}.</p>}
     {message && <p className="form-message" role="status">{message}</p>}

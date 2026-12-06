@@ -171,4 +171,17 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect(await db.select().from(schema.fcbaStatements).where(eq(schema.fcbaStatements.userId, gone.id))).toHaveLength(0);
     expect(await db.select().from(schema.serviceRegister).where(eq(schema.serviceRegister.userId, gone.id))).toHaveLength(0);
   });
+  it("does not read or file the same file twice", async () => {
+    const { blob } = await import("../../api/lib/blob");
+    const k = `${key}.dup`;
+    await blob().put(k, new TextEncoder().encode("SUMMONS — Example Bank v. Smoke Tester"), "text/plain");
+    const [{ id }] = await db.insert(schema.documents).values({ userId: USER, fileKey: k, fileName: "summons.txt", contentType: "text/plain", size: 40, category: "court", folder: "Court Summons and Complaints" }).$returningId();
+    let calls = 0;
+    const r = await agent.readNextDocument(USER, async () => { calls++; return reading; });
+    expect(r.read).toBe("summons.txt");
+    expect(calls).toBe(0);
+    const rows = await db.select().from(schema.agentProposals).where(eq(schema.agentProposals.documentId, id));
+    expect(rows.map((x) => x.kind)).toEqual(["note"]);
+    expect(rows[0].summary).toMatch(/already read/);
+  });
 });

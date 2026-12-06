@@ -219,6 +219,15 @@ async function readNext(userId: number, reader: Reader) {
     await note(`${doc.fileName}: not read (${doc.size > MAX_BYTES ? "larger than 20 MB" : `the agent can't read ${type || "this file type"}`}). Review it by hand.`);
     return { read: doc.fileName, remaining: queue.length - 1 };
   }
+  // The same file uploaded again (same name and size as one already read) is not read or filed twice.
+  const readIds = new Set((await db.select({ id: agentProposals.documentId }).from(agentProposals)
+    .where(and(eq(agentProposals.userId, userId), eq(agentProposals.kind, "note")))).map((r) => r.id));
+  const twin = (await db.select({ id: documents.id, fileName: documents.fileName, size: documents.size }).from(documents).where(eq(documents.userId, userId)))
+    .find((d) => d.id !== doc.id && readIds.has(d.id) && d.fileName === doc.fileName && d.size === doc.size);
+  if (twin) {
+    await note(`${doc.fileName}: the same file was already read; not read or filed again.`);
+    return { read: doc.fileName, remaining: queue.length - 1 };
+  }
   const profile = await db.query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, userId) });
   const prompt = `Client intake: name ${profile?.fullName || "not given"}, state ${profile?.state ?? "not given"}, county ${profile?.county ?? "not given"}, concern "${profile?.serviceInterest ?? "not given"}".
 Client's own account (their words, not evidence): ${(profile?.intakeNotes ?? "none").slice(0, 2000)}
