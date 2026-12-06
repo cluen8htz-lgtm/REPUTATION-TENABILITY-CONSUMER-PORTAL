@@ -53,7 +53,7 @@ export const QUESTIONNAIRE: SectionSpec[] = [
   { id: "B", title: "Forum", blurb: "Where the case is or will be.", fields: [
     { key: "state", label: "State", type: "text", max: 2, hint: "Two letters, e.g. FL" },
     { key: "county", label: "County", type: "text", max: 80 },
-    { key: "forum", label: "Forum", type: "select", options: opt([["none", "Not filed yet"], ["court", "Court"], ["aaa", "AAA arbitration"]]) },
+    { key: "forum", label: "Forum", type: "select", options: opt([["none", "Not filed yet"], ["state_court", "State court"], ["federal_court", "Federal court"], ["court", "Court (state or federal not chosen)"], ["aaa", "AAA arbitration"]]), hint: "State or federal decides which case law binds; most collection suits are in state court." },
     { key: "court", label: "Court and division (or AAA office)", type: "text", max: 255 },
     { key: "caseNumber", label: "Case number", type: "text", max: 80 },
     { key: "posture", label: "Your side", type: "select", options: opt([["pre_suit", "Pre-suit"], ["plaintiff", "Plaintiff / claimant"], ["defendant", "Defendant / respondent"]]) },

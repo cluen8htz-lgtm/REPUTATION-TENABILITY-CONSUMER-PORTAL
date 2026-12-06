@@ -73,8 +73,9 @@ console.log(JSON.stringify({
   ],
   caselaw: {
     patternBanks: PATTERN_BANKS.map((b) => ({ bank: b.bank, topics: b.topics.map((t) => t.label) })),
-    weights: (["supreme", "circuit", "district", "state_high", "state_appellate"] as const).flatMap((level) => [["11", "FL"], ["9", "FL"], [null, "FL"], [null, "CA"]].map(([circuit, state]) =>
-      ({ level, circuit, entryState: level.startsWith("state") ? state : null, caseState: "FL", ...weight({ level, circuit: circuit as never, state: level.startsWith("state") ? state : null }, "FL") }))),
+    weights: ([["supreme", null, null], ["circuit", "11", null], ["circuit", "9", null], ["district", "11", null], ["state_high", null, "FL"], ["state_appellate", null, "FL"], ["state_appellate", null, "CA"]] as const)
+      .flatMap(([level, circuit, state]) => (["state", "federal", "arbitration", null] as const).map((forum) =>
+        ({ level, circuit, entryState: state, caseState: "FL", ...weight({ level, circuit: circuit as never, state }, { state: "FL", forum }), forum: forum ?? "(not set)" }))),
   },
   stateNotes: ["FL", "CA", "TX", null].map((st) => ({ state: st, letter: stateNote(stateRowsText, "letter", st).text, filing: stateNote("summons answer", "filing", st).text })),
   outputGates: (["letter", "filing", "affidavit"] as const).map((k) => ({ kind: k, gates: gates(del(k), ctx).map((g) => ({ title: g.title, failDetail: g.detail })) })),

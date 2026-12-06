@@ -14,7 +14,7 @@ import { caselawEntries, caselawUses, fcbaStatements, intakeParams } from "@db/s
 import {
   CIRCUITS, ELEMENTS, ENTRY_FOOTER, LEVELS, LEVEL_LABEL, PATTERN_BANKS, POSTURES, POSTURE_LABEL, SIDES, STATUTES, STATUTE_LABEL, TOPICS, TOPIC_LABEL,
   attachmentProblems, bankEntryLine, coverage, entryText, isCurrent, missingParts, pickQuote, precedentBlock, retrieve, shortCite, warnings, weight,
-  type Draft, type Entry,
+  forumFromIntake, type Draft, type Entry, type Venue,
 } from "@contracts/caselaw";
 
 const id = z.number().int().positive();
@@ -57,11 +57,17 @@ const parseDraft = (s: string): Draft | null => {
 };
 
 export async function caseState(userId: number) {
+  return (await caseVenue(userId)).state;
+}
+
+/** The case state and court system from Intake (Doctrine 12 needs both). */
+export async function caseVenue(userId: number): Promise<Venue> {
   const [row] = await getDb().select({ data: intakeParams.data }).from(intakeParams).where(eq(intakeParams.userId, userId));
   try {
-    const st = (JSON.parse(row?.data ?? "{}") as { state?: unknown }).state;
-    return typeof st === "string" && st.trim() ? st.trim().toUpperCase().slice(0, 2) : null;
-  } catch { return null; }
+    const p = JSON.parse(row?.data ?? "{}") as { state?: unknown; forum?: unknown };
+    const st = typeof p.state === "string" && p.state.trim() ? p.state.trim().toUpperCase().slice(0, 2) : null;
+    return { state: st, forum: forumFromIntake(p.forum) };
+  } catch { return { state: null, forum: null }; }
 }
 
 async function entries(userId: number): Promise<Entry[]> {
@@ -83,7 +89,7 @@ export async function loadCaselaw(userId: number) {
   const db = getDb();
   const [list, state, useRows, exhibits] = await Promise.all([
     entries(userId),
-    caseState(userId),
+    caseVenue(userId),
     db.select().from(caselawUses).where(eq(caselawUses.userId, userId)).orderBy(asc(caselawUses.id)),
     db.select({ id: fcbaStatements.id, exhibitLabel: fcbaStatements.exhibitLabel, fileName: fcbaStatements.fileName, proves: fcbaStatements.proves, statute: fcbaStatements.statute })
       .from(fcbaStatements).where(eq(fcbaStatements.userId, userId)).orderBy(asc(fcbaStatements.id)),
@@ -91,7 +97,8 @@ export async function loadCaselaw(userId: number) {
   const byId = new Map(list.map((e) => [e.id, e]));
   const exhibitById = new Map(exhibits.map((x) => [x.id, x]));
   return {
-    caseState: state,
+    caseState: state.state,
+    forum: state.forum,
     entries: list.slice().reverse().map((e) => {
       const w = weight(e, state);
       return {
@@ -141,7 +148,7 @@ export async function loadCaselaw(userId: number) {
 
 /** Retrieval for one statute and optional topic (strongest binding, persuasive, defense-side). */
 export async function retrieveCaselaw(userId: number, statute: (typeof STATUTES)[number], topic: (typeof TOPICS)[number] | null) {
-  const [list, state] = await Promise.all([entries(userId), caseState(userId)]);
+  const [list, state] = await Promise.all([entries(userId), caseVenue(userId)]);
   const r = retrieve(list, { statute, topic }, state);
   const pick = (e: Entry | null) => e && { id: e.id, cite: shortCite(e), quote: pickQuote(e, topic), weight: weight(e, state), holding: e.holding };
   return { binding: pick(r.binding), persuasive: pick(r.persuasive), defense: pick(r.defense), gaps: r.gaps };

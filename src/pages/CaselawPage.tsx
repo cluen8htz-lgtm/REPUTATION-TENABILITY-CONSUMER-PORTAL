@@ -76,7 +76,8 @@ export default function CaselawPage() {
     <PageTitle eyebrow="CASE-LAW BANK · STAGE 09" title="Case-law bank" description="Every opinion you read is dissected once into eight parts and kept for good. Once you've reviewed an entry it's locked; a correction is a new entry that replaces it, and both stay. Only reviewed entries with a pinpoint on every quote can be cited." />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     {!d.caseState && <p className="workspace-gap"><TriangleAlert /><span>Your case state isn't set, so binding weight can't be checked (Doctrine 12). Add it in <Link to="/portal/intake">My intake → Case questionnaire</Link>.</span></p>}
-    {d.caseState && <p className="muted-copy">Weight is checked for a case in <strong>{d.caseState}</strong> (from your intake).</p>}
+    {d.caseState && <p className="muted-copy">Weight is checked for a case in <strong>{d.caseState}</strong>{d.forum ? <> in <strong>{d.forum === "arbitration" ? "AAA arbitration" : `${d.forum} court`}</strong></> : null} (from your intake).</p>}
+    {d.caseState && !d.forum && <p className="workspace-gap"><TriangleAlert /><span>Choose state court, federal court or AAA arbitration in <Link to="/portal/intake">My intake → Forum</Link>. Until then, only U.S. Supreme Court decisions are marked binding: a federal circuit binds federal courts but not state courts, where most collection suits are.</span></p>}
     <Tabs<Tab> value={tab} onChange={setTab} tabs={[
       { value: "bank", label: "Bank", count: d.entries.length || undefined },
       { value: "retrieve", label: "Find precedent" },

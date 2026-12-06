@@ -52,12 +52,16 @@ PRIORITY = [
      "Now: flag 3 is retired and never raised.",
      "Furnishing is voluntary; nothing in § 1681s-2(a)(2) requires reporting to every bureau.",
      "Changed on 2026-12-06 (portal PR #32). Confirm."),
-    (Q, "Case-law weight ignores the forum (state court vs. federal court vs. arbitration)",
-     "Case-law bank, Doctrine 12: a decision of the circuit covering the case state is labelled 'Binding'.",
-     "Federal circuit decisions bind federal courts in that circuit; Florida and California state courts deciding "
-     "federal FCRA/FDCPA questions generally treat them as persuasive. Most collection suits are in state court, and "
-     "nothing binds an arbitrator in the same way.",
-     "Add the forum (state court / federal court / arbitration) to Intake and compute weight from it."),
+    (C, "Case-law weight now depends on the forum (state court / federal court / arbitration)",
+     "Before: Doctrine 12 labelled a decision of the circuit covering the case state 'Binding' wherever the case was. "
+     "Now: Intake → Forum offers State court, Federal court and AAA arbitration. A controlling-circuit decision is "
+     "Binding only in federal court and Persuasive in state court; the home state's appellate decisions bind its state "
+     "courts [VERIFY when appellate districts conflict] and guide federal courts (a state supreme court is followed on "
+     "state law); in arbitration nothing is labelled Binding. With the court system unset, only U.S. Supreme Court "
+     "decisions are labelled Binding and the bank asks for the forum. See Section 5.",
+     "Federal circuit decisions bind federal courts in that circuit; state courts deciding federal FCRA/FDCPA questions "
+     "generally treat them as persuasive. Most collection suits are in state court.",
+     "Changed on 2026-12-06 (portal forum-weight PR). Confirm the rules and the wording of each label."),
     (C, "Case citations",
      "Before: Intake cited 'Vincent v. The Money Store, 736 F.3d 88 (2d Cir. 2013)' for assignee defenses; FCBA-008 cited "
      "Krieger for carried-forward balances restarting the 60-day window; the furnisher letter said the FTC staff opinion to "
@@ -266,9 +270,9 @@ table(["Key", "Statute", "Basis (sample)", "Pre-check", "Decision / notes"],
       [(s["key"], s["statute"], s["basis"], cite_note(s["statute"], s["basis"]), "") for s in d["disputeSuggestions"]], [1.8, 3.4, 5, 4.6, 2])
 
 h("5. Case-law bank: binding-weight rule (Doctrine 12) and pattern banks")
-p("Weight computed for a Florida case. See priority finding 5 on forum.", italic=True)
-table(["Court level", "Circuit", "Court's state", "Label", "Note as shown", "Decision / notes"],
-      [(w["level"], w["circuit"] or "—", w["entryState"] or "—", w["label"], w["note"], "") for w in d["caselaw"]["weights"]], [2.4, 1.4, 1.6, 1.8, 7.6, 2])
+p("Weight computed for a Florida case in each court system (Intake → Forum). See priority finding 5.", italic=True)
+table(["Court level", "Circuit", "Court's state", "Client's forum", "Label", "Note as shown", "Decision / notes"],
+      [(w["level"], w["circuit"] or "—", w["entryState"] or "—", w["forum"], w["label"], w["note"], "") for w in d["caselaw"]["weights"]], [2.2, 1.2, 1.4, 1.8, 2.2, 6.4, 2])
 table(["Pattern bank", "Research topics as shown", "Decision / notes"],
       [(b["bank"], "\n".join(b["topics"]), "") for b in d["caselaw"]["patternBanks"]], [3, 12, 2])
 
