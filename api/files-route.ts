@@ -18,6 +18,9 @@ import { blob } from "./lib/blob";
 import { textToPdf } from "./fcba/annotate";
 import { deadlineStatus } from "@contracts/fcba-engine";
 import { log } from "./lib/logger";
+import { loadAudit } from "./audit-router";
+import { listServiceRegister } from "./fcba/service";
+import { formatTracking } from "@contracts/service";
 
 type App = Hono<{ Bindings: HttpBindings }>;
 
@@ -136,6 +139,22 @@ export function registerFileRoutes(app: App) {
     for (const d of disputes) {
       manifest.push(`- ${d.noticeType.replaceAll("_", " ")} — ${d.creditorName} (****${d.accountLast4}) — ${d.status}${d.ackDeadline ? `; acknowledge by ${d.ackDeadline}` : ""}${d.resolveDeadline ? `; resolve by ${d.resolveDeadline}` : ""}`);
       if (d.letterDraft) files[`Letters/${d.noticeType}-${d.accountLast4}-${d.id}.pdf`] = await textToPdf(`${d.creditorName} — account ending ${d.accountLast4}`, d.letterDraft);
+    }
+    // Credit report audit: the furnisher and bureau dispute letters the rule engine drafted (staff review before mailing).
+    const audit = await loadAudit(user.id);
+    if (audit.letters.length) {
+      manifest.push("", "DISPUTE LETTERS (Credit report audit; drafts for review before mailing)");
+      for (const [i, l] of audit.letters.entries()) {
+        const name = `Letters/Credit audit/${String(i + 1).padStart(2, "0")} ${safeName(l.title).slice(0, 120)}.pdf`;
+        files[name] = await textToPdf(l.title, l.text);
+        manifest.push(`- ${l.title} — to ${l.to}`);
+      }
+    }
+    const service = await listServiceRegister(user.id);
+    if (service.entries.length) {
+      manifest.push("", "CERTIFIED MAIL (Proof of service)");
+      for (const e of service.entries) manifest.push(`- No. ${formatTracking(e.trackingNumber)} — ${e.letter} — to ${e.addressee.split("\n")[0]}${e.mailedDate ? ` — mailed ${e.mailedDate}` : ""}${e.deliveredDate ? ` — delivered ${e.deliveredDate}` : ""}`);
+      files["Proof of service/Certified mail register.txt"] = strToU8(service.registerText);
     }
     files["MANIFEST.txt"] = strToU8(manifest.join("\n"));
     const zip = zipSync(files, { level: 6 });

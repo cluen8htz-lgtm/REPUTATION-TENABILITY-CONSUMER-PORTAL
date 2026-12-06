@@ -557,7 +557,7 @@ export const agentProposals = mysqlTable("agentProposals", {
   id: serial("id").primaryKey(),
   userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
   documentId: bigint("documentId", { mode: "number", unsigned: true }),
-  kind: mysqlEnum("kind", ["note", "sheet", "case", "tradeline", "event"]).notNull(),
+  kind: mysqlEnum("kind", ["note", "exhibit", "sheet", "case", "tradeline", "identity", "mail", "event"]).notNull(),
   summary: varchar("summary", { length: 600 }).notNull(),
   payload: text("payload").notNull(),
   status: mysqlEnum("status", ["proposed", "accepted", "rejected", "info"]).default("proposed").notNull(),

@@ -1,24 +1,32 @@
 /**
- * agent-router.ts — the back-office AI agent. For the client staff picked, it reads each uploaded or scanned document
- * (one per call, so a long file never times out a request) together with the client's intake, and drafts entries for
- * the back-office pages: an extraction sheet, a court case, credit-report tradelines and timeline events.
- *
- * Nothing it drafts reaches a module until staff accept it (the human review gate). It copies what is printed; it
- * does not compute legal deadlines or reach legal conclusions. Reputation Tenability is not a law firm.
+ * agent-router.ts — the back-office AI agent. It reads each of a client's uploaded or scanned documents (one per call,
+ * so a long file never times out a request) together with their intake, and saves what it finds straight to the
+ * back-office pages (autopilot):
+ *   - every document is filed as a labeled exhibit (the evidence file, /api/bundles/fcba.zip);
+ *   - credit reports → tradelines and the bureau's identity section on the Metro 2 audit, whose rule engine then
+ *     produces the furnisher and bureau dispute letters;
+ *   - certified-mail labels and receipts → the Proof of service register;
+ *   - court papers → a court case; dated facts → the master timeline; key fields → an extraction sheet.
+ * Every entry is logged on the AI agent page; one that a module rejects stays open there for staff. It copies what is
+ * printed; it does not compute legal deadlines or reach legal conclusions, and nothing is mailed without staff.
+ * Reputation Tenability is not a law firm.
  */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { agentProposals, clientProfiles, courtCases, documents } from "@db/schema";
+import { agentProposals, clientProfiles, courtCases, documents, intakeEvents, intakeSheets, m2Identities, m2Tradelines, serviceRegister } from "@db/schema";
 import { SHEET_FIELDS, cleanValues, type FieldSpec } from "@contracts/intake";
 import { BUREAUS, ROLES } from "@contracts/metro2";
+import { normalizeTracking } from "@contracts/service";
 import { getDb } from "./queries/connection";
 import { authedQuery, createRouter, officeQuery } from "./middleware";
 import { blob } from "./lib/blob";
 import { log } from "./lib/logger";
 import { AiUnavailable, aiConfigured, extractStructured, type Attachment } from "./ai/llm";
 import { EventInput, addEvent, saveSheet } from "./intake-router";
-import { TradelineSchema, saveTradeline } from "./audit-router";
+import { IdentitySchema, TradelineSchema, loadAudit, saveIdentity, saveTradeline } from "./audit-router";
+import { ServiceInputSchema, addServiceEntry, listServiceRegister } from "./fcba/service";
+import { analyzeFcbaExhibit, fileFcbaExhibit } from "./fcba-router";
 import { assertServiceArea } from "./portal-router";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -29,8 +37,10 @@ const nullText = z.string().nullable();
 
 /** What the model returns for one document. Every field is nullable: blank on the page means blank here. */
 export const DocumentReading = z.object({
-  docType: z.enum(["court_summons", "court_pleading", "credit_report", "billing_statement", "collection_letter", "repossession", "payment_record", "correspondence", "other"]),
+  docType: z.enum(["court_summons", "court_pleading", "credit_report", "billing_statement", "collection_letter", "repossession", "payment_record", "correspondence", "mail_receipt", "other"]),
   summary: z.string().describe("Two or three plain sentences: what the document is, who sent it, its date, the amounts. Facts only."),
+  docDate: nullText.describe("The date printed on the document (YYYY-MM-DD), or null."),
+  proves: z.string().describe("One factual sentence for the evidence log: what this document shows. No legal conclusions."),
   suggestedPage: z.enum(["cases", "audit", "billing_error", "disputes", "repossession", "documents"]),
   sheetTitle: nullText,
   sheet: z.array(z.object({ key: z.enum(sheetKeys), value: z.string() })),
@@ -46,6 +56,13 @@ export const DocumentReading = z.object({
     onRecordUntil: nullText, reportDate: nullText, reportNumber: nullText, excerpt: nullText,
   })),
   events: z.array(z.object({ date: z.string(), event: z.string() })),
+  reportIdentity: z.object({
+    bureau: z.enum(BUREAUS).nullable(), names: nullText, addresses: nullText, ssnLast4: nullText, dob: nullText,
+  }).nullable().describe("Credit report only: the personal-information section exactly as the bureau prints it."),
+  certifiedMail: z.array(z.object({
+    trackingNumber: z.string().describe("The full certified-mail / USPS tracking number as printed (20-22 digits)."),
+    addressee: nullText, mailedDate: nullText, letter: nullText.describe("What was mailed, if printed or written on the label."),
+  })).describe("Every certified-mail label, PS Form 3800 receipt or green card shown in the document."),
 });
 export type DocumentReading = z.infer<typeof DocumentReading>;
 export type Reader = (opts: { prompt: string; system: string; attachment: Attachment }) => Promise<DocumentReading>;
@@ -61,7 +78,10 @@ Rules:
 - Do not calculate legal deadlines. Fill nextDeadline only with a response date printed on a court paper, and say in deadlineLabel that staff must verify it.
 - No legal conclusions: do not call anything a violation, unlawful or invalid.
 - courtCase only for a summons, complaint or other court paper. tradelines only for a credit report (one per account per bureau).
-- events: dated facts printed on the document (statement date, letter date, filing date, service date), one line each.`;
+- For each tradeline, put the report's exact wording for that account (status, balance, dates, remarks) in excerpt, copied word for word; the dispute letters quote it.
+- events: dated facts printed on the document (statement date, letter date, filing date, service date), one line each.
+- reportIdentity only for a credit report: copy the names, addresses (one per line), date of birth and the LAST 4 digits of the SSN as the bureau prints them.
+- certifiedMail: copy every certified-mail number exactly, digit for digit, from labels, PS Form 3800 receipts and green cards. Never invent or complete a number.`;
 
 function sheetValues(items: DocumentReading["sheet"]) {
   const raw: Record<string, unknown> = {};
@@ -84,9 +104,18 @@ const date = (v: string | null | undefined) => (v && ISO.test(v.trim()) ? v.trim
 const text = (v: string | null | undefined, max: number) => (v && v.trim() ? v.trim().slice(0, max) : undefined);
 
 /** Turns a reading into proposal rows (validated against each module's own input rules). */
+const EXHIBIT_CATEGORY: Record<DocumentReading["docType"], string> = {
+  credit_report: "credit_reports", billing_statement: "statements", payment_record: "statements", mail_receipt: "tracking",
+  collection_letter: "responses", repossession: "agreement", court_summons: "disputes", court_pleading: "disputes", correspondence: "disputes", other: "disputes",
+};
+const BUREAU_RE = /equifax|experian|trans\s*union/i;
+
+export type ProposalKind = "note" | "exhibit" | "sheet" | "case" | "tradeline" | "identity" | "mail" | "event";
+
 export function proposalsFrom(reading: DocumentReading, fileName: string) {
-  const rows: Array<{ kind: "note" | "sheet" | "case" | "tradeline" | "event"; summary: string; payload: unknown; status: "proposed" | "info" }> = [];
+  const rows: Array<{ kind: ProposalKind; summary: string; payload: unknown; status: "proposed" | "info" }> = [];
   rows.push({ kind: "note", status: "info", summary: reading.summary.slice(0, 600), payload: { docType: reading.docType, suggestedPage: reading.suggestedPage, fileName } });
+  rows.push({ kind: "exhibit", status: "proposed", summary: `Evidence: filed ${fileName} as an exhibit`, payload: { category: EXHIBIT_CATEGORY[reading.docType] ?? "disputes", docDate: date(reading.docDate), proves: text(reading.proves, 1000), docType: reading.docType } });
   const values = sheetValues(reading.sheet);
   if (Object.keys(values).length) rows.push({ kind: "sheet", status: "proposed", summary: `Extraction sheet: ${reading.sheetTitle || fileName}`, payload: { title: (reading.sheetTitle || fileName).slice(0, 255), values } });
   const c = reading.courtCase;
@@ -112,6 +141,24 @@ export function proposalsFrom(reading: DocumentReading, fileName: string) {
     const parsed = EventInput.safeParse({ date: e.date.trim(), event: e.event.trim().slice(0, 500), source: fileName.slice(0, 255) });
     if (parsed.success) rows.push({ kind: "event", status: "proposed", summary: `Timeline ${parsed.data.date}: ${parsed.data.event}`.slice(0, 600), payload: parsed.data });
   }
+  const id = reading.reportIdentity;
+  if (reading.docType === "credit_report" && id?.bureau) {
+    const ssn = (id.ssnLast4 ?? "").replace(/\D/g, "").slice(-4);
+    const parsed = IdentitySchema.safeParse({ bureau: id.bureau, names: text(id.names, 2000) ?? null, addresses: text(id.addresses, 2000) ?? null, ssnLast4: ssn.length === 4 ? ssn : null, dob: date(id.dob) ?? null });
+    if (parsed.success) rows.push({ kind: "identity", status: "proposed", summary: `Credit report audit: ${id.bureau} personal information`, payload: parsed.data });
+  }
+  const seen = new Set<string>();
+  for (const m of reading.certifiedMail) {
+    const digits = normalizeTracking(m.trackingNumber);
+    if (seen.has(digits)) continue;
+    seen.add(digits);
+    const addressee = text(m.addressee, 500) ?? "Addressee not printed";
+    const parsed = ServiceInputSchema.safeParse({
+      letter: text(m.letter, 255) ?? `Letter to ${addressee.split("\n")[0]}`.slice(0, 255), addressee, trackingNumber: digits, mailedDate: date(m.mailedDate),
+      letterType: BUREAU_RE.test(addressee) ? "fcra_bureau" : "other", notes: `Read by the AI agent from ${fileName}.`,
+    });
+    if (parsed.success) rows.push({ kind: "mail", status: "proposed", summary: `Certified mail ${parsed.data.trackingNumber} to ${addressee.split("\n")[0]}`.slice(0, 600), payload: parsed.data });
+  }
   return rows;
 }
 
@@ -120,8 +167,9 @@ const defaultReader: Reader = ({ prompt, system, attachment }) =>
 
 async function unreadDocuments(userId: number) {
   const db = getDb();
+  // A document counts as read once it has its note (Read again removes the note).
   const done = await db.select({ id: agentProposals.documentId }).from(agentProposals)
-    .where(and(eq(agentProposals.userId, userId), isNotNull(agentProposals.documentId)));
+    .where(and(eq(agentProposals.userId, userId), isNotNull(agentProposals.documentId), eq(agentProposals.kind, "note")));
   const seen = new Set(done.map((d) => d.id));
   const docs = await db.select().from(documents).where(eq(documents.userId, userId)).orderBy(asc(documents.createdAt));
   return docs.filter((d) => !seen.has(d.id));
@@ -180,6 +228,7 @@ Extraction sheet fields you may fill (key, label, type): ${SHEET_FIELDS.map(desc
     const reading = await reader({ prompt, system: AGENT_SYSTEM, attachment: { bytes: await blob().get(doc.fileKey), contentType: type, title: doc.fileName } });
     const rows = proposalsFrom(reading, doc.fileName);
     await db.insert(agentProposals).values(rows.map((r) => ({ userId, documentId: doc.id, kind: r.kind, status: r.status, summary: r.summary, payload: JSON.stringify(r.payload) })));
+    await autopilot(userId, doc.id);
     return { read: doc.fileName, remaining: queue.length - 1 };
   } catch (error) {
     if (error instanceof AiUnavailable && error.reason !== "invalid" && error.reason !== "refused") throw new TRPCError({ code: "PRECONDITION_FAILED", message: error.message });
@@ -189,40 +238,148 @@ Extraction sheet fields you may fill (key, label, type): ${SHEET_FIELDS.map(desc
   }
 }
 
-/** Applies an accepted proposal through the module's own save function. */
-async function apply(userId: number, p: typeof agentProposals.$inferSelect) {
+type Applied = { skipped?: string; exhibitId?: number; warning?: string | null };
+
+/** Fills the audit's consumer identity (used in every letter) from the intake, if staff haven't entered one. */
+async function ensureConsumerIdentity(userId: number) {
+  const db = getDb();
+  const [me] = await db.select({ id: m2Identities.id }).from(m2Identities).where(and(eq(m2Identities.userId, userId), eq(m2Identities.bureau, "consumer")));
+  if (me) return;
+  const p = await db.query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, userId) });
+  if (p?.fullName && p.address) await saveIdentity(userId, { bureau: "consumer", names: p.fullName, addresses: p.address, ssnLast4: null, dob: null });
+}
+
+/** Saves one entry through the module's own save function. Re-reading a document never adds the same thing twice. */
+async function apply(userId: number, p: typeof agentProposals.$inferSelect, exhibitId: number | null): Promise<Applied> {
+  const db = getDb();
   const payload = JSON.parse(p.payload);
   switch (p.kind) {
-    case "sheet": return saveSheet(userId, null, { title: payload.title, values: payload.values, exhibitId: null });
-    case "tradeline": return saveTradeline(userId, null, TradelineSchema.parse(payload));
-    case "event": return addEvent(userId, EventInput.parse(payload));
+    case "exhibit": {
+      const doc = p.documentId ? await db.query.documents.findFirst({ where: and(eq(documents.id, p.documentId), eq(documents.userId, userId)) }) : undefined;
+      if (!doc) throw new TRPCError({ code: "NOT_FOUND", message: "The document is no longer on file." });
+      const [done] = await db.select({ payload: agentProposals.payload }).from(agentProposals)
+        .where(and(eq(agentProposals.userId, userId), eq(agentProposals.documentId, doc.id), eq(agentProposals.kind, "exhibit"), eq(agentProposals.status, "accepted")));
+      if (done) return { skipped: "already filed", exhibitId: JSON.parse(done.payload).exhibitId };
+      const filed = await fileFcbaExhibit(userId, {
+        name: doc.fileName, bytes: await blob().get(doc.fileKey), contentType: doc.contentType ?? undefined, category: payload.category, isFirstStatement: false,
+        docDate: payload.docDate, source: "Client upload, read by the AI agent", proves: payload.proves,
+      });
+      if (payload.category === "statements" && payload.docType === "billing_statement") {
+        void analyzeFcbaExhibit(userId, filed.id).catch((e) => log.warn("agent: statement analysis failed", { userId, error: e instanceof Error ? e.message : String(e) }));
+      }
+      return { exhibitId: filed.id };
+    }
+    case "sheet": {
+      if (exhibitId) {
+        const [same] = await db.select({ id: intakeSheets.id }).from(intakeSheets).where(and(eq(intakeSheets.userId, userId), eq(intakeSheets.exhibitId, exhibitId), eq(intakeSheets.title, payload.title)));
+        if (same) { await saveSheet(userId, same.id, { title: payload.title, values: payload.values, exhibitId }); return { skipped: "updated the sheet already on file" }; }
+      }
+      await saveSheet(userId, null, { title: payload.title, values: payload.values, exhibitId });
+      return {};
+    }
+    case "tradeline": {
+      const t = TradelineSchema.parse(payload);
+      const [same] = await db.select({ id: m2Tradelines.id }).from(m2Tradelines)
+        .where(and(eq(m2Tradelines.userId, userId), eq(m2Tradelines.bureau, t.bureau), eq(m2Tradelines.furnisher, t.furnisher), eq(m2Tradelines.accountRoot, t.accountRoot)));
+      await saveTradeline(userId, same?.id ?? null, t);
+      return same ? { skipped: "updated the tradeline already on file" } : {};
+    }
+    case "identity": await saveIdentity(userId, IdentitySchema.parse(payload)); return {};
+    case "mail": {
+      const m = ServiceInputSchema.parse(payload);
+      const [same] = await db.select({ id: serviceRegister.id }).from(serviceRegister).where(and(eq(serviceRegister.userId, userId), eq(serviceRegister.trackingNumber, m.trackingNumber)));
+      if (same) return { skipped: "this number is already in Proof of service" };
+      const r = await addServiceEntry(userId, m);
+      return { warning: r.warning };
+    }
+    case "event": {
+      const e = EventInput.parse(payload);
+      const [same] = await db.select({ id: intakeEvents.id }).from(intakeEvents).where(and(eq(intakeEvents.userId, userId), eq(intakeEvents.date, e.date), eq(intakeEvents.event, e.event)));
+      if (same) return { skipped: "already on the timeline" };
+      await addEvent(userId, { ...e, exhibitId });
+      return {};
+    }
     case "case": {
-      const profile = await getDb().query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, userId) });
+      const profile = await db.query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, userId) });
       if (!profile?.state || !profile.county) throw new TRPCError({ code: "BAD_REQUEST", message: "Set the client's state and county under Intake review → Contact first." });
       assertServiceArea(profile.state, profile.county);
-      await getDb().insert(courtCases).values({ userId, state: profile.state as "FL" | "CA", county: profile.county, ...payload });
-      return { ok: true };
+      if (payload.caseNumber) {
+        const [same] = await db.select({ id: courtCases.id }).from(courtCases).where(and(eq(courtCases.userId, userId), eq(courtCases.caseNumber, payload.caseNumber)));
+        if (same) return { skipped: "this case number is already on file" };
+      }
+      await db.insert(courtCases).values({ userId, state: profile.state as "FL" | "CA", county: profile.county, ...payload });
+      return {};
     }
     default: throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing to apply." });
   }
 }
 
+const ORDER: ProposalKind[] = ["exhibit", "identity", "tradeline", "mail", "case", "event", "sheet"];
+
+/** Saves one entry and records the outcome. Errors stay on the entry, open for staff. */
+async function applyOne(userId: number, p: typeof agentProposals.$inferSelect, exhibitId: number | null, staffId: number | null) {
+  const db = getDb();
+  try {
+    const r = await apply(userId, p, exhibitId);
+    const payload = r.exhibitId ? JSON.stringify({ ...JSON.parse(p.payload), exhibitId: r.exhibitId }) : p.payload;
+    await db.update(agentProposals).set({ status: "accepted", payload, error: (r.skipped ?? r.warning ?? null)?.slice(0, 500) ?? null, decidedBy: staffId, decidedAt: new Date() }).where(eq(agentProposals.id, p.id));
+    return r;
+  } catch (error) {
+    const message = error instanceof TRPCError ? error.message : error instanceof z.ZodError ? "A value didn't pass the page's checks. Enter it by hand." : "This entry could not be saved. Enter it on the page by hand.";
+    await db.update(agentProposals).set({ error: message.slice(0, 500) }).where(eq(agentProposals.id, p.id));
+    throw new TRPCError({ code: "BAD_REQUEST", message });
+  }
+}
+
+/** Autopilot: saves every open entry of one document, the exhibit first so the rest can point to it. */
+export async function autopilot(userId: number, documentId: number) {
+  const db = getDb();
+  await ensureConsumerIdentity(userId);
+  const open = await db.select().from(agentProposals).where(and(eq(agentProposals.userId, userId), eq(agentProposals.documentId, documentId), eq(agentProposals.status, "proposed")));
+  open.sort((a, b) => ORDER.indexOf(a.kind as ProposalKind) - ORDER.indexOf(b.kind as ProposalKind));
+  let exhibitId: number | null = null;
+  const [filed] = await db.select({ payload: agentProposals.payload }).from(agentProposals)
+    .where(and(eq(agentProposals.userId, userId), eq(agentProposals.documentId, documentId), eq(agentProposals.kind, "exhibit"), eq(agentProposals.status, "accepted")));
+  if (filed) exhibitId = JSON.parse(filed.payload).exhibitId ?? null;
+  for (const p of open) {
+    try {
+      const r = await applyOne(userId, p, exhibitId, null);
+      if (p.kind === "exhibit" && r.exhibitId) exhibitId = r.exhibitId;
+    } catch { /* left open with its error */ }
+  }
+}
+
+/** Staff retry (accept) or dismiss (reject) an entry the autopilot couldn't save. */
 async function decide(userId: number, staffId: number, id: number, accept: boolean) {
   const db = getDb();
   const p = await db.query.agentProposals.findFirst({ where: and(eq(agentProposals.id, id), eq(agentProposals.userId, userId)) });
   if (!p) throw new TRPCError({ code: "NOT_FOUND", message: "That entry was not found." });
   if (p.status !== "proposed") throw new TRPCError({ code: "CONFLICT", message: "That entry was already decided." });
   if (accept) {
-    try {
-      await apply(userId, p);
-    } catch (error) {
-      const message = error instanceof TRPCError ? error.message : "That entry could not be saved. Enter it on the page by hand.";
-      await db.update(agentProposals).set({ error: message.slice(0, 500) }).where(eq(agentProposals.id, id));
-      throw new TRPCError({ code: "BAD_REQUEST", message });
-    }
+    const [filed] = p.documentId ? await db.select({ payload: agentProposals.payload }).from(agentProposals)
+      .where(and(eq(agentProposals.userId, userId), eq(agentProposals.documentId, p.documentId), eq(agentProposals.kind, "exhibit"), eq(agentProposals.status, "accepted"))) : [];
+    await applyOne(userId, p, filed ? JSON.parse(filed.payload).exhibitId ?? null : null, staffId);
+    return { ok: true };
   }
-  await db.update(agentProposals).set({ status: accept ? "accepted" : "rejected", error: null, decidedBy: staffId, decidedAt: new Date() }).where(eq(agentProposals.id, id));
+  await db.update(agentProposals).set({ status: "rejected", decidedBy: staffId, decidedAt: new Date() }).where(eq(agentProposals.id, id));
   return { ok: true };
+}
+
+/** What the agent's work produced for this client, for the AI agent page. */
+async function workDone(userId: number) {
+  const db = getDb();
+  const [audit, service, exhibits] = await Promise.all([
+    loadAudit(userId),
+    listServiceRegister(userId),
+    db.select({ id: agentProposals.documentId }).from(agentProposals).where(and(eq(agentProposals.userId, userId), eq(agentProposals.kind, "exhibit"), eq(agentProposals.status, "accepted"))),
+  ]);
+  return {
+    tradelines: audit.tradelines.length,
+    findings: audit.findings.length,
+    letters: audit.letters.map((l) => ({ kind: l.kind, to: l.to, title: l.title })),
+    certifiedMail: service.entries.map((e) => ({ id: e.id, trackingNumber: e.trackingNumber, addressee: e.addressee, mailedDate: e.mailedDate, deliveredDate: e.deliveredDate })),
+    exhibits: new Set(exhibits.map((e) => e.id)).size,
+  };
 }
 
 export const agentRouter = createRouter({
@@ -248,6 +405,7 @@ export const agentRouter = createRouter({
     return {
       aiReady: aiConfigured(),
       unread: (await unreadDocuments(ctx.user.id)).length,
+      work: await workDone(ctx.user.id),
       proposals: rows.map((r) => ({ ...r, payload: JSON.parse(r.payload) as Record<string, unknown> })),
     };
   }),
@@ -277,7 +435,7 @@ export const agentRouter = createRouter({
       return { accepted, failed };
     }),
 
-  /** Lets staff read a document again (e.g. after the client uploads a clearer scan). Drops its open entries. */
+  /** Lets staff read a document again (e.g. after a clearer scan). Saved work stays; open entries and the note go. */
   reread: officeQuery.input(z.object({ documentId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       await getDb().delete(agentProposals).where(and(eq(agentProposals.userId, ctx.user.id), eq(agentProposals.documentId, input.documentId), inArray(agentProposals.status, ["proposed", "info"])));
