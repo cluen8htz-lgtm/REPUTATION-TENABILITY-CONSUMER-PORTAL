@@ -98,7 +98,7 @@ export default function AuditPage() {
   const set = (k: string) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return <>
-    <PageTitle eyebrow="METRO 2 AUDIT · SOP-FCRA-001 v2.0" title="Credit report audit" description="Transcribe each tradeline from each bureau's report. The audit first checks every negative account's date of first delinquency against the month the payment grid first shows a late payment (re-aging, § 1681s-2(a)(5)), then runs the cross-bureau flag matrix and the field-by-field rubric, quotes what you entered, and drafts a direct dispute and records demand per furnisher (with the § 1681s-2(a)(7) notice request for original creditors) and one dispute letter per bureau for your review." />
+    <PageTitle eyebrow="METRO 2 AUDIT · SOP-FCRA-001 v2.1" title="Credit report audit" description="Transcribe each tradeline from each bureau's report. The audit first checks every negative account's date of first delinquency against the month the payment grid first shows a late payment (re-aging, § 1681s-2(a)(5)), then runs the cross-bureau flag matrix and the field-by-field rubric, quotes what you entered, and drafts a direct dispute and records demand per furnisher (with the § 1681s-2(a)(7) notice request for original creditors) and one dispute letter per bureau for your review." />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
     <Tabs<Tab> value={tab} onChange={setTab} tabs={[

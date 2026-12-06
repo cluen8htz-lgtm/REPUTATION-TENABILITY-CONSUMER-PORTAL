@@ -166,7 +166,7 @@ describe("letters and checklists (Phases 5–8)", () => {
   });
 });
 
-describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.0)", () => {
+describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.1)", () => {
   const row = (lines: Tradeline[], id: number) => dofdSchedule(lines).find((r) => r.tradelineId === id)!;
 
   it("derives the first late month from the grid and flags a later reported DOFD as RE-AGED", () => {
@@ -182,11 +182,11 @@ describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.0)", ()
   it("flags a collection DOFD after, or equal to, the month the collection was opened", () => {
     const after = base({ id: 30, bureau: "transunion", furnisher: "Midland Credit", accountRoot: "5521", role: "debt_buyer", originalCreditor: "Synchrony Bank", accountStatus: "Collection", dofd: "2025-03-01", dateOpened: "2024-11-15", currentBalance: 900 });
     expect(row([after], 30).verdict).toBe("IMPOSSIBLE");
-    const proxy = { ...after, id: 31, dofd: "2024-11-15" };
-    expect(row([proxy], 31).verdict).toBe("RE-AGED");
+    const proxy = { ...after, id: 31, dofd: "2024-11-15" }; // SOP § 5B: the same month does not predate the collection
+    expect(row([proxy], 31).verdict).toBe("IMPOSSIBLE");
     expect(row([proxy], 31).reasons.some((x) => /open date appears to be used/.test(x.text))).toBe(true);
     const flags = runFlags([after, proxy]);
-    expect(flags.filter((f) => f.flag === 0).map((f) => f.verdict)).toEqual(["IMPOSSIBLE", "DEFECT"]);
+    expect(flags.filter((f) => f.flag === 0).map((f) => f.verdict)).toEqual(["IMPOSSIBLE", "IMPOSSIBLE"]);
   });
 
   it("flags DOFD drift between bureaus and from the original creditor to the buyer as a CONTINUITY BREAK", () => {
@@ -223,6 +223,9 @@ describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.0)", ()
     expect(buyer.text).toContain("§ 1681s-2(a)(5)(B)(i)");
     expect(buyer.text).toContain("Correct the date of first delinquency to the first late month");
     expect(buyer.text).not.toMatch(/Each monthly Metro 2 transmission/);
+    expect(buyer.text).toContain("SPECIAL NOTE TO COLLECTION COMPANIES — NOTICE OF RE-AGING OF ACCOUNT");
+    expect(buyer.text).toContain("a false certification under § 1681i(a)(7).\nEND OF SPECIAL NOTE\n[CITE-CHECK");
+    expect(dade.text).not.toContain("SPECIAL NOTE"); // original creditor: no collection-company note
     const efx = bureauLetters(lines, findings, {}, "2026-12-05").find((l) => l.to === "Equifax")!;
     expect(efx.text).toContain("EXHIBIT A — DOFD SCHEDULE");
     expect(efx.text).toContain("Date of first delinquency (Exhibit A): RE-AGED");

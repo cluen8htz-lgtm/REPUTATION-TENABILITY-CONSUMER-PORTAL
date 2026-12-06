@@ -1,6 +1,7 @@
 /**
- * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.0 (replaces v1.0), which incorporates Master
- * Prompt v2.0 (§ 1681s-2(a)(5) DOFD / anti-re-aging audit) as its Section 5A. Pure; shared by server and browser;
+ * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.1 (replaces v1.0), which incorporates Master
+ * Prompt v2.0 (§ 1681s-2(a)(5) DOFD / anti-re-aging audit) as its Section 5A and the collection-account DOFD rule
+ * and Special Note to Collection Companies as its Section 5B. Pure; shared by server and browser;
  * unit-tested. The SOP text is in the workspace library (content/workspace/workspace.json, section 16).
  *
  * Not carried over from the SOP (the statute's text does not support them): the "recurring-furnishing" theory
@@ -323,7 +324,7 @@ export function fieldVerdicts(t: Tradeline): FieldVerdict[] {
   return out;
 }
 
-// ── Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging audit (SOP-FCRA-001 v2.0, Section 5A) ──
+// ── Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging audit (SOP-FCRA-001 v2.1, Sections 5A–5B) ──
 
 /** Lawful purge month: DOFD + 180 days + 7 years (15 U.S.C. § 1681c(a)(4), (c)(1)). */
 function purgeMonth(raw: string): number | null {
@@ -372,10 +373,10 @@ export function dofdSchedule(lines: Tradeline[]): DofdRow[] {
     if (first && first === grid[0] && first.level !== null && first.level > 1 && first.level <= 6) add("note", `The grid begins already ${first.raw} days late in ${monthLabel(first.month)}, so the delinquency began on or before that month.`);
     // 0.2(a)/(b): reported DOFD later than the first late month.
     if (variance !== null && variance > 0) add("reaged", `Reported DOFD ${t.dofd} is ${variance} month${variance === 1 ? "" : "s"} after the first late month ${monthLabel(first!.month)} (rated ${first!.raw}).`, "RE-AGED");
-    // 0.2(d) and 0.3: a collection's DOFD after, or equal to, the month it was opened (placed).
+    // 0.2(d), 0.3 and SOP § 5B predate test: a collection's DOFD must be earlier than the collection account's Date Opened.
     const placed = t.role !== "original_creditor" ? monthIndex(t.dateOpened) : null;
-    if (reported !== null && placed !== null && reported > placed) add("placement", `Reported DOFD ${t.dofd} is after the collection account was opened (${t.dateOpened}); the DOFD must precede the collection placement or charge-off.`, "IMPOSSIBLE");
-    else if (reported !== null && placed !== null && reported === placed) add("proxy", `Reported DOFD ${t.dofd} is the month the collection account was opened (${t.dateOpened}): the open date appears to be used as the delinquency date.`, "RE-AGED");
+    if (reported !== null && placed !== null && reported > placed) add("placement", `Reported DOFD ${t.dofd} does not predate the collection account, which was opened ${t.dateOpened}; the DOFD must precede the collection placement or charge-off.`, "IMPOSSIBLE");
+    else if (reported !== null && placed !== null && reported === placed) add("proxy", `Reported DOFD ${t.dofd} does not predate the collection account: it is the month the collection account was opened (${t.dateOpened}), so the open date appears to be used as the delinquency date.`, "IMPOSSIBLE");
     // 0.2(e): a DOFD on an account whose own grid was never late.
     if (t.role === "original_creditor" && reported !== null && grid.length && !first) add("never_late", `A DOFD (${t.dofd}) is reported, but the transcribed grid shows no late month: no delinquency commenced on this record.`, "IMPOSSIBLE");
     // 0.2(c): continuity across bureaus and from the original creditor to the buyer.
@@ -510,7 +511,7 @@ export function runFlags(lines: Tradeline[], identities: Identity[] = []): Findi
     const lateByDofdPurge = fieldVerdicts(t).some((v) => v.field === "Purge date" && v.verdict !== "COMPLIANT");
     const own = r.reasons.filter((x) => x.code === "placement" || x.code === "proxy" || x.code === "never_late" || (x.code === "purge" && !lateByDofdPurge));
     if (!own.length) continue;
-    add({ flag: 0, item: r.item, bureaus: [r.bureau], fields: "F25, F18", defect: `${BUREAU_LABEL[r.bureau]}: ${own.map((x) => x.text).join(" ")}`, cite: "15 U.S.C. § 1681s-2(a)(5); § 1681c(c); CRRG Exhibit 9", verdict: own.some((x) => x.code === "placement" || x.code === "never_late") ? "IMPOSSIBLE" : "DEFECT", tradelineIds: [r.tradelineId] });
+    add({ flag: 0, item: r.item, bureaus: [r.bureau], fields: "F25, F18", defect: `${BUREAU_LABEL[r.bureau]}: ${own.map((x) => x.text).join(" ")}`, cite: "15 U.S.C. § 1681s-2(a)(5); § 1681c(c); CRRG Exhibit 9", verdict: own.some((x) => x.code === "placement" || x.code === "proxy" || x.code === "never_late") ? "IMPOSSIBLE" : "DEFECT", tradelineIds: [r.tradelineId] });
   }
 
   // Flag 12 — identifiers
@@ -546,6 +547,15 @@ const header = (c: Consumer, date: string) => [
 const serviceLine = "Served via U.S. Mail, Certified No. [CERTIFIED NUMBER — log it in Proof of Service], Return Receipt Requested — [DATE MAILED]";
 
 export type Letter = { kind: "notice_demand" | "bureau_dispute"; to: string; title: string; text: string; tradelineIds: number[] };
+
+/** SOP-FCRA-001 v2.1 § 5B: reproduced verbatim in every collection-company letter. */
+export const SPECIAL_NOTE = [
+  "SPECIAL NOTE TO COLLECTION COMPANIES — NOTICE OF RE-AGING OF ACCOUNT",
+  "To every debt buyer and collection agency furnishing a collection tradeline: the Date of First Delinquency you report must be — and can only be — the date the underlying account FIRST went delinquent with the original creditor (the first-late month/year that immediately preceded the placement for collection or charge-off), as required by 15 U.S.C. § 1681s-2(a)(5)(A) and the continuity rule of § 1681s-2(a)(5)(B)(i)-(iii). This letter serves as your formal NOTICE OF RE-AGING OF ACCOUNT: if the DOFD you report does not predate your collection account’s Date Opened, or is later than the original creditor’s DOFD, or has moved forward across reporting periods, you are re-aging the account in violation of § 1681s-2(a)(5) and unlawfully extending the FCRA § 605(c) reporting period. You are hereby directed to (1) correct the Date of First Delinquency to the date the account first went delinquent, or (2) delete the tradeline under Metro 2 Account Status DA, and to notify all consumer reporting agencies under § 1681s-2(b)(1)(E)-(F). Verification of a re-aged DOFD is a per se failure of your reasonable investigation duty under § 1681s-2(b) and a false certification under § 1681i(a)(7).",
+  "END OF SPECIAL NOTE",
+];
+/** Staff review note printed after the Special Note; delete it before mailing. */
+export const SPECIAL_NOTE_CITE_CHECK = "[CITE-CHECK before mailing: § 1681i(a)(7) sets the consumer reporting agency's duty to describe its reinvestigation procedure; confirm it supports the “false certification” sentence against a furnisher. Delete this line before mailing.]";
 
 const A5_QUOTE = "“A person who furnishes information to a consumer reporting agency regarding a delinquent account being placed for collection, charged to profit or loss, or subjected to any similar action shall, not later than 90 days after furnishing the information, notify the agency of the date of delinquency on the account, which shall be the month and year of the commencement of the delinquency on the account that immediately preceded the action.”";
 const BAD_DOFD: DofdVerdict[] = ["RE-AGED", "IMPOSSIBLE", "CONTINUITY BREAK"];
@@ -597,6 +607,7 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
       "BLOCK 3 — METRO 2 FIELD DEFECTS (each an independent ground for deletion)",
       "As reported:", ...quoted.map((x) => `   ${x}`), ...defects, "",
       ...dofdBlock(schedule.filter((r) => ids.includes(r.tradelineId))), "",
+      ...(collection ? [...SPECIAL_NOTE, SPECIAL_NOTE_CITE_CHECK, ""] : []),
       "BLOCK 4 — DEMAND AND RESERVATION",
       "Delete this tradeline (Metro 2 Status DA / ECOA Z) or correct every field listed above; notify every consumer reporting agency you furnished it to (§ 1681s-2(b)(1)(D)–(E)); and respond in writing within 30 days. I reserve all rights, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and may submit this matter to the CFPB.", "",
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
