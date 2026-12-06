@@ -10,6 +10,7 @@ import type { HttpBindings } from "@hono/node-server";
 import { and, asc, eq } from "drizzle-orm";
 import { zipSync, strToU8 } from "fflate";
 import { authenticateRequest } from "./kimi/auth";
+import { resolveActing } from "./lib/acting";
 import { getDb } from "./queries/connection";
 import { documents, fcbaDisputes, fcbaStatements, fcbaViolations, repoCases, repoDocuments, repoDrafts, repoViolations } from "@db/schema";
 import type { User } from "@db/schema";
@@ -22,7 +23,8 @@ type App = Hono<{ Bindings: HttpBindings }>;
 
 async function currentUser(c: Context): Promise<User | null> {
   try {
-    return (await authenticateRequest(c.req.raw.headers)) ?? null;
+    const user = await authenticateRequest(c.req.raw.headers);
+    return user ? (await resolveActing(user, c.req.raw.headers)).user : null;
   } catch {
     return null;
   }

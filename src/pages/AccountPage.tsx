@@ -62,7 +62,7 @@ function DeleteAccount({ localAccount }: { localAccount: boolean }) {
   });
   return <form className="form-layout inset-form danger-zone" onSubmit={(e) => { e.preventDefault(); setError(null); remove.mutate(localAccount ? { password } : { typed }); }}>
     <section className="form-section"><div><span>03</span><h2>Delete my account</h2></div><div className="field-grid">
-      <p className="field-wide hint">This permanently deletes your account, every record in every module (exhibits, logs, letters, disputes, intake, case-law bank) and every uploaded file and call recording. It can't be undone. Export a backup first from <a href="/portal/operator">The Operator</a> if you want a copy.</p>
+      <p className="field-wide hint">This permanently deletes your account, every record in every module (exhibits, logs, letters, disputes, intake, case-law bank) and every uploaded file and call recording. It can't be undone. If you want a copy of your records, ask us for one before you delete.</p>
       {!open ? <div className="field-wide"><button type="button" className="outline-button danger" onClick={() => setOpen(true)}><Trash2 />I want to delete my account</button></div> : localAccount
         ? <label className="field-wide">Enter your password to confirm<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         : <label className="field-wide">Type DELETE to confirm<input required value={typed} onChange={(e) => setTyped(e.target.value)} /></label>}

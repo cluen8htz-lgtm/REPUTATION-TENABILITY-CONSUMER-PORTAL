@@ -6,7 +6,8 @@ import { eq } from "drizzle-orm";
 import { Session } from "@contracts/constants";
 import { users } from "@db/schema";
 import { getSessionCookieOptions } from "./lib/cookies";
-import { createRouter, adminQuery, authedQuery, publicQuery } from "./middleware";
+import { createRouter, adminQuery, publicQuery, selfQuery } from "./middleware";
+import { actingCookie } from "./lib/acting";
 import { env, googleSignInEnabled, kimiOAuthEnabled } from "./lib/env";
 import { sessionSetCookie } from "./auth/session-cookie";
 import { deleteOwnAccount } from "./account-delete";
@@ -42,11 +43,12 @@ function throttle(headers: Headers, bucket: string) {
 
 export const authRouter = createRouter({
   me: publicQuery.query((opts) => {
-    const user = opts.ctx.user;
+    const user = opts.ctx.staff ?? opts.ctx.user;
     if (!user) return null;
     const { passwordHash: _omit, ...safe } = user;
     void _omit;
-    return safe;
+    const client = opts.ctx.staff ? opts.ctx.user : undefined;
+    return { ...safe, officeClient: client ? { id: client.id, name: client.name, email: client.email } : null };
   }),
 
   /** Public capability flags so the UI only offers what the server supports. */
@@ -114,7 +116,7 @@ export const authRouter = createRouter({
     }),
 
   /** Let accounts created before usernames existed (or via Google) pick one. */
-  setUsername: authedQuery
+  setUsername: selfQuery
     .input(z.object({ username }))
     .mutation(async ({ ctx, input }) => {
       const taken = await findByUsername(input.username);
@@ -123,7 +125,7 @@ export const authRouter = createRouter({
       return { ok: true };
     }),
 
-  changePassword: authedQuery
+  changePassword: selfQuery
     .input(z.object({ current: z.string().max(200), next: z.string().max(200) }))
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.passwordHash || !(await verifyPassword(input.current, ctx.user.passwordHash))) {
@@ -158,7 +160,7 @@ export const authRouter = createRouter({
     }),
 
   /** Permanently delete the signed-in client's account, records and files, then sign out. */
-  deleteAccount: authedQuery
+  deleteAccount: selfQuery
     .input(z.object({ password: z.string().max(200).nullish(), typed: z.string().max(20).nullish() }))
     .mutation(async ({ ctx, input }) => {
       throttle(ctx.req.headers, "login");
@@ -170,8 +172,9 @@ export const authRouter = createRouter({
       return { ok: true, ...result };
     }),
 
-  logout: authedQuery.mutation(async ({ ctx }) => {
+  logout: selfQuery.mutation(async ({ ctx }) => {
     const opts = getSessionCookieOptions(ctx.req.headers);
+    ctx.resHeaders.append("set-cookie", actingCookie(ctx.req.headers, null));
     ctx.resHeaders.append(
       "set-cookie",
       cookie.serialize(Session.cookieName, "", {
