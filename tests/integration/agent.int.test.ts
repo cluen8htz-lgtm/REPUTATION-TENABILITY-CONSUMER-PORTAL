@@ -157,4 +157,18 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect(await db.select().from(schema.courtCases).where(eq(schema.courtCases.caseNumber, "AGENT-TEST-2"))).toHaveLength(1);
     await expect(api.agent.decide({ id: open.id, accept: true })).rejects.toThrow(/already decided/);
   });
+  it("saves nothing if the account is deleted while the document is being read", async () => {
+    await db.insert(schema.users).values({ unionId: `${union}.gone`, name: "Gone", username: `gone${Date.now()}`, email: `gone-${Date.now()}@example.test`, role: "user" });
+    const gone = (await db.query.users.findFirst({ where: eq(schema.users.unionId, `${union}.gone`) }))!;
+    const { blob } = await import("../../api/lib/blob");
+    const k = `${key}.gone`;
+    await blob().put(k, new TextEncoder().encode("receipt"), "text/plain");
+    await db.insert(schema.documents).values({ userId: gone.id, fileKey: k, fileName: "receipt.txt", contentType: "text/plain", size: 7, category: "other", folder: "Other" });
+    const { deleteAccountData } = await import("../../api/account-delete");
+    const r = await agent.readNextDocument(gone.id, async () => { await deleteAccountData(gone.id); return reading; });
+    expect(r.read).toBeNull();
+    expect(await db.select().from(schema.agentProposals).where(eq(schema.agentProposals.userId, gone.id))).toHaveLength(0);
+    expect(await db.select().from(schema.fcbaStatements).where(eq(schema.fcbaStatements.userId, gone.id))).toHaveLength(0);
+    expect(await db.select().from(schema.serviceRegister).where(eq(schema.serviceRegister.userId, gone.id))).toHaveLength(0);
+  });
 });

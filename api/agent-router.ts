@@ -14,7 +14,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { agentProposals, clientProfiles, courtCases, documents, intakeEvents, intakeSheets, m2Identities, m2Tradelines, serviceRegister } from "@db/schema";
+import { agentProposals, clientProfiles, users, courtCases, documents, intakeEvents, intakeSheets, m2Identities, m2Tradelines, serviceRegister } from "@db/schema";
 import { SHEET_FIELDS, cleanValues, type FieldSpec } from "@contracts/intake";
 import { BUREAUS, ROLES } from "@contracts/metro2";
 import { normalizeTracking } from "@contracts/service";
@@ -226,6 +226,8 @@ Document: "${doc.fileName}", uploaded as "${doc.folder}".
 Extraction sheet fields you may fill (key, label, type): ${SHEET_FIELDS.map(describeField).join("; ")}.`;
   try {
     const reading = await reader({ prompt, system: AGENT_SYSTEM, attachment: { bytes: await blob().get(doc.fileKey), contentType: type, title: doc.fileName } });
+    // The client may have deleted their account while Claude was reading: save nothing then.
+    if (!(await db.query.users.findFirst({ where: eq(users.id, userId), columns: { id: true } }))) return { read: null, remaining: 0 };
     const rows = proposalsFrom(reading, doc.fileName);
     await db.insert(agentProposals).values(rows.map((r) => ({ userId, documentId: doc.id, kind: r.kind, status: r.status, summary: r.summary, payload: JSON.stringify(r.payload) })));
     await autopilot(userId, doc.id);
