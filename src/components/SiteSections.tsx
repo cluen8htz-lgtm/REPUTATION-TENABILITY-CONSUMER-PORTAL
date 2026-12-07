@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, FileSearch, Landmark, Mail, Phone, Scale, ShieldCheck, Smartphone, Upload } from "lucide-react";
+import { ArrowRight, BookOpen, Mail, Phone, Scale, Smartphone, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { useState } from "react";
 import { BRAND, SERVICE_AREAS } from "@contracts/portal";
@@ -6,31 +6,10 @@ import { MAIL_HREF, TEL_HREF } from "@/components/ContactMenu";
 import { MenuLink } from "@/components/PublicHeader";
 import { SITE_MENU } from "@/lib/site-menu";
 import { SectionHead, ServiceCards } from "@/components/PageBlocks";
+import { FOUNDATION } from "@/lib/foundation";
 
 
-const FOUNDATION = [
-  {
-    icon: Landmark,
-    title: "Informed Use of Credit",
-    cite: "15 U.S.C. § 1601",
-    text: "Promotes meaningful disclosure of credit terms so consumers can compare available credit, make informed decisions, and avoid the uninformed use of credit. It also addresses inaccurate and unfair credit-billing and credit-card practices.",
-    message: "Understand the terms. Compare the costs. Make informed credit decisions.",
-  },
-  {
-    icon: FileSearch,
-    title: "Accuracy and Fairness in Credit Reporting",
-    cite: "15 U.S.C. § 1681",
-    text: "Recognizes that the banking system depends upon fair and accurate credit reporting. It calls for reasonable procedures concerning the confidentiality, accuracy, relevancy, and proper use of consumer information, with fairness, impartiality, and respect for consumer privacy.",
-    message: "Review the record. Address inaccuracies. Expect fair treatment.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Protection From Abusive Debt Collection",
-    cite: "15 U.S.C. § 1692",
-    text: "Declares the purpose of eliminating abusive debt-collection practices and protecting consumers from conduct identified in the statute as abusive, deceptive, or unfair.",
-    message: "Document the conduct. Understand your rights. Prepare your response.",
-  },
-] as const;
+
 
 /** The public site's sections (what we do, your rights, service areas, FAQ, education), shared by Home and the sign-in page. */
 export function SiteSections() {

@@ -83,8 +83,9 @@ export function CtaBand({ title, text }: { title: ReactNode; text: ReactNode }) 
 
 /** The five service cards (Home, Services, and "related" on each service page). */
 export function ServiceCards({ except }: { except?: string }) {
-  return <div className="pg-service-grid">
-    {SERVICES.filter((s) => s.slug !== except).map(({ slug, name, short, icon: Icon }) => <Link key={slug} to={`/services/${slug}`} className="pg-service">
+  const list = SERVICES.filter((s) => s.slug !== except);
+  return <div className={`pg-service-grid${list.length === 4 ? " four" : ""}`}>
+    {list.map(({ slug, name, short, icon: Icon }) => <Link key={slug} to={`/services/${slug}`} className="pg-service">
       <span className="pg-service-icon"><Icon aria-hidden="true" /></span>
       <h3>{name}</h3>
       <p>{short}</p>
