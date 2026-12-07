@@ -307,7 +307,7 @@ export function revise(x: Input): Revision {
   });
   if (selected.length) {
     const kids = (e: ExhibitRef) => x.exhibits.filter((k) => k.parentId === e.id);
-    const list = ["LIST OF EXHIBITS", ...selected.flatMap((e) => [`${e.exhibitLabel}: ${e.fileName}${e.docDate ? ` (${e.docDate})` : ""}`, ...kids(e).map((k) => `   ${k.exhibitLabel}: ${k.fileName}`)])].join("\n");
+    const list = ["LIST OF EXHIBITS", ...selected.flatMap((e) => [`${e.exhibitLabel} — ${e.fileName}${e.docDate ? ` (${e.docDate})` : ""}`, ...kids(e).map((k) => `   ${k.exhibitLabel} — ${k.fileName}`)])].join("\n");
     if (!text.includes("LIST OF EXHIBITS")) change("exhibit", "(no list of exhibits)", list, "Generated from the exhibits you picked.", () => { text = `${text.trimEnd()}\n\n${list}`; });
   }
   if (!isFiling(x.kind) && !/certified mail/i.test(text)) {

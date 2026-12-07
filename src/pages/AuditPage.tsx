@@ -257,7 +257,7 @@ export default function AuditPage() {
           <p className="muted-copy">{l.kind === "notice_demand" ? "One per furnisher per negative tradeline (Blocks 1–4)." : "One per bureau."} Have it reviewed before mailing.</p>
           <pre className="evidence-pre">{l.text}</pre>
           <form className="certified-form" onSubmit={(e) => { e.preventDefault(); const n = certNos[l.mailLabel] ?? ""; if (n.trim()) logCert.mutate({ mailLabel: l.mailLabel, trackingNumber: n, mailedDate: mailed || undefined }); }}>
-            <label>Certified Mail No.{l.certified ? ` (now ${l.certified})` : ""}<input inputMode="numeric" autoComplete="off" maxLength={40} placeholder="9589 0710 5270 …" value={certNos[l.mailLabel] ?? ""} onChange={(e) => setCertNos((m) => ({ ...m, [l.mailLabel]: e.target.value }))} /></label>
+            <label>Certified Mail No.{l.certified ? ` (now ${l.certified})` : ""}{a.certifiedFrom?.[l.mailLabel] ? ` · from Proof of service: ${a.certifiedFrom[l.mailLabel]}` : ""}<input inputMode="numeric" autoComplete="off" maxLength={40} placeholder="9589 0710 5270 …" value={certNos[l.mailLabel] ?? ""} onChange={(e) => setCertNos((m) => ({ ...m, [l.mailLabel]: e.target.value }))} /></label>
             <button type="submit" className="outline-button" disabled={logCert.isPending || !(certNos[l.mailLabel] ?? "").trim()}><Save />{l.certified ? "Change number" : "Save number"}</button>
             {certMsg[l.mailLabel] && <p className="form-message" role={certMsg[l.mailLabel].tone === "warn" ? "alert" : "status"}>{certMsg[l.mailLabel].text}</p>}
           </form>

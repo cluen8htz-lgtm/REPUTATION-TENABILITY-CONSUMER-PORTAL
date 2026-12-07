@@ -85,6 +85,31 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     await expect(api.audit.logCertified({ mailLabel: before.mailLabel, trackingNumber: "123" })).rejects.toThrow(/20 to 22 digits/);
   });
 
+  it("prints a number recorded in Proof of service another way (e.g. read from a receipt) when exactly one entry fits the recipient", async () => {
+    const { getDb } = await import("../../api/queries/connection");
+    const { serviceRegister } = await import("../../db/schema");
+    const { and, eq, inArray } = await import("drizzle-orm");
+    const nums = ["9589071052700000000035", "9589071052700000000042"];
+    const drop = () => getDb().delete(serviceRegister).where(and(eq(serviceRegister.userId, USER), inArray(serviceRegister.trackingNumber, nums)));
+    try {
+      const target = (await api.audit.load()).letters.find((x) => !x.certified)!;
+      expect(target.text).toContain("Sent by USPS Certified Mail, Return Receipt Requested.");
+      await api.service.add({ letter: `Letter to ${target.to}`, addressee: `${target.to}, Inc.\nP.O. Box 1\nAnytown FL 33101`, trackingNumber: nums[0], mailedDate: "2026-12-07", letterType: "other" });
+      let a = await api.audit.load();
+      let l = a.letters.find((x) => x.mailLabel === target.mailLabel)!;
+      expect(l.certified).toBe(nums[0]);
+      expect(l.text).toContain("Sent by USPS Certified Mail No. 9589 0710 5270 0000 0000 35, Return Receipt Requested.");
+      expect(a.certifiedFrom[target.mailLabel]).toBe(`Letter to ${target.to}`);
+      await api.service.add({ letter: `Second letter to ${target.to}`, addressee: target.to, trackingNumber: nums[1], letterType: "other" });
+      a = await api.audit.load();
+      l = a.letters.find((x) => x.mailLabel === target.mailLabel)!;
+      expect(l.certified).toBeNull(); // two receipts for one recipient: staff pick the number
+      expect(l.text).toContain("Sent by USPS Certified Mail, Return Receipt Requested.");
+    } finally {
+      await drop();
+    }
+  });
+
   it("serves the same audit to the app", async () => {
     const { Hono } = await import("hono");
     const { registerMobileRoutes } = await import("../../api/mobile-route");
