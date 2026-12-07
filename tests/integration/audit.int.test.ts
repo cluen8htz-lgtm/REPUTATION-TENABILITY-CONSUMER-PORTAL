@@ -130,5 +130,16 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     expect((await app.request("/api/mobile/audit/identity", { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", ssnLast4: "2468" }) })).status).toBe(200);
     const del = await app.request(`/api/mobile/audit/tradelines/${tu.id}`, { method: "DELETE", headers: auth });
     expect(((await del.json()) as { tradelines: unknown[] }).tradelines).toHaveLength(2);
+    const letter = (await api.audit.load()).letters[0];
+    const cert = await app.request("/api/mobile/audit/certified", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: letter.mailLabel, trackingNumber: "9589071052700000000059" }) });
+    expect(cert.status).toBe(200);
+    const certBody = (await cert.json()) as { warning: string | null; audit: { letters: { mailLabel: string; certified: string | null; text: string }[] } };
+    const printed = certBody.audit.letters.find((x) => x.mailLabel === letter.mailLabel)!;
+    expect(printed.certified).toBe("9589071052700000000059");
+    expect(printed.text).toContain("Certified Mail No. 9589 0710 5270 0000 0000 59,");
+    const svc = (await (await app.request("/api/mobile/service", { headers: auth })).json()) as { entries: { letter: string; trackingNumber: string }[] };
+    expect(svc.entries.find((e) => e.letter === letter.mailLabel)?.trackingNumber).toBe("9589071052700000000059");
+    expect((await app.request("/api/mobile/audit/certified", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: letter.mailLabel, trackingNumber: "123" }) })).status).toBe(400);
+    expect((await app.request("/api/mobile/audit/certified", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: "Credit audit: nobody", trackingNumber: "9589071052700000000059" }) })).status).toBe(404);
   });
 });

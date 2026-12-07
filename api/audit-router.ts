@@ -114,6 +114,8 @@ export function matchProofOfService(letters: Array<{ mailLabel: string; to: stri
 const certifiedRows = (userId: number) => getDb().select({ id: serviceRegister.id, letter: serviceRegister.letter, trackingNumber: serviceRegister.trackingNumber })
   .from(serviceRegister).where(and(eq(serviceRegister.userId, userId), like(serviceRegister.letter, `${MAIL_PREFIX}%`))).orderBy(desc(serviceRegister.id));
 
+export const LogCertifiedSchema = z.object({ mailLabel: z.string().max(255).startsWith(MAIL_PREFIX), trackingNumber: ServiceInputSchema.shape.trackingNumber, mailedDate: ServiceInputSchema.shape.mailedDate });
+
 /**
  * Staff type the certified-mail number under a letter: it prints on that letter and is logged in Proof of service
  * (or, if that letter already has one, the logged number is corrected).
@@ -160,6 +162,6 @@ export const auditRouter = createRouter({
   }),
   removeTradeline: authedQuery.input(z.object({ id })).mutation(({ ctx, input }) => removeTradeline(ctx.user.id, input.id)),
   saveIdentity: authedQuery.input(IdentitySchema).mutation(({ ctx, input }) => saveIdentity(ctx.user.id, input)),
-  logCertified: authedQuery.input(z.object({ mailLabel: z.string().max(255).startsWith(MAIL_PREFIX), trackingNumber: ServiceInputSchema.shape.trackingNumber, mailedDate: ServiceInputSchema.shape.mailedDate }))
+  logCertified: authedQuery.input(LogCertifiedSchema)
     .mutation(({ ctx, input }) => logCertified(ctx.user.id, input)),
 });
