@@ -1,4 +1,4 @@
-/* Client portal pages in the public site's style (scoped to the client shell; the back office is unchanged). */
+/* Portal pages in the public site's style: client portal and back office (both shells carry the "client" class). */
 .workspace-shell.client { --c-line: #e6dfd2; --c-ink: #141311; --c-text: #2a2824; --c-muted: #6b655b; --c-gold: #b07f38; --c-tint: #f5efe4;
   --c-grad: linear-gradient(135deg, #141311, #3a2f1c 60%, #b07f38); --c-shadow: 0 10px 30px rgba(58,47,28,.08); }
 .workspace-shell.client .workspace-main { padding-top: 32px; font-size: 16px; color: var(--c-text); background: linear-gradient(180deg, #fbf7f0 0, #fffdf9 420px); }
@@ -112,3 +112,54 @@
   .workspace-shell.client .module-tabs button { flex: 1 1 0; justify-content: center; padding: 9px 6px; font-size: 13.5px; line-height: 1.2; text-align: center; white-space: normal; }
   .workspace-shell.client .module-tabs button svg { display: none; }
 }
+
+/* ---------- Back office pieces (also used by some client pages) ---------- */
+/* Tables: readable text, compact action buttons on one line */
+.workspace-shell.client .admin-table, .workspace-shell.client .evidence-table { font-size: 14px; }
+.workspace-shell.client .admin-table th, .workspace-shell.client .evidence-table th { padding: 12px 14px; background: var(--c-tint); color: var(--c-muted); font-size: 11.5px; font-weight: 800; letter-spacing: .08em; }
+.workspace-shell.client .admin-table th:first-child, .workspace-shell.client .evidence-table th:first-child { border-radius: 12px 0 0 12px; }
+.workspace-shell.client .admin-table th:last-child, .workspace-shell.client .evidence-table th:last-child { border-radius: 0 12px 12px 0; }
+.workspace-shell.client .admin-table td, .workspace-shell.client .evidence-table td { padding: 14px; vertical-align: middle; color: var(--c-text); }
+.workspace-shell.client .admin-table td strong { color: var(--c-ink); }
+.workspace-shell.client .admin-table tbody tr:hover, .workspace-shell.client .evidence-table tbody tr:hover { background: #fdf9f2; }
+.workspace-shell.client .admin-actions { flex-wrap: wrap; gap: 6px; }
+.workspace-shell.client .admin-table .gold-button, .workspace-shell.client .admin-table .outline-button,
+.workspace-shell.client .evidence-table .gold-button, .workspace-shell.client .evidence-table .outline-button { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; white-space: nowrap; box-shadow: none; }
+.workspace-shell.client .admin-table .outline-button, .workspace-shell.client .evidence-table .outline-button { border-width: 1px; border-color: #cfc5b3; }
+
+/* Stat strips */
+.workspace-shell.client .admin-metrics, .workspace-shell.client .dashboard-metrics { overflow: hidden; border: 1px solid var(--c-line); border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); }
+.workspace-shell.client .admin-metrics span, .workspace-shell.client .metric > span { color: var(--c-gold); font-size: 12px; font-weight: 800; letter-spacing: .1em; }
+.workspace-shell.client .admin-metrics strong, .workspace-shell.client .metric > strong { color: var(--c-ink); font-weight: 900; }
+.workspace-shell.client .metric a { color: var(--c-gold); font-size: 14px; font-weight: 800; }
+.workspace-shell.client .metric a svg { width: 15px; }
+
+/* Admin tabs as pills */
+.workspace-shell.client .admin-tabs { gap: 8px; width: fit-content; max-width: 100%; padding: 6px; border: 1px solid var(--c-line); border-radius: 16px; background: #fff; box-shadow: var(--c-shadow); overflow-x: auto; }
+.workspace-shell.client .admin-tabs button { min-height: 42px; border: 0; border-radius: 11px; color: var(--c-muted); font-size: 15px; font-weight: 700; }
+.workspace-shell.client .admin-tabs button.active { background: var(--c-grad); color: #fff; }
+.workspace-shell.client .admin-tabs svg { width: 17px; }
+
+/* Panels and sections become rounded cards */
+.workspace-shell.client .admin-section, .workspace-shell.client .work-section, .workspace-shell.client .review-card, .workspace-shell.client .confirm-panel {
+  border: 1px solid var(--c-line); border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); }
+.workspace-shell.client .admin-section-heading h2, .workspace-shell.client .work-section h2 { color: var(--c-ink); font-weight: 900; letter-spacing: -.4px; }
+.workspace-shell.client .admin-section-heading p { color: var(--c-muted); font-size: 14px; }
+.workspace-shell.client .invite-form { border-radius: 16px; }
+.workspace-shell.client .intake-banner { border: 0; border-left: 4px solid var(--c-gold); border-radius: 0 16px 16px 0; background: var(--c-tint); color: var(--c-ink); }
+.workspace-shell.client .intake-banner strong { font-size: 16px; }
+.workspace-shell.client .intake-banner p, .workspace-shell.client .intake-banner span { font-size: 14px; }
+.workspace-shell.client .module-tiles > *, .workspace-shell.client .quick-actions > * { border-radius: 18px; overflow: hidden; }
+.workspace-shell.client .integration-note { border-radius: 14px; }
+.workspace-shell.client .admin-table td strong, .workspace-shell.client .admin-table td { font-size: 14.5px; }
+.workspace-shell.client .admin-table td small { font-size: 13px; color: var(--c-muted); }
+.workspace-shell.client .admin-table td { min-width: 0; }
+.workspace-shell.client .admin-table td:nth-child(2) { overflow-wrap: anywhere; }
+.workspace-shell.client .admin-table td:last-child { min-width: 170px; }
+.workspace-shell.client .work-section-heading > a, .workspace-shell.client .calendar-link { color: var(--c-gold); font-size: 14px; font-weight: 800; }
+.workspace-shell.client .module-tiles small, .workspace-shell.client .quick-actions small { color: rgba(245,239,228,.7); font-size: 13.5px; }
+.workspace-shell.client .module-tiles a, .workspace-shell.client .quick-actions > a { border-radius: 18px; }
+.workspace-shell.client .quick-actions strong { font-weight: 800; }
+.workspace-shell.client .integration-note strong { font-size: 14px; }
+.workspace-shell.client .integration-note p { font-size: 13px; line-height: 1.6; }
+.workspace-shell.client .progress-ring small, .workspace-shell.client .progress-ring span { font-size: 11px; }
