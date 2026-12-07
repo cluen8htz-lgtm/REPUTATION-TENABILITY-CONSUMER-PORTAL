@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { PublicHeader } from "@/components/PublicHeader";
 import { ArrowRight, Check, Lock, X } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { trpc } from "@/providers/trpc";
@@ -39,7 +40,9 @@ export default function Signup() {
   }
 
   return (
-    <div className="auth-shell">
+    <>
+    <PublicHeader />
+    <div className="auth-shell site-light">
       <aside className="auth-brand">
         <Link to="/" className="brand-lockup"><img src="/reputation-tenability-logo-600.webp" alt="" /><span><strong>REPUTATION TENABILITY</strong><small>CLIENT WORKSPACE</small></span></Link>
         <blockquote>“Informed choices. Accurate reports. Fair treatment.”</blockquote>
@@ -80,5 +83,6 @@ export default function Signup() {
         </form>
       </main>
     </div>
+    </>
   );
 }
