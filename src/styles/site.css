@@ -129,7 +129,7 @@ html.menu-locked, html.menu-locked body { overflow: hidden; }
 
 /* ---------- Home page in the light format ---------- */
 .public-shell.site-light { padding-top: var(--rt-head); }
-.public-shell.site-light {
+.public-shell.site-light, .auth-shell.site-light {
   --sx-bg: #fffdf9;
   --sx-bg-2: #f5efe4;
   --sx-card: #ffffff;
@@ -163,3 +163,22 @@ html.menu-locked, html.menu-locked body { overflow: hidden; }
 .site-light .foundation-head h2, .site-light .foundation-card h3 { color: var(--rt-ink); }
 .site-light .foundation-head p:last-child, .site-light .foundation-card > p:not(.foundation-cite) { color: var(--sx-muted); }
 .site-light .portal-hero + * , .site-light .hero-portal { border-top-color: var(--rt-line); }
+
+/* ---------- Sign-in and sign-up pages in the light format ---------- */
+.auth-shell.site-light { padding-top: var(--rt-head); min-height: 100vh; }
+.auth-shell.site-light .auth-brand { background: var(--rt-tint); color: var(--rt-ink); border-right: 1px solid var(--rt-line); }
+.auth-shell.site-light .auth-brand .brand-lockup strong { color: var(--rt-ink); }
+.auth-shell.site-light .auth-brand .brand-lockup small { color: var(--rt-muted); }
+.auth-shell.site-light .auth-brand blockquote { color: var(--rt-gold); }
+.auth-shell.site-light .auth-brand ul { color: var(--rt-muted); }
+.auth-shell.site-light .auth-brand li::before { color: var(--rt-gold); }
+.auth-shell.site-light .auth-panel { background: var(--rt-white); }
+.auth-shell.site-light .auth-form { padding: 28px; border: 1px solid var(--rt-line); border-radius: 16px; background: #fff; box-shadow: var(--rt-shadow); }
+.auth-shell.site-light .auth-form h1 { color: var(--rt-ink); }
+.auth-shell.site-light .auth-form label { color: var(--rt-text); font-weight: 600; }
+.auth-shell.site-light .auth-form input:not([type="checkbox"]) { background: #fff; border-color: #d8cfbf; color: var(--rt-ink); }
+.auth-shell.site-light .auth-form .gold-button { background: var(--rt-grad); color: #fff; border-color: transparent; }
+.auth-shell.site-light .auth-form .gold-button:hover:not(:disabled) { background: var(--rt-grad); filter: brightness(1.08); }
+.auth-shell.site-light .auth-form .outline-button { color: var(--rt-ink); border-color: var(--rt-ink); }
+.auth-shell.site-light .google-button { border-color: #d8cfbf; }
+@media (max-width: 760px) { .auth-shell.site-light .auth-brand .brand-lockup { display: none; } .auth-shell.site-light .auth-form { padding: 22px 18px; } .auth-shell.site-light .auth-brand { border-right: 0; border-bottom: 1px solid var(--rt-line); } }

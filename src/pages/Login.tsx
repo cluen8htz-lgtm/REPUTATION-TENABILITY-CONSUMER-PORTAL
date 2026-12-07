@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { PublicHeader } from "@/components/PublicHeader";
 import { ArrowRight, Lock } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { trpc } from "@/providers/trpc";
@@ -48,7 +49,8 @@ export default function Login() {
 
   return (
     <>
-    <div className="auth-shell">
+    <PublicHeader />
+    <div className="auth-shell site-light">
       <aside className="auth-brand">
         <Link to="/" className="brand-lockup"><img src="/reputation-tenability-logo-600.webp" alt="" /><span><strong>REPUTATION TENABILITY</strong><small>CLIENT WORKSPACE</small></span></Link>
         <blockquote>“{BRAND.tagline}”</blockquote>
