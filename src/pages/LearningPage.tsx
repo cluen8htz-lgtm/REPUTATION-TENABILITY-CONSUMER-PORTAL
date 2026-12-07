@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { ArrowUpRight, BookOpen, Bot, Clock3, ExternalLink, FileSearch, Play, Send, Sparkles } from "lucide-react";
+import { ArrowUpRight, BookOpen, Bot, Clock3, ExternalLink, FileSearch, Play, Send, Sparkles, Video } from "lucide-react";
 import { trpc } from "@/providers/trpc";
+import { useAuth } from "@/hooks/useAuth";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
 
 const guides = [
@@ -36,7 +37,32 @@ const prompts = [
   "What records are useful after a vehicle repossession?",
 ];
 
+const blankVideo = { title: "", description: "", videoUrl: "", category: "Credit reports", duration: "" };
+
+/** Staff only: publish a video class straight into the client Learning center. */
+function PublishVideo() {
+  const utils = trpc.useUtils();
+  const [video, setVideo] = useState(blankVideo);
+  const [message, setMessage] = useState("");
+  const addVideo = trpc.portal.adminAddVideo.useMutation({
+    onSuccess: async () => { setVideo(blankVideo); setMessage("Video class published to every client's Learning center."); await utils.portal.listVideos.invalidate(); },
+    onError: (error) => setMessage(error.message),
+  });
+  return <form className="video-publish-form inset-form" onSubmit={(event) => { event.preventDefault(); setMessage(""); addVideo.mutate({ ...video, duration: video.duration || undefined }); }}>
+    <h3>Publish a video class (staff only)</h3>
+    <p className="muted-copy">Use a reviewed educational link. It becomes visible to all signed-in clients.</p>
+    <label>Class title<input required minLength={3} value={video.title} onChange={(event) => setVideo({ ...video, title: event.target.value })} /></label>
+    <label>Category<input required value={video.category} onChange={(event) => setVideo({ ...video, category: event.target.value })} /></label>
+    <label>Video URL<input required type="url" value={video.videoUrl} onChange={(event) => setVideo({ ...video, videoUrl: event.target.value })} placeholder="https://…" /></label>
+    <label>Duration<input value={video.duration} onChange={(event) => setVideo({ ...video, duration: event.target.value })} placeholder="Example: 12 minutes" /></label>
+    <label>Description<textarea required minLength={10} rows={4} value={video.description} onChange={(event) => setVideo({ ...video, description: event.target.value })} /></label>
+    <button className="gold-button" disabled={addVideo.isPending}><Video />{addVideo.isPending ? "Publishing…" : "Publish class"}</button>
+    {message && <p className="form-message" role="status">{message}</p>}
+  </form>;
+}
+
 export default function LearningPage() {
+  const { user } = useAuth();
   const videosQuery = trpc.portal.listVideos.useQuery();
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -80,6 +106,7 @@ export default function LearningPage() {
 
     <section className="learning-section video-library">
       <div className="section-heading"><div><p className="overline">STAFF-PUBLISHED</p><h2>Video classes</h2></div><Play /></div>
+      {user?.role === "admin" && <PublishVideo />}
       {videosQuery.isLoading ? <LoadingPanel /> : (videosQuery.data ?? []).length === 0 ? <EmptyState title="Video library being prepared" text="Staff can publish reviewed class links here. The document-first guides above are available now." /> : <div className="video-grid">{(videosQuery.data ?? []).map((video) => <article className="video-card" key={video.id}><div className="video-card-top"><span>{video.category}</span><Play /></div><h3>{video.title}</h3><p>{video.description}</p><div className="video-card-bottom"><span><Clock3 />{video.duration || "Self-paced"}</span><a href={video.videoUrl} target="_blank" rel="noopener noreferrer">Watch class<ExternalLink /></a></div></article>)}</div>}
     </section>
 
