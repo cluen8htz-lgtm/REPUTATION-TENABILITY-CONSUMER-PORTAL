@@ -85,6 +85,17 @@ export default function AuditPage() {
     if (running || wasRunning.current) void done();
     wasRunning.current = running;
   }, [bg.data, bg.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Print the whole packet in one go: a hidden frame + print() on a computer; phones can't print a PDF from a
+  // frame, so they open it in the PDF viewer (⋮ / Share → Print).
+  function printAll() {
+    const url = `/api/audit/letters.pdf?t=${Date.now()}`;
+    if (window.matchMedia("(pointer: coarse)").matches) { window.open(url, "_blank", "noopener"); return; }
+    document.getElementById("print-frame")?.remove();
+    const frame = Object.assign(document.createElement("iframe"), { id: "print-frame", src: url, title: "Print all letters" });
+    Object.assign(frame.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "0" });
+    frame.onload = () => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { window.open(url, "_blank", "noopener"); } };
+    document.body.appendChild(frame);
+  }
   const [certNos, setCertNos] = useState<Record<string, string>>({});
   const [certMsg, setCertMsg] = useState<Record<string, { tone: "success" | "warn"; text: string }>>({});
   const logCert = trpc.audit.logCertified.useMutation({
@@ -224,9 +235,10 @@ export default function AuditPage() {
       </section>
       {a.letters.length > 0 && <section className="inset-form">
         <h2>Print-ready PDF</h2>
-        <p className="muted-copy">All {a.letters.length} letters in one PDF, each starting on a new page, with the DOFD schedule as the last exhibit. Open it and use your browser's or phone's Print (or Share → Print / Save to Files). Each letter below also has its own PDF.</p>
+        <p className="muted-copy">All {a.letters.length} letters in one PDF, each starting on a new page and numbered on its own (“Page 1 of 3”, with the creditor or bureau beside it), then the DOFD schedule as the last exhibit. Print all prints the whole packet at once; on a phone it opens the PDF, then use ⋮ / Share → Print.</p>
         <div className="form-actions">
-          <a className="gold-button" href="/api/audit/letters.pdf" target="_blank" rel="noopener"><Printer />Open all letters (PDF)</a>
+          <button type="button" className="gold-button" onClick={printAll}><Printer />Print all letters</button>
+          <a className="outline-button" href="/api/audit/letters.pdf" target="_blank" rel="noopener"><FileDown />Open all letters (PDF)</a>
           <a className="outline-button" href="/api/audit/letters.pdf?download=1"><Download />Download all (PDF)</a>
         </div>
       </section>}

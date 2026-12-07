@@ -275,18 +275,38 @@ export async function annotateStatement(input: AnnotateInput): Promise<AnnotateR
 }
 
 /** Typesets one titled letter onto new US Letter pages of `doc` (1-inch margins, Times 11 pt). */
-async function addTextPages(doc: PDFDocument, title: string, body: string) {
+/**
+ * Typesets text onto new pages. `letter` mode (mailed letters): no staff title on the page, the last few lines never
+ * sit alone on a page, and every page is stamped "Page i of n" (counted within this letter) with a short reference,
+ * so a printed packet can be sorted back into its letters.
+ */
+async function addTextPages(doc: PDFDocument, title: string, body: string, letter?: { ref: string }) {
   const font = await doc.embedFont(StandardFonts.TimesRoman);
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);
-  let page = doc.addPage([612, 792]);
+  const pages = [doc.addPage([612, 792])];
+  let page = pages[0];
   let y = 740;
-  page.drawText(pdfSafe(title), { x: 72, y, size: 13, font: bold, color: INK });
-  y -= 26;
-  for (const line of wrap(body, font, 11, 468)) {
-    if (y < 72) { page = doc.addPage([612, 792]); y = 720; }
+  if (!letter) {
+    page.drawText(pdfSafe(title), { x: 72, y, size: 13, font: bold, color: INK });
+    y -= 26;
+  }
+  const lines = wrap(body, font, 11, 468);
+  lines.forEach((line, i) => {
+    const left = lines.length - i;
+    // Break early rather than leave the last 1–3 lines (signature / mailing line) alone on a page.
+    const breakNow = y < 72 || (letter && left <= 3 && left > 0 && y - 15 * (left - 1) < 72 && i > 0 && left < lines.length);
+    if (breakNow) { page = doc.addPage([612, 792]); pages.push(page); y = 720; }
     const heading = /^[A-Z0-9 ,.'§()/&—-]{6,}$/.test(line.trim()) && line.trim().length < 80;
     page.drawText(line, { x: 72, y, size: 11, font: heading ? bold : font, color: INK });
     y -= 15;
+  });
+  if (letter) {
+    const n = pages.length;
+    pages.forEach((p, i) => {
+      const label = `Page ${i + 1} of ${n}`;
+      p.drawText(label, { x: 540 - font.widthOfTextAtSize(label, 9), y: 40, size: 9, font, color: INK });
+      p.drawText(pdfSafe(letter.ref).slice(0, 80), { x: 72, y: 40, size: 9, font, color: INK });
+    });
   }
 }
 
@@ -299,9 +319,17 @@ export async function textToPdf(title: string, body: string): Promise<Uint8Array
 }
 
 /** Several letters in one PDF, each starting on a new page (print-ready packet). */
-export async function lettersToPdf(title: string, letters: { title: string; text: string }[]): Promise<Uint8Array> {
+export async function lettersToPdf(title: string, letters: { title: string; text: string; ref?: string; exhibit?: boolean }[]): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(pdfSafe(title));
-  for (const l of letters) await addTextPages(doc, l.title, l.text);
+  for (const l of letters) await addTextPages(doc, l.title, l.text, l.exhibit ? undefined : { ref: l.ref ?? l.title });
+  return doc.save();
+}
+
+/** One mailed letter as a PDF: no staff title, numbered "Page i of n". */
+export async function letterToPdf(title: string, text: string, ref: string): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(pdfSafe(title));
+  await addTextPages(doc, title, text, { ref });
   return doc.save();
 }

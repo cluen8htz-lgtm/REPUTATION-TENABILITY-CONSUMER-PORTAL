@@ -15,7 +15,10 @@ import { getDb } from "./queries/connection";
 import { documents, fcbaDisputes, fcbaStatements, fcbaViolations, repoCases, repoDocuments, repoDrafts, repoViolations } from "@db/schema";
 import type { User } from "@db/schema";
 import { blob } from "./lib/blob";
-import { lettersToPdf, textToPdf } from "./fcba/annotate";
+import { letterToPdf, lettersToPdf, textToPdf } from "./fcba/annotate";
+
+/** Short reference printed beside "Page i of n" on each page of an audit letter. */
+const letterRef = (title: string) => title.split(" — ")[0];
 import { deadlineStatus } from "@contracts/fcba-engine";
 import { log } from "./lib/logger";
 import { loadAudit } from "./audit-router";
@@ -129,14 +132,14 @@ export function registerFileRoutes(app: App) {
     const { letters } = await loadAudit(user.id);
     const l = letters[Number(m[1]) - 1];
     if (!l) return c.json({ error: "Not Found" }, 404);
-    return send(c, await textToPdf(l.title, l.text), "application/pdf", `${new Date().toISOString().slice(0, 10)} ${l.title}.pdf`, c.req.query("download") !== "1");
+    return send(c, await letterToPdf(l.title, l.text, letterRef(l.title)), "application/pdf", `${new Date().toISOString().slice(0, 10)} ${l.title}.pdf`, c.req.query("download") !== "1");
   });
   app.get("/api/audit/letters.pdf", async (c) => {
     const user = await currentUser(c);
     if (!user) return c.json({ error: "Authentication required" }, 401);
     const { letters, dofd, dofdText } = await loadAudit(user.id);
     if (!letters.length) return c.json({ error: "No letters yet" }, 404);
-    const packet = [...letters, ...(dofd.length ? [{ title: "Exhibit: DOFD schedule", text: dofdText }] : [])];
+    const packet = [...letters.map((l) => ({ title: l.title, text: l.text, ref: letterRef(l.title) })), ...(dofd.length ? [{ title: "Exhibit: DOFD schedule", text: dofdText, exhibit: true }] : [])];
     return send(c, await lettersToPdf("Credit report audit letters", packet), "application/pdf", `${new Date().toISOString().slice(0, 10)} Credit audit letters.pdf`, c.req.query("download") !== "1");
   });
 
@@ -173,7 +176,7 @@ export function registerFileRoutes(app: App) {
       manifest.push("", "DISPUTE LETTERS (Credit report audit; drafts for review before mailing)");
       for (const [i, l] of audit.letters.entries()) {
         const name = `Letters/Credit audit/${String(i + 1).padStart(2, "0")} ${safeName(l.title).slice(0, 120)}.pdf`;
-        files[name] = await textToPdf(l.title, l.text);
+        files[name] = await letterToPdf(l.title, l.text, letterRef(l.title));
         manifest.push(`- ${l.title} — to ${l.to}`);
       }
     }
