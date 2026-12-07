@@ -234,6 +234,7 @@ export const m2Tradelines = mysqlTable("m2Tradelines", {
   excerpt: text("excerpt"),
   reportDate: varchar("reportDate", { length: 10 }),
   reportNumber: varchar("reportNumber", { length: 60 }),
+  furnisherAddress: varchar("furnisherAddress", { length: 500 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
