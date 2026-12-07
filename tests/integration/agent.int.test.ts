@@ -26,7 +26,7 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
   const reading: DocumentReading = {
     docType: "court_summons", summary: "Summons from County Court, Example Bank v. Smoke Tester.", docDate: "2026-10-01", proves: "Example Bank sued the client in County Court.", suggestedPage: "cases", sheetTitle: "Summons",
     sheet: [{ key: "furnisher", value: "Example Bank" }, { key: "amount", value: "2,400.00" }],
-    courtCase: { title: "Example Bank v. Smoke Tester", plaintiff: "Example Bank", defendant: "Smoke Tester", court: "County Court", caseNumber: "AGENT-TEST-1", caseType: null, filedOn: "2026-10-01", servedOn: null, nextDeadline: null, deadlineLabel: null, notes: null },
+    courtCase: { title: "Example Bank v. Smoke Tester", plaintiff: "Example Bank", defendant: "Smoke Tester", court: "County Court", caseNumber: "AGENT-TEST-1", caseType: null, filedOn: "2026-10-01", servedOn: null, nextDeadline: null, deadlineLabel: null, notes: null, originalCreditor: null, accountType: null, chargeOffDate: null, lastPaymentDate: null, allegedBalance: null, courtLevel: null },
     tradelines: [], events: [{ date: "2026-10-01", event: "Complaint filed (agent test)" }],
     reportIdentity: null,
     certifiedMail: [{ trackingNumber: "9589 0710 5270 0000 0000 01", addressee: "Example Bank Legal Dept.", mailedDate: "2026-10-05", letter: "Answer copy (agent test)" }],
