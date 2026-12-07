@@ -7,6 +7,7 @@ import { ClipboardCopy, Download, FileDown, Pencil, Plus, Printer, RotateCcw, Sa
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
 import { Notice, Tabs } from "@/components/ModuleKit";
+import { ServiceEntryCard } from "@/components/ProofOfService";
 import { todayIso } from "@/lib/files";
 import { BUREAUS, BUREAU_LABEL, FLAG_TITLES, ROLES, ROLE_LABEL, SPECIAL_NOTE, readyToMail, SPECIAL_NOTE_CITE_CHECK, escalation, type Bureau, type Role, type Tradeline } from "@contracts/metro2";
 
@@ -59,11 +60,13 @@ function save(name: string, text: string) {
 export default function AuditPage() {
   const utils = trpc.useUtils();
   const data = trpc.audit.load.useQuery();
+  const register = trpc.service.register.useQuery();
+  const exhibitList = trpc.fcba.listStatements.useQuery();
   const [tab, setTab] = useState<Tab>("tradelines");
   const [notice, setNotice] = useState<NoticeState>(null);
   const [form, setForm] = useState<Form>(blankForm);
   const [mailed, setMailed] = useState(todayIso());
-  const done = () => utils.audit.load.invalidate();
+  const done = () => Promise.all([utils.audit.load.invalidate(), utils.service.register.invalidate()]);
   const saveLine = trpc.audit.saveTradeline.useMutation({
     onSuccess: async () => { setNotice({ tone: "success", text: form.id ? "Tradeline updated. The audit re-ran." : "Tradeline added. The audit re-ran." }); setForm({ ...blankForm(), bureau: form.bureau, reportDate: form.reportDate ?? "", reportNumber: form.reportNumber ?? "" }); await done(); },
     onError: (e) => setNotice({ tone: "warn", text: e.message }),
@@ -267,6 +270,12 @@ export default function AuditPage() {
             <a className="outline-button" href={`/api/audit/letters/${i + 1}.pdf?download=1`}><FileDown />Download PDF</a>
             <button type="button" className="outline-button" onClick={() => save(`${todayIso()}_${l.to.replace(/\W+/g, "-")}_${l.kind}.txt`, l.text)}><Download />Download .txt</button>
           </div>
+          {(() => {
+            const entry = register.data?.entries.find((e) => e.letter === l.mailLabel || (e.letter === a.certifiedFrom?.[l.mailLabel] && e.trackingNumber === l.certified));
+            return entry
+              ? <div className="audit-tracking"><h3>Tracking and delivery evidence</h3><ServiceEntryCard entry={entry} exhibits={exhibitList.data ?? []} onNotice={setNotice} /></div>
+              : <p className="muted-copy">Save the certified number above to track this letter and file its delivery confirmation and green card as evidence.</p>;
+          })()}
         </section>)}
     </>}
 
