@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bureauIds, ID_REQUIRES_PROOF,
+import { addressLines, bureauIds, ID_REQUIRES_PROOF, readyToMail,
   audit, bureauLetters, defectTable, dofdSchedule, dofdScheduleText, escalation, fieldVerdicts, isNegative, monthIndex, noticeDemandLetters, parsePaymentHistory,
   qualityChecks, runFlags, statusCode, type Identity, type Tradeline,
 } from "../../contracts/metro2";
@@ -118,6 +118,26 @@ describe("12-flag matrix (Phase 3)", () => {
   });
 });
 
+describe("SOP § 5C.5: three-line name and address blocks", () => {
+  it("splits street and city from the report's line breaks, a comma, or one run-on line", () => {
+    expect(addressLines("PO BOX 9786 CEDAR RAPIDS IA 52409")).toEqual(["PO BOX 9786", "CEDAR RAPIDS IA 52409"]);
+    expect(addressLines("20 NW 1st Ave, Miami, FL 33169-2856")).toEqual(["20 NW 1ST AVE", "MIAMI FL 33169-2856"]);
+    expect(addressLines("20 NW 1ST AVE MIAMI FL 33169-2856")).toEqual(["20 NW 1ST AVE", "MIAMI FL 33169-2856"]);
+    expect(addressLines("123 Main St Apt 4 Port St Lucie FL 34952")).toEqual(["123 MAIN ST APT 4", "PORT ST LUCIE FL 34952"]);
+    expect(addressLines("P.O. Box 1\nExample City, ST 00000")).toEqual(["PO BOX 1", "EXAMPLE CITY ST 00000"]);
+    expect(addressLines("1 Elm Rd SW West Palm Beach FL 33401")).toEqual(["1 ELM RD SW", "WEST PALM BEACH FL 33401"]);
+  });
+  it("prints the furnisher block as NAME / STREET / CITY STATE ZIP, and marks a letter without it not ready", () => {
+    const x = base({ id: 9, bureau: "experian", furnisher: "Example Motor Credit", accountRoot: "1234", accountStatus: "Charge-off", furnisherAddress: "PO Box 1, Cedar Rapids, IA 52409" });
+    const ok = noticeDemandLetters([x], [], { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601" }, "2026-12-07")[0].text;
+    expect(ok).toContain("JORDAN RIVERS\n1 MAIN ST\nTAMPA FL 33601\n");
+    expect(ok).toContain("EXAMPLE MOTOR CREDIT\nPO BOX 1\nCEDAR RAPIDS IA 52409\n");
+    const missing = noticeDemandLetters([{ ...x, furnisherAddress: null }], [], { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601" }, "2026-12-07")[0].text;
+    expect(missing).toContain("[REQUIRES PROOF — copy the furnisher address");
+    expect(readyToMail(missing)).toBe(false);
+  });
+});
+
 describe("SOP § 5C: bureau identifiers and finalized letters", () => {
   const exp = base({ id: 1, bureau: "experian", furnisher: "Example Bank", accountRoot: "XXXX1111", accountStatus: "Charge-off", currentBalance: 500, reportNumber: "1111-2222-33", furnisherAddress: "PO Box 1\nExample City, ST 00000" });
   const efx = base({ id: 2, bureau: "equifax", furnisher: "Example Bank", accountRoot: "XXXX1111", accountStatus: "Charge-off", currentBalance: 450, reportNumber: "9999999999" });
@@ -128,7 +148,7 @@ describe("SOP § 5C: bureau identifiers and finalized letters", () => {
   });
   it("furnisher letter: report address, masked root, balances, Reported to line with each bureau ID", () => {
     const t = noticeDemandLetters(lines, runFlags(lines), { name: "A B" }, "2026-12-07")[0].text;
-    expect(t).toContain("Example Bank\nPO Box 1\nExample City, ST 00000\n");
+    expect(t).toContain("EXAMPLE BANK\nPO BOX 1\nEXAMPLE CITY ST 00000\n");
     expect(t).toContain("Account: ending 1111; reported balance: Experian $500; Equifax $450");
     expect(t).toContain("Reported to: Experian (Report ID # 1111-2222-33); Equifax (Confirmation # 9999999999).");
   });
@@ -153,7 +173,7 @@ describe("letters and checklists (Phases 5–8)", () => {
     const t = letters[0].text;
     for (const block of ["BLOCK 1", "BLOCK 2", "BLOCK 3", "BLOCK 4"]) expect(t).toContain(block);
     expect(t).toContain("prior to, or no later than 30 days after, furnishing the negative information");
-    expect(t).toContain("Jordan Rivers\n1 Main St, Tampa, FL 33601\nDate of birth: 1980-05-06\n");
+    expect(t).toContain("JORDAN RIVERS\n1 MAIN ST\nTAMPA FL 33601\nDate of birth: 1980-05-06\n");
     expect(t).not.toMatch(/SSN|XXX-XX/); // SOP § 5C.4.3
     expect(t).toContain('Experian: "30 days past due Mar 2024"');
     expect(t).toContain("Equifax: [REQUIRES PROOF");
@@ -173,7 +193,8 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(letters[0].text).toContain("P.O. Box 4500");
     expect(letters[0].text).toContain("1. Dade County FCU, account ending 0815");
     expect(letters[0].text).toContain("§ 1681i(a)(7)");
-    expect(letters[0].text).toContain("[YOUR FULL LEGAL NAME]");
+    expect(letters[0].text).toContain("[REQUIRES PROOF — client's full name]");
+    expect(readyToMail(letters[0].text)).toBe(false);
   });
 
   it("computes the escalation dates and the QC checklist", () => {

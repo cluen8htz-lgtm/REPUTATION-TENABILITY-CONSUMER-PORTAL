@@ -1,9 +1,10 @@
 /**
- * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.2 (replaces v1.0), which incorporates Master
+ * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.3 (replaces v1.0), which incorporates Master
  * Prompt v2.0 (§ 1681s-2(a)(5) DOFD / anti-re-aging audit) as its Section 5A and the collection-account DOFD rule
  * and Special Note to Collection Companies as its Section 5B. Section 5C: bureau identifiers (Experian Report ID #,
  * Equifax Confirmation #, TransUnion File #) on every letter; finalized letters carry no SSN, no disclosure footer
- * and no bracketed instructions; the furnisher address is the one printed on the report. Pure; shared by server and browser;
+ * and no bracketed instructions; the furnisher address is the one printed on the report, and every name/address block is three lines
+ * (NAME / NUMBER STREET NAME / CITY STATE ZIP, § 5C.5). Pure; shared by server and browser;
  * unit-tested. The SOP text is in the workspace library (content/workspace/workspace.json, section 16).
  *
  * Not carried over from the SOP (the statute's text does not support them): the "recurring-furnishing" theory
@@ -559,9 +560,51 @@ export function bureauIds(lines: Tradeline[]): Record<Bureau, string | null> {
 }
 const idText = (ids: Record<Bureau, string | null>, b: Bureau) => ids[b] ?? ID_REQUIRES_PROOF;
 
+const STREET_END = new Set(["ST", "STREET", "AVE", "AVENUE", "AV", "RD", "ROAD", "DR", "DRIVE", "BLVD", "LN", "LANE", "CT", "COURT", "WAY", "PL", "PLACE", "TER", "TERRACE", "CIR", "CIRCLE", "HWY", "PKWY", "PIKE", "TRL", "TRAIL", "LOOP", "SQ", "PLZ", "PLAZA", "ROW", "RUN", "XING", "CV", "PT", "N", "S", "E", "W", "NE", "NW", "SE", "SW"]);
+const UNIT = new Set(["APT", "STE", "SUITE", "UNIT", "#", "BLDG", "RM", "DEPT", "LOT", "SPC"]);
+const DIRECTION = new Set(["N", "S", "E", "W", "NE", "NW", "SE", "SW"]);
+const clean = (x: string) => x.toUpperCase().replace(/\./g, "").replace(/,/g, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * SOP § 5C.5: an address as two lines — NUMBER STREET NAME / CITY STATE ZIP — upper case, no commas or periods.
+ * Accepts the report's own line breaks, a comma before the city, or one run-on line ("20 NW 1ST AVE MIAMI FL 33169").
+ * Returns one cleaned line when the street/city split cannot be found.
+ */
+export function addressLines(raw: string | null | undefined): string[] {
+  const text = (raw ?? "").trim();
+  if (!text) return [];
+  const lines = text.split(/\n+/).map(clean).filter(Boolean);
+  if (lines.length > 1) return [lines.slice(0, -1).join(" "), lines[lines.length - 1]];
+  const comma = text.indexOf(",");
+  if (comma > 0 && /\b[A-Za-z]{2}[\s,]+\d{5}(-\d{4})?\s*$/.test(text)) return [clean(text.slice(0, comma)), clean(text.slice(comma + 1))];
+  const tail = /^(.*\S)\s+([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/.exec(clean(text));
+  if (!tail) return [clean(text)];
+  const words = tail[1].split(" ");
+  // The street ends at its first suffix (AVE, ST…) or a PO BOX number, then runs on over a trailing direction or unit.
+  let cut = -1;
+  for (let i = 1; i < words.length - 1 && cut < 0; i++) {
+    if (STREET_END.has(words[i]) && !DIRECTION.has(words[i])) cut = i;
+    else if (words[i] === "BOX" && i + 1 < words.length - 1) cut = i + 1;
+  }
+  if (cut < 0) return [clean(text)];
+  for (;;) {
+    if (DIRECTION.has(words[cut + 1]) && cut + 2 < words.length) cut += 1;
+    else if (UNIT.has(words[cut + 1]) && cut + 3 < words.length) cut += 2;
+    else break;
+  }
+  return [words.slice(0, cut + 1).join(" "), `${words.slice(cut + 1).join(" ")} ${tail[2]} ${tail[3]}`];
+}
+/** SOP § 5C.5: NAME / NUMBER STREET NAME / CITY STATE ZIP. */
+export const nameAddressBlock = (name: string, address: string | null | undefined) => [clean(name), ...addressLines(address)];
+
 const header = (c: Consumer, date: string) => [
-  c.name || "[YOUR FULL LEGAL NAME]", c.address || "[YOUR MAILING ADDRESS]", ...(c.dob ? [`Date of birth: ${c.dob}`] : []), "", date, "",
+  ...(c.name ? nameAddressBlock(c.name, c.address) : ["[REQUIRES PROOF — client's full name]", ...(c.address ? addressLines(c.address) : [])]),
+  ...(c.address ? [] : ["[REQUIRES PROOF — client's mailing address]"]),
+  ...(c.dob ? [`Date of birth: ${c.dob}`] : []), "", date, "",
 ];
+
+/** SOP § 5C.5: a letter is ready to mail only when no bracketed placeholder is left in it. */
+export const readyToMail = (text: string) => !/\[[^\]]*\]/.test(text);
 
 const serviceLine = "Sent by USPS Certified Mail, Return Receipt Requested.";
 
@@ -612,11 +655,11 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
       : ["I dispute the accuracy and completeness of every field of this tradeline as reported above."];
     const where = g.map((x) => `${BUREAU_LABEL[x.bureau]} (${BUREAU_ID_LABEL[x.bureau].replace(/^\S+ /, "")} ${idText(ids5c, x.bureau)})`).join("; ");
     const balances = g.map((x) => `${BUREAU_LABEL[x.bureau]} ${money(x.currentBalance)}`).join("; ");
-    const address = g.find((x) => x.furnisherAddress?.trim())?.furnisherAddress?.trim() ?? FURNISHER_ADDRESS_PROOF;
+    const address = g.find((x) => x.furnisherAddress?.trim())?.furnisherAddress?.trim();
     const quoted = g.map((x) => x.excerpt ? `${BUREAU_LABEL[x.bureau]}: "${x.excerpt}"` : `${BUREAU_LABEL[x.bureau]}: [REQUIRES PROOF — paste the report's exact wording]`);
     const text = [
       ...header(consumer, date),
-      t.furnisher, address, "",
+      ...(address ? nameAddressBlock(t.furnisher, address) : [clean(t.furnisher), FURNISHER_ADDRESS_PROOF]), "",
       `Re: Account ending ${rootOf(t) || "[XXXX]"} — Direct dispute (15 U.S.C. § 1681s-2(a)(8); 12 C.F.R. § 1022.43) and records demand${collection ? "" : ", including the § 1681s-2(a)(7) notice"}`,
       `Account: ending ${rootOf(t) || "[XXXX]"}; reported balance: ${balances}`,
       `Reported to: ${where}.`, "",

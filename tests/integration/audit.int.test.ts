@@ -57,7 +57,7 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     const a = await api.audit.load();
     expect(a.identities.filter((i) => i.bureau === "experian")).toHaveLength(1);
     expect(a.findings.find((f) => f.flag === 12)!.defect).toContain("TAMPATAMPA");
-    expect(a.letters[0].text).toContain("Jordan L Rivers\n1 Main St, Tampa, FL 33601\n");
+    expect(a.letters[0].text).toContain("JORDAN L RIVERS\n1 MAIN ST\nTAMPA FL 33601\n");
     expect(a.letters[0].text).not.toContain("2468");
     await expect(api.audit.saveIdentity({ bureau: "consumer", ssnLast4: "123456789" })).rejects.toThrow(/last 4/);
   });
