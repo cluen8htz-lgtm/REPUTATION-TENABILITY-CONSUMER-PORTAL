@@ -53,7 +53,7 @@ export function ClientLayout() {
   if (auth.isLoading) return <AuthLayoutSkeleton />;
   if (!auth.user) return null;
   if (auth.user.role === "admin") return <Navigate to={location.pathname.replace(/^\/portal/, "/office") + location.search} replace />;
-  return <Shell label="CLIENT PORTAL" nav={CLIENT_NAV} auth={auth} light><Outlet /></Shell>;
+  return <Shell label="CLIENT PORTAL" nav={CLIENT_NAV} auth={auth} light client><Outlet /></Shell>;
 }
 
 /** Back-office layout (staff only), with the client picker at the top. */
@@ -86,7 +86,7 @@ function ClientPicker() {
   </label>;
 }
 
-function Shell({ label, nav, auth, picker, light = false, children }: { label: string; nav: NavItem[]; auth: ReturnType<typeof useAuth>; picker?: ReactNode; light?: boolean; children: ReactNode }) {
+function Shell({ label, nav, auth, picker, light = false, client = false, children }: { label: string; nav: NavItem[]; auth: ReturnType<typeof useAuth>; picker?: ReactNode; light?: boolean; client?: boolean; children: ReactNode }) {
   const { user, logout } = auth;
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -100,7 +100,7 @@ function Shell({ label, nav, auth, picker, light = false, children }: { label: s
   const home = nav[0].to;
 
   return (
-    <div className={`workspace-shell${light ? " light" : ""}`}>
+    <div className={`workspace-shell${light ? " light" : ""}${client ? " client" : ""}`}>
       <aside className="workspace-sidebar">
         <NavLink to="/" className="workspace-brand">
           <img src={light ? "/rt-badge-gold.webp" : "/rt-badge-gold-on-dark.webp"} alt="Reputation Tenability" width="720" height="448" />
