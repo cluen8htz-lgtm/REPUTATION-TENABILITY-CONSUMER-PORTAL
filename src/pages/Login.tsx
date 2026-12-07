@@ -78,7 +78,7 @@ export default function Login() {
       </main>
     </div>
     {/* Below the sign-in form: what Reputation Tenability does (the public site's sections). */}
-    <div className="public-shell login-site">
+    <div className="public-shell login-site site-light">
       <main><SiteSections /></main>
       <SiteFooter />
     </div>

@@ -8,6 +8,7 @@ import "./index.css";
 import "./styles/modules.css";
 import "./styles/solid.css";
 import "./styles/scanner.css";
+import "./styles/site.css";
 import { TRPCProvider } from "@/providers/trpc";
 import App from "./App";
 import { reloadOnNewVersion } from "@/lib/sw-update";
