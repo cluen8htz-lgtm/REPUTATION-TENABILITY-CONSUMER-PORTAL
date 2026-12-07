@@ -191,6 +191,9 @@ async function unreadDocuments(userId: number) {
   return docs.filter((d) => !seen.has(d.id));
 }
 
+/** Documents staff asked to read again: never skipped as a copy of another file already read. */
+const forcedReads = new Set<number>();
+
 /** One read at a time per client, so a client's Submit and a staff Run can't read the same document twice. */
 const queues = new Map<number, Promise<unknown>>();
 function oneAtATime<T>(userId: number, task: () => Promise<T>): Promise<T> {
@@ -240,7 +243,7 @@ async function readNext(userId: number, reader: Reader) {
     .where(and(eq(agentProposals.userId, userId), eq(agentProposals.kind, "note")))).map((r) => r.id));
   const twin = (await db.select({ id: documents.id, fileName: documents.fileName, size: documents.size }).from(documents).where(eq(documents.userId, userId)))
     .find((d) => d.id !== doc.id && readIds.has(d.id) && d.fileName === doc.fileName && d.size === doc.size);
-  if (twin) {
+  if (twin && !forcedReads.delete(doc.id)) {
     await note(`${doc.fileName}: the same file was already read; not read or filed again.`);
     return { read: doc.fileName, remaining: queue.length - 1 };
   }
@@ -306,8 +309,12 @@ async function apply(userId: number, p: typeof agentProposals.$inferSelect, exhi
     }
     case "tradeline": {
       const t = TradelineSchema.parse(payload);
-      const [same] = await db.select({ id: m2Tradelines.id }).from(m2Tradelines)
-        .where(and(eq(m2Tradelines.userId, userId), eq(m2Tradelines.bureau, t.bureau), eq(m2Tradelines.furnisher, t.furnisher), eq(m2Tradelines.accountRoot, t.accountRoot)));
+      // The same account read again may come back spelled a little differently: match on bureau, the account's last
+      // digits and the furnisher name's start, so a re-read updates the tradeline instead of adding a second one.
+      const key = (f: string, root: string) => `${f.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)}|${root.replace(/\D/g, "").slice(-4)}`;
+      const same = (await db.select({ id: m2Tradelines.id, furnisher: m2Tradelines.furnisher, accountRoot: m2Tradelines.accountRoot }).from(m2Tradelines)
+        .where(and(eq(m2Tradelines.userId, userId), eq(m2Tradelines.bureau, t.bureau))))
+        .find((x) => (x.furnisher === t.furnisher && x.accountRoot === t.accountRoot) || key(x.furnisher, x.accountRoot) === key(t.furnisher, t.accountRoot));
       await saveTradeline(userId, same?.id ?? null, t);
       return same ? { skipped: "updated the tradeline already on file" } : {};
     }
@@ -467,6 +474,26 @@ export const agentRouter = createRouter({
   reread: officeQuery.input(z.object({ documentId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       await getDb().delete(agentProposals).where(and(eq(agentProposals.userId, ctx.user.id), eq(agentProposals.documentId, input.documentId), inArray(agentProposals.status, ["proposed", "info"])));
+      forcedReads.add(input.documentId);
+      log.info("agent.reread", { staffId: ctx.staff.id, clientId: ctx.user.id, documentId: input.documentId });
       return { ok: true };
     }),
+
+  /**
+   * Reads every credit report on file again with the current rules (bureau IDs, furnisher addresses, SOP § 5C),
+   * in the background. Saved tradelines are updated in place; nothing already saved is deleted.
+   */
+  rereadCreditReports: officeQuery.mutation(async ({ ctx }) => {
+    if (!aiConfigured()) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The AI agent is not set up on this server: add ANTHROPIC_API_KEY to the portal's Railway variables." });
+    const db = getDb();
+    const rows = await db.select({ id: agentProposals.documentId }).from(agentProposals)
+      .where(and(eq(agentProposals.userId, ctx.user.id), isNotNull(agentProposals.documentId), inArray(agentProposals.kind, ["tradeline", "identity"])));
+    const ids = [...new Set(rows.map((r) => r.id).filter((id): id is number => id !== null))];
+    if (!ids.length) return { reports: 0 };
+    await db.delete(agentProposals).where(and(eq(agentProposals.userId, ctx.user.id), inArray(agentProposals.documentId, ids), inArray(agentProposals.status, ["proposed", "info"])));
+    for (const id of ids) forcedReads.add(id);
+    void readAllInBackground(ctx.user.id);
+    log.info("agent: credit reports read again", { staffId: ctx.staff.id, clientId: ctx.user.id, reports: ids.length });
+    return { reports: ids.length };
+  }),
 });

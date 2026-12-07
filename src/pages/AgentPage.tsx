@@ -34,7 +34,8 @@ export default function AgentPage() {
     onSuccess: async (r) => { await refresh(); setMessage(`${r.accepted} saved.${r.failed.length ? ` Still not saved: ${r.failed.join(" ")}` : ""}`); },
     onError: (e) => setMessage(e.message),
   });
-  const reread = trpc.agent.reread.useMutation({ onSuccess: refresh, onError: (e) => setMessage(e.message) });
+  // Read again reads the document straight away, so staff don't need a second tap.
+  const reread = trpc.agent.reread.useMutation({ onSuccess: async () => { await refresh(); await run(); }, onError: (e) => setMessage(e.message) });
 
   async function run() {
     setRunning(true);
@@ -102,7 +103,7 @@ export default function AgentPage() {
         const page = PAGE[String(note?.payload.suggestedPage ?? "")];
         return <section className="agent-doc" key={docId ?? "none"}>
           <header><div><h2>{String(note?.payload.fileName ?? "Document")}</h2>{note && <p>{note.summary}</p>}</div>
-            <div className="agent-doc-actions">{page && <Link className="text-switch" to={page.to}>Open {page.label}</Link>}{docId && <button type="button" className="text-switch" disabled={reread.isPending} onClick={() => { if (confirm("Read this document again? Anything already saved stays; only new findings are added.")) reread.mutate({ documentId: docId }); }}><RotateCcw />Read again</button>}</div></header>
+            <div className="agent-doc-actions">{page && <Link className="text-switch" to={page.to}>Open {page.label}</Link>}{docId && <button type="button" className="text-switch" disabled={reread.isPending} title="Anything already saved stays; only new findings are added." onClick={() => reread.mutate({ documentId: docId })}><RotateCcw />Read again</button>}</div></header>
           <ul>{rows.filter((r) => r.kind !== "note").map((p) => <li key={p.id} className={`agent-row ${p.status}`}>
             <div><small>{KIND[p.kind]}</small><strong>{p.summary}</strong>{p.error && <em>{p.error}</em>}</div>
             {p.status === "proposed" ? <span className="agent-row-actions">
