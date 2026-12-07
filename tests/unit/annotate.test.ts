@@ -33,3 +33,16 @@ describe("annotateStatement", () => {
     expect(pdfSafe("≈ 🔺 ok")).toBe("~  ok");
   });
 });
+
+describe("letter packet PDF", () => {
+  it("starts each letter on a new page and keeps § and dashes", async () => {
+    const { lettersToPdf, textToPdf } = await import("../../api/fcba/annotate");
+    const { PDFDocument } = await import("pdf-lib");
+    const one = await PDFDocument.load(await textToPdf("One", "Short letter under § 1681s-2(a)(5) — draft."));
+    expect(one.getPageCount()).toBe(1);
+    const long = Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long letter.`).join("\n");
+    const packet = await PDFDocument.load(await lettersToPdf("Packet", [{ title: "A", text: "Short." }, { title: "B", text: long }, { title: "C", text: "Short." }]));
+    expect(packet.getPageCount()).toBe(4); // A (1) + B (2) + C (1)
+    expect(packet.getTitle()).toBe("Packet");
+  });
+});

@@ -15,7 +15,7 @@ import { getDb } from "./queries/connection";
 import { documents, fcbaDisputes, fcbaStatements, fcbaViolations, repoCases, repoDocuments, repoDrafts, repoViolations } from "@db/schema";
 import type { User } from "@db/schema";
 import { blob } from "./lib/blob";
-import { textToPdf } from "./fcba/annotate";
+import { lettersToPdf, textToPdf } from "./fcba/annotate";
 import { deadlineStatus } from "@contracts/fcba-engine";
 import { log } from "./lib/logger";
 import { loadAudit } from "./audit-router";
@@ -115,6 +115,29 @@ export function registerFileRoutes(app: App) {
       return c.json({ error: "File unavailable" }, 502);
     }
     return c.json({ error: "Not Found" }, 404);
+  });
+
+  /**
+   * Credit report audit letters as PDF: /api/audit/letters.pdf (all, one letter per page set, print-ready) or
+   * /api/audit/letters/<n>.pdf (letter n, 1-based, in the Letters tab's order). Opens in the browser; ?download=1 saves.
+   */
+  app.get("/api/audit/letters/:file", async (c) => {
+    const user = await currentUser(c);
+    if (!user) return c.json({ error: "Authentication required" }, 401);
+    const m = /^(\d{1,3})\.pdf$/.exec(c.req.param("file"));
+    if (!m) return c.json({ error: "Not Found" }, 404);
+    const { letters } = await loadAudit(user.id);
+    const l = letters[Number(m[1]) - 1];
+    if (!l) return c.json({ error: "Not Found" }, 404);
+    return send(c, await textToPdf(l.title, l.text), "application/pdf", `${new Date().toISOString().slice(0, 10)} ${l.title}.pdf`, c.req.query("download") !== "1");
+  });
+  app.get("/api/audit/letters.pdf", async (c) => {
+    const user = await currentUser(c);
+    if (!user) return c.json({ error: "Authentication required" }, 401);
+    const { letters, dofd, dofdText } = await loadAudit(user.id);
+    if (!letters.length) return c.json({ error: "No letters yet" }, 404);
+    const packet = [...letters, ...(dofd.length ? [{ title: "Exhibit: DOFD schedule", text: dofdText }] : [])];
+    return send(c, await lettersToPdf("Credit report audit letters", packet), "application/pdf", `${new Date().toISOString().slice(0, 10)} Credit audit letters.pdf`, c.req.query("download") !== "1");
   });
 
   /** FCBA exhibit bundle: originals + annotated maps + letters + manifest, in exhibit order. */

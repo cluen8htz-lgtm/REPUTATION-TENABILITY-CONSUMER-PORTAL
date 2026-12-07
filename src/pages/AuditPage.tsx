@@ -3,7 +3,7 @@
  * run the 12-flag matrix and the field-verdict rubric, and draft the § 1681s-2(a)(7) notice demands and bureau letters.
  */
 import { useState, type FormEvent } from "react";
-import { ClipboardCopy, Download, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { ClipboardCopy, Download, FileDown, Pencil, Plus, Printer, Save, Trash2, X } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
 import { Notice, Tabs } from "@/components/ModuleKit";
@@ -199,13 +199,23 @@ export default function AuditPage() {
         <label>Date mailed<input type="date" value={mailed} onChange={(e) => setMailed(e.target.value)} /></label>
         <ul className="audit-escalation">{escalation(mailed || todayIso()).map((s) => <li key={s.day}><strong>Day {s.day} · {s.date}</strong> {s.action}</li>)}</ul>
       </section>
+      {a.letters.length > 0 && <section className="inset-form">
+        <h2>Print-ready PDF</h2>
+        <p className="muted-copy">All {a.letters.length} letters in one PDF, each starting on a new page, with the DOFD schedule as the last exhibit. Open it and use your browser's or phone's Print (or Share → Print / Save to Files). Each letter below also has its own PDF.</p>
+        <div className="form-actions">
+          <a className="gold-button" href="/api/audit/letters.pdf" target="_blank" rel="noopener"><Printer />Open all letters (PDF)</a>
+          <a className="outline-button" href="/api/audit/letters.pdf?download=1"><Download />Download all (PDF)</a>
+        </div>
+      </section>}
       {a.letters.length === 0 ? <EmptyState title="No letters yet" text="Letters are drafted for every negative tradeline you add." /> :
-        a.letters.map((l) => <section key={l.title} className="inset-form evidence-list">
+        a.letters.map((l, i) => <section key={l.title} className="inset-form evidence-list">
           <h2>{l.title}</h2>
           <p className="muted-copy">{l.kind === "notice_demand" ? "One per furnisher per negative tradeline (Blocks 1–4)." : "One per bureau."} Fill every [BRACKET] and have it reviewed before mailing.</p>
           <pre className="evidence-pre">{l.text}</pre>
           <div className="form-actions">
             <button type="button" className="outline-button" onClick={() => copy(l.text, "Letter")}><ClipboardCopy />Copy</button>
+            <a className="outline-button" href={`/api/audit/letters/${i + 1}.pdf`} target="_blank" rel="noopener"><Printer />Open PDF</a>
+            <a className="outline-button" href={`/api/audit/letters/${i + 1}.pdf?download=1`}><FileDown />Download PDF</a>
             <button type="button" className="outline-button" onClick={() => save(`${todayIso()}_${l.to.replace(/\W+/g, "-")}_${l.kind}.txt`, l.text)}><Download />Download .txt</button>
           </div>
         </section>)}
