@@ -274,12 +274,10 @@ export async function annotateStatement(input: AnnotateInput): Promise<AnnotateR
   return { pdf: await out.save(), located };
 }
 
-/** Simple text → PDF typesetting for letters and reports. */
-export async function textToPdf(title: string, body: string): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
+/** Typesets one titled letter onto new US Letter pages of `doc` (1-inch margins, Times 11 pt). */
+async function addTextPages(doc: PDFDocument, title: string, body: string) {
   const font = await doc.embedFont(StandardFonts.TimesRoman);
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);
-  doc.setTitle(pdfSafe(title));
   let page = doc.addPage([612, 792]);
   let y = 740;
   page.drawText(pdfSafe(title), { x: 72, y, size: 13, font: bold, color: INK });
@@ -290,5 +288,20 @@ export async function textToPdf(title: string, body: string): Promise<Uint8Array
     page.drawText(line, { x: 72, y, size: 11, font: heading ? bold : font, color: INK });
     y -= 15;
   }
+}
+
+/** Simple text → PDF typesetting for letters and reports. */
+export async function textToPdf(title: string, body: string): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(pdfSafe(title));
+  await addTextPages(doc, title, body);
+  return doc.save();
+}
+
+/** Several letters in one PDF, each starting on a new page (print-ready packet). */
+export async function lettersToPdf(title: string, letters: { title: string; text: string }[]): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(pdfSafe(title));
+  for (const l of letters) await addTextPages(doc, l.title, l.text);
   return doc.save();
 }
