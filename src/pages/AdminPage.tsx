@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { BookPlus, Check, Download, FileCheck2, FolderOpen, KeyRound, Play, Trash2, UserPlus, Users, Video } from "lucide-react";
+import { BookPlus, Check, Download, FileCheck2, FolderOpen, KeyRound, Trash2, UserPlus, Users } from "lucide-react";
 import { useSelectClient } from "@/hooks/useSelectClient";
 import { useAuth } from "@/hooks/useAuth";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle, StatusBadge } from "@/components/PortalComponents";
 import { formatDate } from "@/lib/format";
 
-const blankVideo = { title: "", description: "", videoUrl: "", category: "Credit reports", duration: "" };
-type AdminTab = "documents" | "videos" | "cases" | "clients";
+type AdminTab = "documents" | "cases" | "clients";
 
 export default function AdminPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -20,7 +19,6 @@ export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>("clients");
   const [docFilter, setDocFilter] = useState("pending");
   const [summaries, setSummaries] = useState<Record<number, string>>({});
-  const [video, setVideo] = useState(blankVideo);
   const [message, setMessage] = useState("");
   const [openingId, setOpeningId] = useState<number | null>(null);
 
@@ -28,14 +26,6 @@ export default function AdminPage() {
     onSuccess: async () => {
       await utils.portal.adminOverview.invalidate();
       setMessage("Document marked reviewed. The summary is now visible in the client’s file cabinet.");
-    },
-    onError: (error) => setMessage(error.message),
-  });
-  const addVideo = trpc.portal.adminAddVideo.useMutation({
-    onSuccess: async () => {
-      await utils.portal.adminOverview.invalidate();
-      setVideo(blankVideo);
-      setMessage("Video class published to client learning centers.");
     },
     onError: (error) => setMessage(error.message),
   });
@@ -88,15 +78,14 @@ export default function AdminPage() {
   }
 
   return <>
-    <PageTitle eyebrow="BACK OFFICE · AUTHORIZED STAFF ONLY" title="Clients" description="Open a client's file to work on their overview, intake, cases, documents, billing errors, credit report audit and disputes. Review uploads, write factual client-facing summaries, and publish educational videos. Review does not establish legal conclusions or guarantee an outcome." />
+    <PageTitle eyebrow="BACK OFFICE · AUTHORIZED STAFF ONLY" title="Clients" description="Open a client's file to work on their overview, intake, cases, documents, billing errors, credit report audit and disputes. Review uploads and write factual client-facing summaries. Video classes are published from the client portal's Learning center. Review does not establish legal conclusions or guarantee an outcome." />
 
-    <section className="admin-metrics" aria-label="Staff overview"><div><span>PENDING REVIEW</span><strong>{pendingCount}</strong></div><div><span>CLIENT ACCOUNTS</span><strong>{data.clients.length}</strong></div><div><span>CASE RECORDS</span><strong>{data.cases.length}</strong></div><div><span>VIDEO CLASSES</span><strong>{data.videos.length}</strong></div></section>
+    <section className="admin-metrics" aria-label="Staff overview"><div><span>PENDING REVIEW</span><strong>{pendingCount}</strong></div><div><span>CLIENT ACCOUNTS</span><strong>{data.clients.length}</strong></div><div><span>CASE RECORDS</span><strong>{data.cases.length}</strong></div></section>
     {message && <p className="form-message" role="status">{message}</p>}
 
     <div className="admin-tabs" role="tablist" aria-label="Staff records">
       <button role="tab" aria-selected={tab === "clients"} className={tab === "clients" ? "active" : ""} onClick={() => setTab("clients")}><Users />Clients</button>
       <button role="tab" aria-selected={tab === "documents"} className={tab === "documents" ? "active" : ""} onClick={() => setTab("documents")}><FileCheck2 />Documents</button>
-      <button role="tab" aria-selected={tab === "videos"} className={tab === "videos" ? "active" : ""} onClick={() => setTab("videos")}><Video />Video classes</button>
       <button role="tab" aria-selected={tab === "cases"} className={tab === "cases" ? "active" : ""} onClick={() => setTab("cases")}><BookPlus />Cases</button>
     </div>
 
@@ -109,10 +98,6 @@ export default function AdminPage() {
       })}</div>}
     </section>}
 
-    {tab === "videos" && <section className="admin-section">
-      <div className="admin-two-column"><form className="video-publish-form" onSubmit={(event) => { event.preventDefault(); addVideo.mutate({ ...video, duration: video.duration || undefined }); }}><div className="admin-section-heading"><div><h2>Publish a video class</h2><p>Use a reviewed educational link. It becomes visible to all signed-in clients.</p></div><Play /></div><label>Class title<input required minLength={3} value={video.title} onChange={(event) => setVideo({ ...video, title: event.target.value })} /></label><label>Category<input required value={video.category} onChange={(event) => setVideo({ ...video, category: event.target.value })} /></label><label>Video URL<input required type="url" value={video.videoUrl} onChange={(event) => setVideo({ ...video, videoUrl: event.target.value })} placeholder="https://…" /></label><label>Duration<input value={video.duration} onChange={(event) => setVideo({ ...video, duration: event.target.value })} placeholder="Example: 12 minutes" /></label><label>Description<textarea required minLength={10} rows={5} value={video.description} onChange={(event) => setVideo({ ...video, description: event.target.value })} /></label><button className="gold-button" disabled={addVideo.isPending}><Video />{addVideo.isPending ? "Publishing…" : "Publish class"}</button></form>
-      <div className="published-videos"><h2>Published library</h2>{data.videos.length === 0 ? <p>No classes have been published yet.</p> : data.videos.map((item) => <article key={item.id}><span>{item.category}</span><h3>{item.title}</h3><p>{item.description}</p><a href={item.videoUrl} target="_blank" rel="noopener noreferrer">Review source link</a></article>)}</div></div>
-    </section>}
 
     {tab === "cases" && <section className="admin-section"><div className="admin-section-heading"><div><h2>Client-entered case records</h2><p>Dates and allegations are client-supplied until independently reviewed.</p></div></div>{data.cases.length === 0 ? <EmptyState title="No case records" text="Client-entered court records will appear here." /> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Case</th><th>Court / number</th><th>Date to verify</th><th>Status</th></tr></thead><tbody>{data.cases.map((item) => <tr key={item.id}><td>{clientsById.get(item.userId)?.name || `Client #${item.userId}`}</td><td><strong>{item.title}</strong><small>{item.plaintiff} v. {item.defendant}</small></td><td>{item.court || "Not entered"}<small>{item.caseNumber || "No case number"}</small></td><td>{formatDate(item.nextDeadline)}<small>{item.deadlineLabel || "Unverified entry"}</small></td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></table></div>}</section>}
 

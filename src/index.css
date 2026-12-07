@@ -483,7 +483,7 @@ select { appearance: auto; }
 .research-note { max-width: none; margin-top: 45px; }
 .research-note h2 { margin: 0; font-family: var(--font-sans); font-size: 24px; font-weight: 500; }
 .research-note p { margin: 5px 0 0; color: #9d9588; font-size: 10px; }
-.admin-metrics { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 33px; border: 1px solid var(--line); background: var(--paper-bright); }
+.admin-metrics { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 33px; border: 1px solid var(--line); background: var(--paper-bright); }
 .admin-metrics > div { padding: 23px 27px; border-right: 1px solid var(--line); }
 .admin-metrics > div:last-child { border: 0; }
 .admin-metrics span { display: block; color: #8b8173; font-size: 7px; font-weight: 700; letter-spacing: .14em; }
@@ -647,6 +647,7 @@ select { appearance: auto; }
   .admin-metrics { grid-template-columns: 1fr 1fr; }
   .admin-metrics > div:nth-child(2) { border-right: 0; }
   .admin-metrics > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .admin-metrics > div:nth-child(3) { grid-column: 1 / -1; }
   .admin-tabs { overflow-x: auto; }
   .admin-tabs button { flex: 0 0 auto; padding: 0 13px; }
   .admin-section { padding: 20px 15px; }
