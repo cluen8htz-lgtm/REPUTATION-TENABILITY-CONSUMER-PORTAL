@@ -82,7 +82,7 @@ function hhmm(iso: string) {
 export function provesProblem(proves: string | null, statute: string | null): string | null {
   const p = (proves ?? "").trim();
   if (!p) return "\"What it proves\" is empty.";
-  if (p.length < 25 || /^(this (is|was) )?(inaccurate|incorrect|wrong|not mine|false|an error)\.?$/i.test(p)) return "\"What it proves\" is generic — state the specific fact.";
+  if (p.length < 25 || /^(this (is|was) )?(inaccurate|incorrect|wrong|not mine|false|an error)\.?$/i.test(p)) return "\"What it proves\" is generic. State the specific fact.";
   if (!(statute ?? "").trim() && !/§|U\.S\.C|C\.F\.R|\bFCRA\b|\bFDCPA\b|\bFCBA\b|\bUCC\b|Reg(ulation)? Z/i.test(p)) return "No statute named for what it proves.";
   return null;
 }
@@ -119,7 +119,7 @@ export function ruleChecks(d: OperatorInput): RuleCheck[] {
   const seqErrors = d.disputes.filter((x) => x.furnisherMailed && !x.gateOpen).map((x) => `${x.furnisher}: furnisher letter mailed before the bureau cycle was complete`);
   add(1, "Bureau-first sequencing", "Part 7.1", seqErrors,
     d.disputes.length ? "Every furnisher letter follows a completed bureau cycle." : "No disputes yet. The Dispute Center locks furnisher letters until the bureau cycle is complete.",
-    "Sequencing error — a furnisher letter is in the record without the completed bureau cycle.", "/portal/disputes", !d.disputes.length);
+    "Sequencing error: a furnisher letter is in the record without the completed bureau cycle.", "/portal/disputes", !d.disputes.length);
 
   const vague = d.exhibits.flatMap((x) => { const p = provesProblem(x.proves, x.statute); return p ? [`${x.exhibitLabel} (${x.fileName}): ${p}`] : []; });
   add(2, "Be specific, not generic", "§ 6.1 Step 5", vague, "Every exhibit states the specific fact and statute it proves.", "Fill in \"what it proves\" with the specific inaccuracy and the statute.", "/portal/billing-error");
@@ -132,7 +132,7 @@ export function ruleChecks(d: OperatorInput): RuleCheck[] {
     ? [...new Set(d.violations.map((v) => v.defendant.trim()).filter((n) => n && !n.toLowerCase().includes(def) && !def.includes(n.toLowerCase())))].map((n) => `Violation row names "${n}", not "${d.defendant}"`)
     : d.exhibits.length || d.violations.length ? ["No defendant is set for this master folder"] : [];
   add(4, "One master folder per defendant", "§ 8.3", mixed, def ? `Everything in this folder is against ${d.defendant}.` : "Set the defendant when you file the first document.",
-    "Never mix defendants' records — keep a separate master folder per defendant.", "/portal/billing-error", !def);
+    "Keep a separate master folder for each defendant, and never mix their records.", "/portal/billing-error", !def);
 
   const incomplete = d.exhibits.filter((x) => !(x.source ?? "").trim() || !x.docDate).map((x) => `${x.exhibitLabel}: ${!(x.source ?? "").trim() ? "no source" : "no date"}`);
   add(5, "Logs are living documents", "§ 8.3", incomplete, "All five evidence-log columns are filled as documents arrive.", "Fill the missing evidence-log columns now, not before filing.", "/portal/billing-error");
@@ -144,7 +144,7 @@ export function ruleChecks(d: OperatorInput): RuleCheck[] {
   add(7, "Log contacts with specifics", "§ 8.4 Step 5", vagueCalls, d.calls.length ? "Every call note has the number, time and what was said." : "No calls logged yet.", "Add the number, time and exactly what was said.", "/portal/calls", !d.calls.length);
 
   const stale = !d.lastChangeAt ? [] : !d.lastBackupAt ? ["Never exported"] : d.lastBackupAt < d.lastChangeAt ? [`Last export ${d.lastBackupAt.slice(0, 16).replace("T", " ")}; records changed since`] : [];
-  add(8, "Backup after every session", "§ 8.3", stale, d.lastBackupAt ? `Backed up ${d.lastBackupAt.slice(0, 16).replace("T", " ")} UTC.` : "Nothing to back up yet.", "Export the JSON backup — losing evidence mid-litigation is an entirely avoidable disaster.", null);
+  add(8, "Backup after every session", "§ 8.3", stale, d.lastBackupAt ? `Backed up ${d.lastBackupAt.slice(0, 16).replace("T", " ")} UTC.` : "Nothing to back up yet.", "Export the JSON backup so no evidence is lost in the middle of a case.", null);
 
   const numbered = d.exhibits.filter((x) => x.series === "number").map((x) => x.exhibitLabel);
   out.push({
@@ -155,7 +155,7 @@ export function ruleChecks(d: OperatorInput): RuleCheck[] {
   });
 
   const merged = d.violations.filter(mergedViolation).map((v) => `${v.violationDate} · ${v.statute}`);
-  add(10, "Every violation = its own row", "§ 8.2", merged, "Each violation row carries one statute and its own deadline.", "Split rows that cite more than one statute — each gets its own clock and damages.", "/portal/billing-error");
+  add(10, "Every violation = its own row", "§ 8.2", merged, "Each violation row carries one statute and its own deadline.", "Split rows that cite more than one statute. Each statute has its own deadline and damages.", "/portal/billing-error");
   return out;
 }
 

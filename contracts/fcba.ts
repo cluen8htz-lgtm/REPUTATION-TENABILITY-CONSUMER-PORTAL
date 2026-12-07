@@ -38,7 +38,7 @@ export const FCBA_RULES = [
   },
   {
     id: "FCBA-003",
-    title: "Balance computed without deducting credits — undisclosed",
+    title: "Balance computed without deducting undisclosed credits",
     statute: "15 U.S.C. §1637(b)(7); 12 C.F.R. §1026.7(b)(5)",
     condition:
       "Finance-charge balance determined without deducting all credits, with no disclosure of that fact or the amount of the credits.",

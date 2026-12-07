@@ -45,7 +45,7 @@ export default function FcbaPage() {
   const step = disputes.data?.some((d) => d.letterDraft) ? 3 : disputes.data?.length ? 2 : hits.length ? 1 : 0;
 
   return <div className="module-page">
-    <PageTitle eyebrow="FAIR CREDIT BILLING ACT" title="Credit card billing error" description="File each statement as a labeled exhibit. Facts are read from the document, checked by an auditable rule engine, and marked on a regenerated statement — red triangles at summary fields, red brackets under line items — before your dispute package is drafted for attorney review." action={<a className="gold-button" href="/api/bundles/fcba.zip"><Download />Exhibit bundle (.zip)</a>} />
+    <PageTitle eyebrow="FAIR CREDIT BILLING ACT" title="Credit card billing error" description="File each statement as a labeled exhibit. Facts are read from the document, checked by an auditable rule engine, and marked on a regenerated statement (red triangles at summary fields, red brackets under line items) before your dispute package is drafted for attorney review." action={<a className="gold-button" href="/api/bundles/fcba.zip"><Download />Exhibit bundle (.zip)</a>} />
     <Steps steps={["File exhibits", "Review violation map", "Open dispute", "Draft & track"]} current={step} />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     {config.data && !config.data.ai && <Notice tone="warn">AI document reading is not configured on this server. Enter statement figures with “Review facts” — the rule engine, annotation, and letter templates all work without AI.</Notice>}
@@ -259,7 +259,7 @@ function FactsReview({ id, onClose, onSaved }: { id: number; onClose: () => void
 
 function FactField({ spec, value, onChange }: { spec: FieldSpec; value: unknown; onChange: (value: unknown) => void }) {
   if (spec.kind === "bool") return <label className="check-inline"><input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />{spec.label}</label>;
-  if (spec.kind === "tri") return <label>{spec.label}<select value={value === null ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value === "true")}><option value="">Unknown / first statement</option><option value="true">Yes</option><option value="false">No — defective</option></select></label>;
+  if (spec.kind === "tri") return <label>{spec.label}<select value={value === null ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value === "true")}><option value="">Unknown / first statement</option><option value="true">Yes</option><option value="false">No (defective)</option></select></label>;
   if (spec.kind === "date") return <label>{spec.label}<input type="date" value={(value as string | null) ?? ""} onChange={(e) => onChange(e.target.value || null)} /></label>;
   const isCredits = spec.key === "creditsTotal";
   return <label>{spec.label}<input type="number" step="0.01" inputMode="decimal" value={value === null || value === undefined ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? (isCredits ? 0 : null) : Number(e.target.value))} /></label>;
@@ -343,7 +343,7 @@ function DisputeCard({ dispute, aiEnabled, onNotice, onChanged }: { dispute: Dis
         {dispute.letterDraft && <a className="outline-button" href={`/api/files/fcba-letter/${dispute.id}`} target="_blank" rel="noreferrer"><Download />PDF</a>}
         {dispute.letterSource && <small>source: {dispute.letterSource}</small>}
       </div>
-      {text ? <textarea value={text} rows={16} onChange={(e) => setLetter(e.target.value)} spellCheck /> : <p className="muted-copy">No letter yet. Drafts are attorney-review work product — they are never sent automatically.</p>}
+      {text ? <textarea value={text} rows={16} onChange={(e) => setLetter(e.target.value)} spellCheck /> : <p className="muted-copy">No letter yet. Drafts are attorney-review work product and are never sent automatically.</p>}
     </div>
     <div className="response-upload">
       <h4><Send />Log the creditor's reply</h4>

@@ -41,7 +41,7 @@ export default function OperatorPage() {
   };
 
   return <>
-    <PageTitle eyebrow="THE OPERATOR · PRO SE LITIGATION AGENT" title="The Operator" description="Every upload is renamed date-first, classified, lettered, logged and filed the moment it arrives — nothing is ever pending. The Operator re-reads your whole file against the Blueprint's ten hardcoded rules and writes the output contract for each document." />
+    <PageTitle eyebrow="THE OPERATOR · PRO SE LITIGATION AGENT" title="The Operator" description="Every upload is renamed date-first, classified, lettered, logged and filed the moment it arrives. The Operator re-reads your whole file against the Blueprint's ten hardcoded rules and writes the output contract for each document." />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     <div className="operator-summary">
       <div><strong>{d.warnings}</strong><span>{d.warnings === 1 ? "rule needs" : "rules need"} attention</span></div>
@@ -108,7 +108,7 @@ function FileCard({ f, onNotice, refresh, copy }: { f: FileView; onNotice: (n: N
         {(["yes", "no", "unsure"] as const).map((v) => <button key={v} type="button" className={f.injury === v ? "gold-button" : "outline-button"}
           onClick={() => injury.mutate({ exhibitId: f.id, injury: v, injuryNote: v === "yes" ? note || null : null })}>{v === "yes" ? "Yes" : v === "no" ? "No" : "Unsure"}</button>)}
       </div>
-      {f.injury === "yes" && <label className="wide">What injury (credit denied, higher rate, time, distress — be specific)
+      {f.injury === "yes" && <label className="wide">What injury (be specific: credit denied, higher rate, time, distress)
         <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (f.injuryNote ?? "") && injury.mutate({ exhibitId: f.id, injury: "yes", injuryNote: note || null })} /></label>}
     </div>
     {f.hint && <form className="operator-hint" onSubmit={(e) => { e.preventDefault(); accept.mutate({ exhibitId: f.id, basis }); }}>

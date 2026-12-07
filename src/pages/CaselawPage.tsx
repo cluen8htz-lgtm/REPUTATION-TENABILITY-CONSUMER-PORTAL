@@ -166,7 +166,7 @@ function EntryCard({ e, onEdit, onNotice, refresh, copy }: { e: EntryView; onEdi
   const fail = (x: { message: string }) => onNotice({ tone: "warn", text: x.message });
   const review = trpc.caselaw.review.useMutation({ onSuccess: async () => { onNotice({ tone: "success", text: "Reviewed and locked. It's in the bank and can be cited." }); await refresh(); }, onError: fail });
   const remove = trpc.caselaw.remove.useMutation({ onSuccess: refresh, onError: fail });
-  const status = e.supersededById ? `SUPERSEDED BY ${e.supersededById}` : e.reviewed ? "IN THE BANK" : "DRAFT — NOT REVIEWED";
+  const status = e.supersededById ? `SUPERSEDED BY ${e.supersededById}` : e.reviewed ? "IN THE BANK" : "DRAFT, NOT REVIEWED";
   return <article className={`pos-card ${e.supersededById ? "caselaw-superseded" : ""}`}>
     <header>
       <div>
@@ -182,7 +182,7 @@ function EntryCard({ e, onEdit, onNotice, refresh, copy }: { e: EntryView; onEdi
     <div className="pos-actions">
       <button type="button" className="outline-button" onClick={() => setOpen(!open)}><BookOpen />{open ? "Hide dissection" : "Show 8-part dissection"}</button>
       {!e.reviewed && <button type="button" className="gold-button" disabled={e.missing.length > 0 || review.isPending}
-        onClick={() => { if (confirm("Have you read this entry once against the opinion — citation, holding, quotes and pinpoints? Reviewed entries are locked.")) review.mutate({ id: e.id }); }}><CheckCircle2 />Mark reviewed</button>}
+        onClick={() => { if (confirm("Have you read this entry once against the opinion (citation, holding, quotes and pinpoints)? Reviewed entries are locked.")) review.mutate({ id: e.id }); }}><CheckCircle2 />Mark reviewed</button>}
       {!e.reviewed && <button type="button" className="outline-button" onClick={() => onEdit(false)}><Pencil />Edit draft</button>}
       {e.reviewed && !e.supersededById && <button type="button" className="outline-button" onClick={() => onEdit(true)}><Lock />Add a correction</button>}
       {!e.reviewed && <button type="button" className="icon-button danger" aria-label="Delete draft" onClick={() => { if (confirm("Delete this draft? It was never reviewed, so it isn't in the bank yet.")) remove.mutate({ id: e.id }); }}><Trash2 /></button>}

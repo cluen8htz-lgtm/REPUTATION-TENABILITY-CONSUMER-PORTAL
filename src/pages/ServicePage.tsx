@@ -27,7 +27,7 @@ export default function ServicePage() {
 
     <section className="pg-band white">
       <div className="pg-split">
-        <SectionHead align="left" kicker="Is this for you?" title={<>Who we help with {s.name.toLowerCase()}</>} intro="If any of these sound familiar, this service was built for you." />
+        <SectionHead align="left" kicker="Is this for you?" title={<>Who we help with {s.name.toLowerCase()}</>} intro="This service is for you if any of these apply." />
         <CheckList items={s.forWho} />
       </div>
     </section>
@@ -40,12 +40,12 @@ export default function ServicePage() {
     </section>
 
     <section className="pg-band white">
-      <SectionHead kicker="How it works" title="Four clear steps" />
+      <SectionHead kicker="How it works" title="Four steps" />
       <Steps steps={s.steps} />
     </section>
 
     <section className="pg-band ink">
-      <SectionHead kicker="The law behind it" title="Your rights, in the statute's own terms" intro="Every finding we show you names the rule it comes from. These are the main ones for this service." />
+      <SectionHead kicker="The law behind it" title="The statutes that apply" intro="Every finding we show you names the rule it comes from. These are the main ones for this service." />
       <div className="pg-laws">
         {s.laws.map((l) => <article key={l.cite}><BookOpen aria-hidden="true" /><p className="pg-cite">{l.cite}</p><h3>{l.title}</h3><p>{l.text}</p></article>)}
       </div>
@@ -54,7 +54,7 @@ export default function ServicePage() {
     <section className="pg-band white">
       <div className="pg-split">
         <div>
-          <SectionHead align="left" kicker="Straight talk" title="What we don't do" />
+          <SectionHead align="left" kicker="Limits" title="What we don't do" />
           <div className="pg-limits">
             <Info aria-hidden="true" />
             <div>{s.limits.map((t) => <p key={t}>{t}</p>)}<p>{BRAND.name} is not a law firm and does not provide legal advice.</p></div>

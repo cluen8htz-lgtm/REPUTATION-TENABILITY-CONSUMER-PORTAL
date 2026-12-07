@@ -61,7 +61,7 @@ function GetHelp({ caseId, requestedAt }: { caseId?: number; requestedAt?: Date 
   const ask = trpc.lawsuit.requestHelp.useMutation({ onSuccess: () => utils.lawsuit.list.invalidate() });
   return <div className="lawsuit-cta">
     {caseId != null && (requestedAt || ask.isSuccess
-      ? <p className="lawsuit-cta-done"><CheckCircle2 />Thanks — our team has your request and will contact you.</p>
+      ? <p className="lawsuit-cta-done"><CheckCircle2 />Thanks. Our team has your request and will contact you.</p>
       : <button className="gold-button" onClick={() => ask.mutate({ id: caseId })} disabled={ask.isPending}><BellRing />{ask.isPending ? "Sending…" : "Yes, help me with my lawsuit"}</button>)}
     {ask.error && <p className="form-message" role="alert">{ask.error.message}</p>}
     <div className="lawsuit-cta-row">
@@ -105,7 +105,7 @@ function CaseBlock({ c, office }: { c: Case; office: boolean }) {
 
     {office && <div className="lawsuit-papers">
       <h3>Papers on file</h3>
-      <ul>{PAPERS.map((p) => <li key={p} className={have(p) ? "ok" : "missing"}><FileText />{p}: {have(p) ? "on file" : "not on file — upload it under Documents with this case"}</li>)}</ul>
+      <ul>{PAPERS.map((p) => <li key={p} className={have(p) ? "ok" : "missing"}><FileText />{p}: {have(p) ? "on file" : "not on file. Upload it under Documents with this case"}</li>)}</ul>
       {c.papers.length > 0 && <p className="muted">{c.papers.map((p) => p.name).join(" · ")}</p>}
     </div>}
 
