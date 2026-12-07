@@ -55,7 +55,7 @@ export const DocumentReading = z.object({
     dateOpened: nullText, dofd: nullText, dateClosed: nullText, lastPayment: nullText, dateReported: nullText, firstReported: nullText,
     onRecordUntil: nullText, reportDate: nullText,
     reportNumber: nullText.describe("The bureau identifier printed on the report header: Experian Report ID # (Report Number), Equifax Confirmation #, TransUnion File Number."),
-    furnisherAddress: nullText.describe("The furnisher's mailing address exactly as printed in this account's Contact Info block."), excerpt: nullText,
+    furnisherAddress: nullText.describe("The furnisher's mailing address from this account's Contact Info block, two lines: NUMBER STREET NAME, newline, CITY STATE ZIP."), excerpt: nullText,
   })),
   events: z.array(z.object({ date: z.string(), event: z.string() })),
   reportIdentity: z.object({
@@ -87,7 +87,7 @@ Rules:
 - onRecordUntil: the date the report says the item remains until or will be removed ("On record until", "Estimated month and year this item will be removed").
 - For collection and debt-buyer accounts, copy the original creditor name exactly as printed into originalCreditor and the collection account's date opened into dateOpened.
 - reportNumber (SOP § 5C.1): on every tradeline, the bureau identifier from the report header: Experian "Report ID #" / "Report Number", Equifax "Confirmation #", TransUnion "File Number". Copy it digit for digit; leave it null if the report does not print it. Never invent one.
-- furnisherAddress (SOP § 5C.4.4): the furnisher's address exactly as printed in that account's Contact Info / creditor contact block, lines separated by newlines; null if not printed.
+- furnisherAddress (SOP § 5C.4.4–5C.5, required for every tradeline whose report prints it): the furnisher's mailing address exactly as printed in that account's Contact Info / creditor contact block, as two lines separated by a newline: "NUMBER STREET NAME" (or "PO BOX 1234") then "CITY STATE ZIP" (e.g. "PO BOX 9786\nCEDAR RAPIDS IA 52409"). Never a phone number, website or a bracketed note; null only if the report prints no address for that account.
 - events: dated facts printed on the document (statement date, letter date, filing date, service date), one line each.
 - reportIdentity only for a credit report: copy the names, addresses (one per line), date of birth and the LAST 4 digits of the SSN as the bureau prints them.
 - certifiedMail: copy every certified-mail number exactly, digit for digit, from labels, PS Form 3800 receipts and green cards. Never invent or complete a number.`;
