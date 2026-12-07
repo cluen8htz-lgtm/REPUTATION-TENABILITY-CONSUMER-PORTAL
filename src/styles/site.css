@@ -182,3 +182,41 @@ html.menu-locked, html.menu-locked body { overflow: hidden; }
 .auth-shell.site-light .auth-form .outline-button { color: var(--rt-ink); border-color: var(--rt-ink); }
 .auth-shell.site-light .google-button { border-color: #d8cfbf; }
 @media (max-width: 760px) { .auth-shell.site-light .auth-brand .brand-lockup { display: none; } .auth-shell.site-light .auth-form { padding: 22px 18px; } .auth-shell.site-light .auth-brand { border-right: 0; border-bottom: 1px solid var(--rt-line); } }
+
+/* ---------- Client portal in the light format (sidebar, phone header, slide-out menu) ---------- */
+.mobile-menu-user { display: none; }
+.workspace-shell.light { background: var(--rt-white); }
+.workspace-shell.light .workspace-sidebar { color: var(--rt-ink); background: #fbf8f2; border-right-color: var(--rt-line); }
+.workspace-shell.light .workspace-brand { color: var(--rt-ink); }
+.workspace-shell.light .workspace-sidebar > .workspace-brand { border-bottom-color: var(--rt-line); }
+.workspace-shell.light .workspace-label { color: var(--rt-gold); }
+.workspace-shell.light .palette-hint { color: var(--rt-muted); background: #fff; border-color: var(--rt-line); }
+.workspace-shell.light .workspace-link { border-radius: 6px; color: var(--rt-text); font-size: 14px; }
+.workspace-shell.light .workspace-link svg { width: 20px; height: 20px; color: var(--rt-gold); stroke-width: 1.8; }
+.workspace-shell.light .workspace-link:hover { color: var(--rt-ink); background: rgba(192, 146, 78, .12); }
+.workspace-shell.light .workspace-link.active { color: var(--rt-ink); font-weight: 700; background: rgba(192, 146, 78, .16); }
+.workspace-shell.light .workspace-account { border-top-color: var(--rt-line); }
+.workspace-shell.light .account-avatar { border-color: var(--rt-gold); color: var(--rt-gold); background: var(--rt-tint); }
+.workspace-shell.light .workspace-account strong { color: var(--rt-ink); font-size: 12px; }
+.workspace-shell.light .workspace-account small { color: var(--rt-muted); font-size: 11px; }
+.workspace-shell.light .workspace-account button { color: var(--rt-muted); }
+.workspace-shell.light .workspace-account button:hover { color: var(--rt-gold); }
+@media (max-width: 960px) {
+  .workspace-shell.light .workspace-mobile-header { color: var(--rt-ink); background: #fbf8f2; border-bottom-color: var(--rt-line); }
+  .workspace-shell.light .workspace-mobile-header > button { color: var(--rt-ink); }
+  .workspace-shell.light .workspace-mobile-header > button svg { width: 28px; height: 28px; stroke-width: 2.2; }
+  .workspace-shell.light .menu-backdrop { background: rgba(0,0,0,.7); backdrop-filter: none; }
+  .workspace-shell.light .mobile-menu { color: var(--rt-ink); background: var(--rt-white); box-shadow: -10px 0 40px rgba(0,0,0,.2); }
+  .workspace-shell.light .mobile-menu-top { color: var(--rt-gold); font-size: 12px; font-weight: 800; letter-spacing: .1em; border-bottom: 0; padding-bottom: 8px; }
+  .workspace-shell.light .mobile-menu-top button { color: var(--rt-ink); }
+  .workspace-shell.light .mobile-menu-top svg { width: 26px; height: 26px; }
+  .workspace-shell.light .mobile-menu-user { display: flex; align-items: center; gap: 12px; padding: 12px 4px 16px; border-bottom: 1px solid var(--rt-line); }
+  .workspace-shell.light .mobile-menu-user .account-avatar { flex: none; width: 42px; height: 42px; font-size: 20px; }
+  .workspace-shell.light .mobile-menu-user span:last-child { min-width: 0; }
+  .workspace-shell.light .mobile-menu-user strong, .workspace-shell.light .mobile-menu-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .workspace-shell.light .mobile-menu-user strong { font-size: 16px; }
+  .workspace-shell.light .mobile-menu-user small { color: var(--rt-muted); font-size: 13px; }
+  .workspace-shell.light .mobile-menu nav { margin-top: 12px; }
+  .workspace-shell.light .mobile-menu .workspace-link { min-height: 46px; font-size: 16px; }
+  .workspace-shell.light .mobile-signout { color: var(--rt-gold); border-top-color: var(--rt-line); font-weight: 700; }
+}

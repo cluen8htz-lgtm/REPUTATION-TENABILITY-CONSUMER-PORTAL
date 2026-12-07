@@ -53,7 +53,7 @@ export function ClientLayout() {
   if (auth.isLoading) return <AuthLayoutSkeleton />;
   if (!auth.user) return null;
   if (auth.user.role === "admin") return <Navigate to={location.pathname.replace(/^\/portal/, "/office") + location.search} replace />;
-  return <Shell label="CLIENT PORTAL" nav={CLIENT_NAV} auth={auth}><Outlet /></Shell>;
+  return <Shell label="CLIENT PORTAL" nav={CLIENT_NAV} auth={auth} light><Outlet /></Shell>;
 }
 
 /** Back-office layout (staff only), with the client picker at the top. */
@@ -86,7 +86,7 @@ function ClientPicker() {
   </label>;
 }
 
-function Shell({ label, nav, auth, picker, children }: { label: string; nav: NavItem[]; auth: ReturnType<typeof useAuth>; picker?: ReactNode; children: ReactNode }) {
+function Shell({ label, nav, auth, picker, light = false, children }: { label: string; nav: NavItem[]; auth: ReturnType<typeof useAuth>; picker?: ReactNode; light?: boolean; children: ReactNode }) {
   const { user, logout } = auth;
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -100,7 +100,7 @@ function Shell({ label, nav, auth, picker, children }: { label: string; nav: Nav
   const home = nav[0].to;
 
   return (
-    <div className="workspace-shell">
+    <div className={`workspace-shell${light ? " light" : ""}`}>
       <aside className="workspace-sidebar">
         <NavLink to="/" className="workspace-brand">
           <img src="/reputation-tenability-logo-600.webp" alt="" />
@@ -127,6 +127,10 @@ function Shell({ label, nav, auth, picker, children }: { label: string; nav: Nav
       {menuOpen && <button className="menu-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
       <div className={`mobile-menu ${menuOpen ? "open" : ""}`} aria-hidden={!menuOpen}>
         <div className="mobile-menu-top"><strong>{label}</strong><button type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X /></button></div>
+        <div className="mobile-menu-user">
+          <span className="account-avatar">{user.name?.charAt(0).toUpperCase() ?? "C"}</span>
+          <span><strong>{user.name || "Welcome"}</strong><small>{user.email}</small></span>
+        </div>
         {picker}
         <nav aria-label={`Mobile ${label.toLowerCase()}`}>
           {nav.map((item) => <WorkspaceLink key={item.to} {...item} onSelect={() => setMenuOpen(false)} />)}
