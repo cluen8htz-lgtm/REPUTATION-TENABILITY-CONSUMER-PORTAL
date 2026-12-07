@@ -1,19 +1,12 @@
-import { ArrowRight, BookOpen, FileSearch, FileStack, Landmark, Mail, Phone, Scale, ShieldCheck, Smartphone, Upload } from "lucide-react";
+import { ArrowRight, BookOpen, FileSearch, Landmark, Mail, Phone, Scale, ShieldCheck, Smartphone, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { useState } from "react";
 import { BRAND, SERVICE_AREAS } from "@contracts/portal";
 import { MAIL_HREF, TEL_HREF } from "@/components/ContactMenu";
 import { MenuLink } from "@/components/PublicHeader";
 import { SITE_MENU } from "@/lib/site-menu";
+import { SectionHead, ServiceCards } from "@/components/PageBlocks";
 
-const services = [
-  { title: "Debt-collection case organization", text: "Keep the complaint, service papers, pleadings, court dates, and case notes together." },
-  { title: "Credit-report review", text: "Organize reports, account histories, dispute records, and responses without promises of guaranteed deletion." },
-  { title: "Credit-card billing-error analysis", text: "Each statement becomes a labeled exhibit, is screened against 13 Fair Credit Billing Act rules, and comes back marked — red triangles at summary fields, brackets under line items." },
-  { title: "Repossession review", text: "Contract, Article 9 notices, title, UCC-1, and the trust's SEC filings, screened for notice, redemption, breach-of-peace, and deficiency issues in Florida and California." },
-  { title: "Financial education", text: "Build practical knowledge about credit utilization, account records, and consumer finance." },
-  { title: "Information and referrals", text: "Know when a court issue calls for a licensed attorney or qualified legal-aid organization." },
-];
 
 const FOUNDATION = [
   {
@@ -55,17 +48,10 @@ export function SiteSections() {
   }
 
   return <>
-    <section id="services" className="editorial-section">
-      <div className="section-label"><span>WHAT WE ORGANIZE</span><FileStack aria-hidden="true" /></div>
-      <div className="service-list">
-        {services.map((service, index) => (
-          <article key={service.title} className="service-row">
-            <span className="service-index">{String(index + 1).padStart(2, "0")}</span>
-            <h2>{service.title}</h2>
-            <p>{service.text}</p>
-          </article>
-        ))}
-      </div>
+    <section id="services" className="pg-band white home-services">
+      <SectionHead kicker="What we do" title={<>Five services. <em>One secure portal.</em></>} intro="Pick the service that fits your situation. Each one has its own page with how it works, what's included and the law behind it." />
+      <ServiceCards />
+      <p className="home-services-all"><Link to="/services" className="site-btn ghost">See all services <ArrowRight aria-hidden="true" /></Link></p>
     </section>
 
     <section id="foundation" className="foundation-section" aria-labelledby="foundation-title">
