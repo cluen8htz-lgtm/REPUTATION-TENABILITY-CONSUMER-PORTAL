@@ -28,8 +28,7 @@ export function PublicHeader() {
     <header className="site-header">
       <div className="site-header-inner">
         <Link to="/" className="site-logo" aria-label="Reputation Tenability home">
-          <img src="/reputation-tenability-logo-600.webp" alt="" />
-          <span>REPUTATION<br />TENABILITY</span>
+          <img src="/rt-badge-gold.webp" alt="Reputation Tenability" width="720" height="448" />
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
           <Link to="/#services">Services</Link>
@@ -48,7 +47,7 @@ export function PublicHeader() {
     <div className={`site-overlay${open ? " open" : ""}`} onClick={close} aria-hidden="true" />
     <aside id="site-drawer" className={`site-drawer${open ? " open" : ""}`} aria-label="Menu" aria-hidden={!open} inert={!open}>
       <div className="site-drawer-top">
-        <Link to="/" className="site-logo small" onClick={close}><img src="/reputation-tenability-logo-600.webp" alt="" /><span>REPUTATION<br />TENABILITY</span></Link>
+        <Link to="/" className="site-logo small" onClick={close}><img src="/rt-badge-gold.webp" alt="Reputation Tenability" width="720" height="448" /></Link>
         <button type="button" className="site-drawer-close" aria-label="Close menu" onClick={close}><X aria-hidden="true" /></button>
       </div>
       <div className="site-drawer-body">

@@ -137,7 +137,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="site-footer-inner">
         <div className="site-footer-brand">
-          <Link to="/" className="site-logo light" aria-label="Reputation Tenability home"><img src="/reputation-tenability-logo-600.webp" alt="" /><span>REPUTATION<br />TENABILITY</span></Link>
+          <Link to="/" className="site-logo light" aria-label="Reputation Tenability home"><img src="/rt-badge-gold-on-dark.webp" alt="Reputation Tenability" width="720" height="448" /></Link>
           <p>Credit repair, financial consulting and consumer education. We organize your records, track your deadlines and help you understand your rights.</p>
           <div className="site-footer-contact">
             <a href={TEL_HREF}><Phone aria-hidden="true" />{BRAND.phone}</a>
