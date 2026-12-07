@@ -10,6 +10,9 @@ import "./styles/solid.css";
 import "./styles/scanner.css";
 import { TRPCProvider } from "@/providers/trpc";
 import App from "./App";
+import { reloadOnNewVersion } from "@/lib/sw-update";
+
+reloadOnNewVersion();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
