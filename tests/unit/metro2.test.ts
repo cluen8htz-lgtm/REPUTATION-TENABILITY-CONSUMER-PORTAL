@@ -135,7 +135,7 @@ describe("SOP § 5C.5: three-line name and address blocks", () => {
     expect(ok).toContain("JORDAN RIVERS\n1 MAIN ST\nTAMPA FL 33601\n");
     expect(ok).toContain("EXAMPLE MOTOR CREDIT\nPO BOX 1\nCEDAR RAPIDS IA 52409\n");
     const missing = noticeDemandLetters([{ ...x, furnisherAddress: null }], [], { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601" }, "2026-12-07")[0].text;
-    expect(missing).toContain("[REQUIRES PROOF — copy the furnisher address");
+    expect(missing).toContain("[REQUIRES PROOF: copy the furnisher address");
     expect(readyToMail(missing)).toBe(false);
   });
 });
@@ -186,7 +186,7 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(t).toMatch(/§§ 1681n and 1681o for any failure to investigate under § 1681s-2\(b\)/);
     const buyer = letters[1].text; // LVNV is a debt buyer: no (a)(7) demand
     expect(buyer).not.toMatch(/1681s-2\(a\)\(7\)\(B\)/);
-    expect(buyer).toContain("BLOCK 1 — ORIGINAL CREDITOR AND DOFD");
+    expect(buyer).toContain("BLOCK 1: ORIGINAL CREDITOR AND DOFD");
   });
 
   it("writes one dispute letter per bureau with numbered items", () => {
@@ -195,7 +195,7 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(letters[0].text).toContain("EXPERIAN\nPO BOX 4500\nALLEN TX 75013\n");
     expect(letters[0].text).toContain("1. Dade County FCU, account ending 0815");
     expect(letters[0].text).toContain("§ 1681i(a)(7)");
-    expect(letters[0].text).toContain("[REQUIRES PROOF — client's full name]");
+    expect(letters[0].text).toContain("[REQUIRES PROOF: client's full name]");
     expect(readyToMail(letters[0].text)).toBe(false);
   });
 
@@ -266,7 +266,7 @@ describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.1)", ()
     const lines = [dadeExp, dadeEfx, lvnv];
     const findings = runFlags(lines);
     const [dade, buyer] = noticeDemandLetters(lines, findings, {}, "2026-12-05");
-    expect(dade.text).toContain("BLOCK 5 — DATE OF FIRST DELINQUENCY");
+    expect(dade.text).toContain("BLOCK 5: DATE OF FIRST DELINQUENCY");
     expect(dade.text).toContain("Dade County FCU …0815 | Equifax | 2024-01 | 2024-02-05 | +1 mo");
     expect(buyer.text).toContain("not later than 90 days after furnishing the information");
     expect(buyer.text).toContain("§ 1681s-2(a)(5)(B)(i)");
@@ -277,7 +277,7 @@ describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.1)", ()
     expect(buyer.text).not.toContain("[CITE-CHECK"); // staff note stays on the audit page (§ 5C.4.2)
     expect(dade.text).not.toContain("SPECIAL NOTE"); // original creditor: no collection-company note
     const efx = bureauLetters(lines, findings, {}, "2026-12-05").find((l) => l.to === "Equifax")!;
-    expect(efx.text).toContain("EXHIBIT A — DOFD SCHEDULE");
+    expect(efx.text).toContain("EXHIBIT A: DOFD SCHEDULE");
     expect(efx.text).toContain("Date of first delinquency (Exhibit A): RE-AGED");
     expect(dofdScheduleText(dofdSchedule(lines))).toContain("DOFD SCHEDULE");
     expect(audit(lines, [], {}, "2026-12-05").dofd.length).toBe(3);

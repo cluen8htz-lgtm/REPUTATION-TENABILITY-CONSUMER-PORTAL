@@ -95,6 +95,19 @@ describe("letters and next step", () => {
     const e = round({ kind: "escalation" });
     expect(letterFor(dispute(), e, [...rs, { ...f, mailedDate: "2026-12-02", result: "verified" }, e], c, [], "2026-12-20")).toMatch(/without the § 1681s-2\(a\)\(7\) notices/);
   });
+  it("treats \"verified as accurate\" without the 30-day (a)(7) notice as no reasonable investigation", () => {
+    const verified = round({ kind: "furnisher_direct", mailedDate: "2026-11-01", deliveredDate: "2026-11-04", result: "verified", resultDate: "2026-11-25", docsProduced: true });
+    const s2b = suggestions(dispute(), [verified], TODAY).find((x) => x.key.endsWith("-s2b-a7"))!;
+    expect(s2b.statute).toBe("15 U.S.C. § 1681s-2(b)");
+    expect(s2b.basis).toMatch(/verified as accurate without producing the § 1681s-2\(a\)\(7\) notice[\s\S]*within 30 days[\s\S]*did not conduct a reasonable investigation[\s\S]*\[CITE-CHECK/);
+    expect(suggestions(dispute(), [{ ...verified, noticesProduced: true }], TODAY).some((x) => x.key.endsWith("-s2b-a7"))).toBe(false);
+    expect(suggestions(dispute({ playbook: "collection" }), [verified], TODAY).some((x) => x.key.endsWith("-s2b-a7"))).toBe(false);
+    const e = round({ kind: "escalation" });
+    const letter = letterFor(dispute(), e, [verified, e], c, [], "2026-12-20");
+    expect(letter).toMatch(/verified as accurate, but you did not produce the notice[\s\S]*no later than 30 days after[\s\S]*not a reasonable investigation under § 1681s-2\(b\)\. \[CITE-CHECK/);
+    expect(letterFor(dispute(), e, [{ ...verified, noticesProduced: true }, e], c, [], "2026-12-20")).not.toMatch(/did not produce the notice/);
+    expect(letterFor(dispute({ playbook: "collection" }), e, [verified, e], c, [], "2026-12-20")).not.toMatch(/did not produce the notice/);
+  });
   it("walks the Doctrine 1 order", () => {
     expect(nextStep(dispute({ items: [] }), bureaus(), TODAY)).toMatch(/at least one/);
     expect(nextStep(dispute(), bureaus({ approved: false }), TODAY)).toMatch(/approve the Experian packet/);

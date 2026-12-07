@@ -81,7 +81,7 @@ export const uspsTrackingUrl = (tracking: string) => `https://tools.usps.com/go/
 /** The block transposed onto the letter itself (Doctrine 13). */
 export function serviceBlock(tracking: string, mailedDate: string | null, addons: readonly string[] = ["return_receipt"]): string {
   const extras = [addons.includes("return_receipt") ? "Return Receipt Requested" : null, addons.includes("restricted_delivery") ? "Restricted Delivery" : null, addons.includes("adult_signature") ? "Adult Signature Required" : null].filter(Boolean);
-  return `Served via U.S. Mail, Certified No. ${normalizeTracking(tracking)}${extras.length ? `, ${extras.join(", ")}` : ""} — ${mailedDate || "[date mailed]"}`;
+  return `Served via U.S. Mail, Certified No. ${normalizeTracking(tracking)}${extras.length ? `, ${extras.join(", ")}` : ""}, mailed ${mailedDate || "[date mailed]"}`;
 }
 
 export function addDays(iso: string, days: number): string {

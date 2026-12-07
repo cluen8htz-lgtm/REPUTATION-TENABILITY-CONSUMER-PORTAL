@@ -279,8 +279,8 @@ export type LetterInput = {
 /** Deterministic, citation-safe letter used when AI drafting is unavailable. */
 export function buildDisputeLetterTemplate(input: LetterInput): string {
   const heading = {
-    billing_error: "NOTICE OF BILLING ERROR — 15 U.S.C. §1666; 12 C.F.R. §1026.13",
-    noncompliance_notice: "NOTICE OF FCBA NON-COMPLIANCE — 15 U.S.C. §1666(a)",
+    billing_error: "NOTICE OF BILLING ERROR (15 U.S.C. §1666; 12 C.F.R. §1026.13)",
+    noncompliance_notice: "NOTICE OF FCBA NON-COMPLIANCE (15 U.S.C. §1666(a))",
     arbitration_demand: "PRE-ARBITRATION NOTICE AND DEMAND",
   }[input.noticeType];
   const unique = new Map<string, LetterInput["violations"][number][]>();
@@ -294,7 +294,7 @@ export function buildDisputeLetterTemplate(input: LetterInput): string {
   return [
     input.todayIso,
     "",
-    `VIA CERTIFIED MAIL — RETURN RECEIPT REQUESTED`,
+    "VIA CERTIFIED MAIL, RETURN RECEIPT REQUESTED",
     "",
     input.creditorName,
     "Attn: Billing Inquiries / Legal Department",
@@ -306,7 +306,7 @@ export function buildDisputeLetterTemplate(input: LetterInput): string {
     "",
     "To Whom It May Concern:",
     "",
-    "I am writing to dispute billing errors on the account referenced above. The specific errors, the amount and type of each, and the reasons I believe each is an error are itemized below.",
+    "I dispute the billing errors listed below on this account. For each one I give the amount, the type of error and why I believe it is an error.",
     "",
     "ITEMIZED BILLING ERRORS",
     "",
@@ -314,7 +314,7 @@ export function buildDisputeLetterTemplate(input: LetterInput): string {
     "",
     "REQUEST FOR DOCUMENTARY EVIDENCE",
     "",
-    "Under 12 C.F.R. §1026.13(a)(6) and (f)(2), I request copies of documentary evidence supporting the balance, including the signed credit document, the ledger entries for each credit and debit, and the computation worksheets used to calculate each finance charge.",
+    "Under 12 C.F.R. §1026.13(a)(6) and (f)(2), please send copies of the documents supporting the balance, including the signed credit document, the ledger entries for each credit and debit, and the computation worksheets used to calculate each finance charge.",
     "",
     "RELIEF REQUESTED",
     "",
@@ -330,13 +330,13 @@ export function buildDisputeLetterTemplate(input: LetterInput): string {
     "",
     ...(input.exhibits.length ? input.exhibits.map((e) => `- ${e.label}: ${e.fileName}${e.cycle ? ` (cycle ${e.cycle})` : ""}`) : ["- (none listed)"]),
     "",
-    "Please preserve all records relating to this account, including call recordings and internal notes.",
+    "Please keep all records for this account, including call recordings and internal notes.",
     "",
     "Sincerely,",
     "",
     "",
     input.consumerName,
     "",
-    "— Draft prepared for attorney review. Not legal advice. Verify every fact, date, and citation before sending. —",
+    "Draft prepared for attorney review. Not legal advice. Verify every fact, date and citation before sending.",
   ].join("\n");
 }
