@@ -567,7 +567,7 @@ const clean = (x: string) => x.toUpperCase().replace(/\./g, "").replace(/,/g, " 
 
 /**
  * SOP § 5C.5: an address as two lines — NUMBER STREET NAME / CITY STATE ZIP — upper case, no commas or periods.
- * Accepts the report's own line breaks, a comma before the city, or one run-on line ("20 NW 1ST AVE MIAMI FL 33169").
+ * Accepts the report's own line breaks, a comma before the city, or one run-on line ("20 NW 1ST AVE MIAMI FL 33101").
  * Returns one cleaned line when the street/city split cannot be found.
  */
 export function addressLines(raw: string | null | undefined): string[] {
@@ -575,10 +575,12 @@ export function addressLines(raw: string | null | undefined): string[] {
   if (!text) return [];
   const lines = text.split(/\n+/).map(clean).filter(Boolean);
   if (lines.length > 1) return [lines.slice(0, -1).join(" "), lines[lines.length - 1]];
+  // A comma may sit before the city or only before the state ("20 NW 1ST AVE MIAMI, FL 33101"), so the street is
+  // found by its suffix first and the comma is used only when no suffix is found.
   const comma = text.indexOf(",");
-  if (comma > 0 && /\b[A-Za-z]{2}[\s,]+\d{5}(-\d{4})?\s*$/.test(text)) return [clean(text.slice(0, comma)), clean(text.slice(comma + 1))];
+  const byComma = comma > 0 && /[A-Za-z].*,.*[A-Za-z]{3}.*\b[A-Za-z]{2}[\s,]+\d{5}(-\d{4})?\s*$/.test(text) ? [clean(text.slice(0, comma)), clean(text.slice(comma + 1))] : null;
   const tail = /^(.*\S)\s+([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/.exec(clean(text));
-  if (!tail) return [clean(text)];
+  if (!tail) return byComma ?? [clean(text)];
   const words = tail[1].split(" ");
   // The street ends at its first suffix (AVE, ST…) or a PO BOX number, then runs on over a trailing direction or unit.
   let cut = -1;
@@ -586,7 +588,7 @@ export function addressLines(raw: string | null | undefined): string[] {
     if (STREET_END.has(words[i]) && !DIRECTION.has(words[i])) cut = i;
     else if (words[i] === "BOX" && i + 1 < words.length - 1) cut = i + 1;
   }
-  if (cut < 0) return [clean(text)];
+  if (cut < 0) return byComma ?? [clean(text)];
   for (;;) {
     if (DIRECTION.has(words[cut + 1]) && cut + 2 < words.length) cut += 1;
     else if (UNIT.has(words[cut + 1]) && cut + 3 < words.length) cut += 2;
@@ -716,7 +718,7 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
     });
     const text = [
       ...header(consumer, date),
-      BUREAU_ADDRESS[bureau], "",
+      ...BUREAU_ADDRESS[bureau].split("\n").map(clean), "",
       `${BUREAU_ID_LABEL[bureau]}: ${idText(ids5c, bureau)}`,
       `Re: Dispute under 15 U.S.C. § 1681i(a)${reportDate ? ` — report dated ${reportDate}` : ""}`, "",
       "I dispute the following items as inaccurate or incomplete. Each is identified by the exact report language, the specific Metro 2 field defect, and the authority it violates.", "",

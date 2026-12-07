@@ -121,11 +121,13 @@ describe("12-flag matrix (Phase 3)", () => {
 describe("SOP § 5C.5: three-line name and address blocks", () => {
   it("splits street and city from the report's line breaks, a comma, or one run-on line", () => {
     expect(addressLines("PO BOX 9786 CEDAR RAPIDS IA 52409")).toEqual(["PO BOX 9786", "CEDAR RAPIDS IA 52409"]);
-    expect(addressLines("20 NW 1st Ave, Miami, FL 33169-2856")).toEqual(["20 NW 1ST AVE", "MIAMI FL 33169-2856"]);
-    expect(addressLines("20 NW 1ST AVE MIAMI FL 33169-2856")).toEqual(["20 NW 1ST AVE", "MIAMI FL 33169-2856"]);
+    expect(addressLines("20 NW 1st Ave, Miami, FL 33101-0001")).toEqual(["20 NW 1ST AVE", "MIAMI FL 33101-0001"]);
+    expect(addressLines("20 NW 1ST AVE MIAMI FL 33101-0001")).toEqual(["20 NW 1ST AVE", "MIAMI FL 33101-0001"]);
     expect(addressLines("123 Main St Apt 4 Port St Lucie FL 34952")).toEqual(["123 MAIN ST APT 4", "PORT ST LUCIE FL 34952"]);
     expect(addressLines("P.O. Box 1\nExample City, ST 00000")).toEqual(["PO BOX 1", "EXAMPLE CITY ST 00000"]);
     expect(addressLines("1 Elm Rd SW West Palm Beach FL 33401")).toEqual(["1 ELM RD SW", "WEST PALM BEACH FL 33401"]);
+    expect(addressLines("20 NW 1ST AVE MIAMI, FL 33101-0001")).toEqual(["20 NW 1ST AVE", "MIAMI FL 33101-0001"]); // comma before the state only
+    expect(addressLines("Bayview Tower, Miami, FL 33101")).toEqual(["BAYVIEW TOWER", "MIAMI FL 33101"]); // no suffix: the comma decides
   });
   it("prints the furnisher block as NAME / STREET / CITY STATE ZIP, and marks a letter without it not ready", () => {
     const x = base({ id: 9, bureau: "experian", furnisher: "Example Motor Credit", accountRoot: "1234", accountStatus: "Charge-off", furnisherAddress: "PO Box 1, Cedar Rapids, IA 52409" });
@@ -190,7 +192,7 @@ describe("letters and checklists (Phases 5–8)", () => {
   it("writes one dispute letter per bureau with numbered items", () => {
     const letters = bureauLetters(lines, findings, {}, "2026-12-05");
     expect(letters.map((l) => l.to)).toEqual(["Experian", "Equifax"]);
-    expect(letters[0].text).toContain("P.O. Box 4500");
+    expect(letters[0].text).toContain("EXPERIAN\nPO BOX 4500\nALLEN TX 75013\n");
     expect(letters[0].text).toContain("1. Dade County FCU, account ending 0815");
     expect(letters[0].text).toContain("§ 1681i(a)(7)");
     expect(letters[0].text).toContain("[REQUIRES PROOF — client's full name]");

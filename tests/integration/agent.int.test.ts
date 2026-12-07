@@ -112,6 +112,23 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect(work.certifiedMail).toHaveLength(1);
   });
 
+  it("Read again fills the furnisher address into the same tradeline (no duplicate), even with a slightly different name", async () => {
+    const [doc] = await db.select({ id: schema.agentProposals.documentId }).from(schema.agentProposals)
+      .where(and(eq(schema.agentProposals.userId, USER), eq(schema.agentProposals.kind, "tradeline")));
+    const api = appRouter.createCaller({ req: new Request("http://localhost/"), resHeaders: new Headers(), user: client, staff });
+    await api.agent.reread({ documentId: doc.id! });
+    const t = { bureau: "experian" as const, furnisher: "LVNV FUNDING LLC", accountRoot: "XXXXXXXX9363", role: "debt_buyer" as const, originalCreditor: "Example Bank", accountStatus: "Collection", paymentHistory: null, specialComment: null, ccc: null, ecoa: null, creditLimit: null, highCredit: null, currentBalance: 713, pastDue: 713, dateOpened: "2019-02-01", dofd: "2023-04-01", dateClosed: null, lastPayment: null, dateReported: "2026-10-01", firstReported: null, onRecordUntil: null, reportDate: "2026-10-15", reportNumber: "1111-2222-33", furnisherAddress: "PO BOX 1269\nGREENVILLE SC 29602", excerpt: null };
+    const r = await agent.readNextDocument(USER, async () => ({ ...reading, docType: "credit_report", courtCase: null, sheet: [], events: [], certifiedMail: [], tradelines: [t], reportIdentity: null }));
+    expect(r.read).toBe("report.txt");
+    const { loadAudit } = await import("../../api/audit-router");
+    const audit = await loadAudit(USER);
+    expect(audit.tradelines).toHaveLength(1);
+    expect(audit.tradelines[0].furnisherAddress).toBe("PO BOX 1269\nGREENVILLE SC 29602");
+    const letter = audit.letters.find((l) => l.kind === "notice_demand")!.text;
+    expect(letter).toContain("PO BOX 1269\nGREENVILLE SC 29602");
+    expect(letter).toContain("Experian (Report ID # 1111-2222-33)");
+  });
+
   it("a client can submit only with contact details saved; submitting stamps the file", async () => {
     const asClient = appRouter.createCaller({ req: new Request("http://localhost/"), resHeaders: new Headers(), user: client });
     await expect(asClient.agent.submit()).rejects.toThrow(/save your email, phone number on the Contact tab/);
