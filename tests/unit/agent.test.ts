@@ -39,11 +39,13 @@ describe("agent proposals", () => {
   });
 
   it("drafts a court case, marks a printed deadline for verification, and ignores unprinted dates", () => {
-    const rows = proposalsFrom({ ...base, courtCase: { title: "Bank v. Doe", plaintiff: "Example Bank", defendant: "Jane Doe", court: "County Court", caseNumber: "2026-CC-1", caseType: null, filedOn: "2026-10-01", servedOn: "soon", nextDeadline: "2026-11-20", deadlineLabel: "Answer due", notes: null } }, "summons.pdf");
+    const rows = proposalsFrom({ ...base, courtCase: { title: "Bank v. Doe", plaintiff: "Example Bank", defendant: "Jane Doe", court: "County Court", caseNumber: "2026-CC-1", caseType: null, filedOn: "2026-10-01", servedOn: "soon", nextDeadline: "2026-11-20", deadlineLabel: "Answer due", notes: null, originalCreditor: "Example Card Bank", accountType: "credit card", chargeOffDate: "2024-03-31", lastPaymentDate: "bad", allegedBalance: 2450.6, courtLevel: "county" } }, "summons.pdf");
     const c = rows.find((r) => r.kind === "case")!.payload as Record<string, unknown>;
     expect(c).toMatchObject({ filedOn: "2026-10-01", nextDeadline: "2026-11-20", caseType: "Debt collection" });
     expect(c.servedOn).toBeUndefined();
     expect(String(c.deadlineLabel)).toMatch(/verify/);
+    expect(c).toMatchObject({ originalCreditor: "Example Card Bank", accountType: "credit card", chargeOffDate: "2024-03-31", allegedBalance: 2451, courtLevel: "county" });
+    expect(c.lastPaymentDate).toBeUndefined();
   });
 
   it("keeps only the last 4 digits of an account and validates tradelines and events", () => {

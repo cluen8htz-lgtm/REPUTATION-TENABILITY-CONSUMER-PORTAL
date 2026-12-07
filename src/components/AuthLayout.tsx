@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
-import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Car, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, TriangleAlert, UserRound, Sparkles, UserPlus, Users, Video, X } from "lucide-react";
+import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Landmark, Car, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, TriangleAlert, UserRound, Sparkles, UserPlus, Users, Video, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LOGIN_PATH } from "@/const";
 import { trpc } from "@/providers/trpc";
@@ -14,6 +14,7 @@ type NavItem = PaletteLink & { end?: boolean };
 /** Client portal: only what the client fills in or uses themselves. */
 const CLIENT_NAV: NavItem[] = [
   { to: "/portal/intake", label: "Client intake", icon: UserRound },
+  { to: "/portal/lawsuit", label: "My lawsuit", icon: Landmark },
   { to: "/portal/calls", label: "Call log", icon: PhoneCall },
   { to: "/portal/learn", label: "Learn", icon: BookOpen },
   { to: "/portal/videos", label: "Video classes", icon: Video },
@@ -28,6 +29,7 @@ const OFFICE_NAV: NavItem[] = [
   { to: "/office/agent", label: "AI agent", icon: Sparkles },
   { to: "/office/intake", label: "Intake review", icon: ClipboardList },
   { to: "/office/cases", label: "Court cases", icon: BriefcaseBusiness },
+  { to: "/office/lawsuit", label: "Debt-collection lawsuit", icon: Landmark },
   { to: "/office/documents", label: "Documents", icon: FileText },
   { to: "/office/billing-error", label: "Billing error", icon: TriangleAlert },
   { to: "/office/audit", label: "Credit report audit", icon: FileSearch },

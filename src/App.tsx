@@ -25,6 +25,7 @@ import FcbaPage from "@/pages/FcbaPage";
 import RepoPage from "@/pages/RepoPage";
 import AccountPage from "@/pages/AccountPage";
 import AgentPage from "@/pages/AgentPage";
+import LawsuitPage from "@/pages/LawsuitPage";
 
 const file = (page: ReactNode) => <RequireClient>{page}</RequireClient>;
 const toIntake = <Navigate to="/portal/intake" replace />;
@@ -40,6 +41,7 @@ export default function App() {
     <Route path="/portal" element={<ClientLayout />}>
       <Route index element={toIntake} />
       <Route path="intake" element={<IntakePage />} />
+      <Route path="lawsuit" element={<LawsuitPage />} />
       <Route path="calls" element={<CallsPage />} />
       <Route path="learn" element={<LearningPage />} />
       <Route path="videos" element={<VideosPage />} />
@@ -57,6 +59,7 @@ export default function App() {
       <Route path="new" element={<NewClientPage />} />
       <Route path="intake" element={file(<IntakePage office />)} />
       <Route path="cases" element={file(<CasesPage />)} />
+      <Route path="lawsuit" element={file(<LawsuitPage office />)} />
       <Route path="documents" element={file(<DocumentsPage />)} />
       <Route path="billing-error" element={file(<FcbaPage />)} />
       <Route path="audit" element={file(<AuditPage />)} />

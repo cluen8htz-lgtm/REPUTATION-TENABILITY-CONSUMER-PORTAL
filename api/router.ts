@@ -12,6 +12,7 @@ import { intakeRouter } from "./intake-router";
 import { disputeRouter } from "./dispute-router";
 import { officeRouter } from "./office-router";
 import { agentRouter } from "./agent-router";
+import { lawsuitRouter } from "./lawsuit-router";
 import { createRouter, publicQuery } from "./middleware";
 
 export const appRouter = createRouter({
@@ -29,6 +30,7 @@ export const appRouter = createRouter({
   templates: templateRouter, // Template revision: six locks (fact, doctrine, statute, specificity, exhibit, clock), review gate (Stage 08)
   agent: agentRouter, // Back-office AI agent: drafts entries from a client's documents for staff to accept
   office: officeRouter, // Back office: staff choose which client's file they are working on
+  lawsuit: lawsuitRouter, // Debt-collection lawsuit: complaint facts, answer-deadline estimate, breakdown video script
   service: serviceRouter, // Proof of Service: certified-mail register (workspace Stage 10)
 });
 

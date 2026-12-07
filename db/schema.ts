@@ -61,6 +61,14 @@ export const courtCases = mysqlTable("courtCases", {
   nextDeadline: varchar("nextDeadline", { length: 10 }),
   deadlineLabel: varchar("deadlineLabel", { length: 120 }),
   notes: text("notes"),
+  // Debt-collection lawsuit facts from the complaint (Debt-collection lawsuit page and breakdown video).
+  originalCreditor: varchar("originalCreditor", { length: 255 }),
+  accountType: varchar("accountType", { length: 80 }),
+  chargeOffDate: varchar("chargeOffDate", { length: 10 }),
+  lastPaymentDate: varchar("lastPaymentDate", { length: 10 }),
+  // Whole dollars, as with tradeline balances.
+  allegedBalance: int("allegedBalance"),
+  courtLevel: varchar("courtLevel", { length: 20 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });

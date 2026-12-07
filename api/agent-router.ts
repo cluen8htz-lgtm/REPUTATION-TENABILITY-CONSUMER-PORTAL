@@ -47,6 +47,12 @@ export const DocumentReading = z.object({
   courtCase: z.object({
     title: z.string(), plaintiff: z.string(), defendant: z.string(), court: nullText, caseNumber: nullText, caseType: nullText,
     filedOn: nullText, servedOn: nullText, nextDeadline: nullText, deadlineLabel: nullText, notes: nullText,
+    originalCreditor: nullText.describe("Debt-collection suits: the original creditor named in the complaint (e.g. the bank that issued the card), or null."),
+    accountType: nullText.describe("Debt-collection suits: the account type in the complaint (e.g. credit card, personal loan), or null."),
+    chargeOffDate: nullText.describe("Debt-collection suits: the charge-off date stated (YYYY-MM-DD), or null."),
+    lastPaymentDate: nullText.describe("Debt-collection suits: the last payment date stated (YYYY-MM-DD), or null."),
+    allegedBalance: z.number().nullable().describe("Debt-collection suits: the amount the plaintiff claims is owed, in dollars, or null."),
+    courtLevel: z.enum(["small_claims", "county", "circuit", "superior", "justice", "district"]).nullable().describe("The court level printed in the caption, or null."),
   }).nullable(),
   tradelines: z.array(z.object({
     bureau: z.enum(BUREAUS), furnisher: z.string(), accountRoot: z.string(), role: z.enum(ROLES), originalCreditor: nullText,
@@ -142,6 +148,10 @@ export function proposalsFrom(reading: DocumentReading, fileName: string) {
       filedOn: date(c.filedOn), servedOn: date(c.servedOn), nextDeadline: date(c.nextDeadline),
       deadlineLabel: date(c.nextDeadline) ? (text(c.deadlineLabel, 100) ?? "Date printed on the paper") + " — verify" : undefined,
       notes: text(c.notes, 5000),
+      originalCreditor: text(c.originalCreditor, 255), accountType: text(c.accountType, 80),
+      chargeOffDate: date(c.chargeOffDate), lastPaymentDate: date(c.lastPaymentDate),
+      allegedBalance: c.allegedBalance != null && c.allegedBalance >= 0 ? Math.round(c.allegedBalance) : undefined,
+      courtLevel: c.courtLevel ?? undefined,
     };
     rows.push({ kind: "case", status: "proposed", summary: `Court case: ${payload.title}${payload.caseNumber ? ` (${payload.caseNumber})` : ""}`, payload });
   }

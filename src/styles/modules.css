@@ -427,3 +427,28 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 .call-actions .text-switch { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; font-size: 12px; cursor: pointer; }
 .call-actions .text-switch svg { width: 14px; height: 14px; }
 .call-actions .text-switch.danger { color: #b3261e; }
+
+/* Debt-collection lawsuit page and breakdown video */
+.lawsuit-case { display: grid; gap: 18px; margin-bottom: 36px; padding: 20px; border: 1px solid var(--line, #ddd4c4); background: #fff; }
+.lawsuit-case h2 { margin: 2px 0; font-size: 1.5rem; }
+.lawsuit-case h3 { margin: 6px 0 0; font-size: 1.05rem; }
+.lawsuit-case .eyebrow { margin: 0; color: #98723b; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+.lawsuit-case .muted { color: #6b655b; font-size: .85rem; }
+.lawsuit-case .muted svg { display: inline; width: 14px; height: 14px; vertical-align: -2px; }
+.lawsuit-deadline { display: flex; gap: 12px; padding: 14px; border-left: 4px solid var(--gold); background: var(--paper); }
+.lawsuit-deadline > svg { flex: none; width: 24px; height: 24px; color: #98723b; }
+.lawsuit-deadline p { margin: 4px 0 0; }
+.lawsuit-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.lawsuit-facts dt { color: #6b655b; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+.lawsuit-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.lawsuit-papers ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.lawsuit-papers li { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem; }
+.lawsuit-papers li svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.lawsuit-papers li.ok svg { color: #2f7a46; }
+.lawsuit-papers li.missing svg { color: #b4472f; }
+.lawsuit-staff-cites { font-size: .85rem; }
+.lawsuit-staff-cites ul { margin: 8px 0 0; padding-left: 18px; }
+.breakdown-video { display: grid; gap: 12px; justify-items: center; }
+.breakdown-video canvas { width: 100%; max-width: 360px; aspect-ratio: 9 / 16; height: auto; background: #0b0b0b; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+.breakdown-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (max-width: 640px) { .lawsuit-case { padding: 14px; } }
