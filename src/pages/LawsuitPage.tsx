@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { CalendarClock, FileText, Save, TriangleAlert } from "lucide-react";
+import { Link } from "react-router";
+import { BellRing, CalendarClock, CheckCircle2, FileText, MessageSquareText, Phone, Save, TriangleAlert, Upload } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
 import { BreakdownVideo } from "@/components/BreakdownVideo";
 import { formatDate } from "@/lib/format";
 import type { RouterOutputs } from "@/providers/trpc";
+import { SMS_HREF, TEL_HREF } from "@/components/ContactMenu";
+import { BRAND } from "@contracts/portal";
 
 type Case = RouterOutputs["lawsuit"]["list"][number];
 
@@ -52,6 +55,23 @@ function FactsForm({ c }: { c: Case }) {
   </form>;
 }
 
+/** Under the client's video: the call to action. */
+function GetHelp({ caseId, requestedAt }: { caseId?: number; requestedAt?: Date | string | null }) {
+  const utils = trpc.useUtils();
+  const ask = trpc.lawsuit.requestHelp.useMutation({ onSuccess: () => utils.lawsuit.list.invalidate() });
+  return <div className="lawsuit-cta">
+    {caseId != null && (requestedAt || ask.isSuccess
+      ? <p className="lawsuit-cta-done"><CheckCircle2 />Thanks — our team has your request and will contact you.</p>
+      : <button className="gold-button" onClick={() => ask.mutate({ id: caseId })} disabled={ask.isPending}><BellRing />{ask.isPending ? "Sending…" : "Yes, help me with my lawsuit"}</button>)}
+    {ask.error && <p className="form-message" role="alert">{ask.error.message}</p>}
+    <div className="lawsuit-cta-row">
+      <a className="outline-button" href={TEL_HREF}><Phone />Call {BRAND.phone}</a>
+      <a className="outline-button" href={SMS_HREF}><MessageSquareText />Text us</a>
+      <Link className="outline-button" to="/portal/intake"><Upload />Upload papers</Link>
+    </div>
+  </div>;
+}
+
 function CaseBlock({ c, office }: { c: Case; office: boolean }) {
   const e = c.estimate;
   const have = (name: string) => c.papers.some((p) => p.name.toLowerCase().includes(name.split(" ")[0].toLowerCase()));
@@ -60,6 +80,7 @@ function CaseBlock({ c, office }: { c: Case; office: boolean }) {
       <p className="eyebrow">{c.caseType}{c.debtBuyer ? " · debt buyer" : ""}</p>
       <h2>{c.plaintiff} v. {c.defendant}</h2>
       <p className="case-caption">{c.court || "Court not entered"}{c.caseNumber ? ` · ${c.caseNumber}` : ""}</p>
+      {office && c.helpRequestedAt && <p className="lawsuit-lead"><BellRing />Client asked for help on {new Date(c.helpRequestedAt).toLocaleDateString()} — call them.</p>}
     </header>
 
     <div className="lawsuit-deadline">
@@ -92,6 +113,7 @@ function CaseBlock({ c, office }: { c: Case; office: boolean }) {
 
     <h3>{office ? "Client's breakdown video" : "Your breakdown video"}</h3>
     <BreakdownVideo scenes={c.script} fileName={`lawsuit-breakdown-${c.caseNumber || c.id}`.replace(/[^\w-]+/g, "-")} />
+    {!office && <GetHelp caseId={c.id} requestedAt={c.helpRequestedAt} />}
     {office && <details className="lawsuit-staff-cites"><summary>Staff cites for the video (verify before relying on them)</summary>
       <ul>{c.script.flatMap((s) => (s.staffCites ?? []).map((cite) => <li key={s.key + cite}><b>{s.heading}:</b> {cite}</li>))}</ul>
     </details>}
@@ -99,6 +121,17 @@ function CaseBlock({ c, office }: { c: Case; office: boolean }) {
 }
 
 /** Debt-collection lawsuit: back office (facts form + video) and client portal ("My lawsuit": read-only + video). */
+/** A signed-in client with no lawsuit on file yet: the general promotional video. */
+function PromoBlock() {
+  const q = trpc.lawsuit.promo.useQuery();
+  if (!q.data) return null;
+  return <article className="lawsuit-case">
+    <header><p className="eyebrow">Free for clients</p><h2>Sued by a debt collector? Watch this first.</h2></header>
+    <BreakdownVideo scenes={q.data} fileName="reputation-tenability-lawsuit-help" />
+    <GetHelp />
+  </article>;
+}
+
 export default function LawsuitPage({ office = false }: { office?: boolean }) {
   const q = trpc.lawsuit.list.useQuery();
   if (q.isLoading) return <LoadingPanel />;
@@ -109,7 +142,9 @@ export default function LawsuitPage({ office = false }: { office?: boolean }) {
       description={office
         ? "Enter the facts from the complaint, summons and proof of service. The client's breakdown video is built from them. Every deadline is an estimate: verify it against the summons and the court's rules."
         : "What the papers say, the deadline to watch and your options. Reputation Tenability is not a law firm and does not give legal advice; talk to a licensed attorney about your case."} />
-    {cases.length === 0
+    {cases.length === 0 && !office
+      ? <PromoBlock />
+      : cases.length === 0
       ? <EmptyState title={office ? "No court case on this client's file" : "No lawsuit on your file yet"} text={office ? "Add the case under Court cases, or let the AI agent read the complaint, then come back here." : "Upload your summons and complaint in Client intake. Our team will add the case and your breakdown video will appear here."} link={office ? "/office/cases" : "/portal/intake"} linkText={office ? "Court cases" : "Client intake"} />
       : cases.map((c) => <CaseBlock key={c.id} c={c} office={office} />)}
   </>;

@@ -69,6 +69,8 @@ export const courtCases = mysqlTable("courtCases", {
   // Whole dollars, as with tradeline balances.
   allegedBalance: int("allegedBalance"),
   courtLevel: varchar("courtLevel", { length: 20 }),
+  // When the client tapped "Yes, help me with my lawsuit" under their breakdown video.
+  helpRequestedAt: timestamp("helpRequestedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });

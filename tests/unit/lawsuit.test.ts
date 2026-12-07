@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerEstimate, breakdownScript, isDebtBuyer, sceneSeconds, VIDEO_DISCLAIMER } from "@contracts/lawsuit";
+import { answerEstimate, breakdownScript, isDebtBuyer, promoScript, sceneSeconds, VIDEO_DISCLAIMER } from "@contracts/lawsuit";
 
 const facts = { plaintiff: "LVNV Funding LLC", defendant: "Jane Doe", court: "County Court, Example County", state: "FL", caseNumber: "2026-CC-000123", filedOn: "2026-10-01", servedOn: "2026-10-09", originalCreditor: "Example Card Bank", accountType: "credit card", chargeOffDate: "2024-03-31", lastPaymentDate: "2023-11-15", allegedBalance: 2451, courtLevel: "county" };
 
@@ -55,7 +55,7 @@ describe("breakdown video script", () => {
   });
   it("is not legal advice: disclaimer twice, no promise to file, no claim asserted", () => {
     expect(spoken.split(VIDEO_DISCLAIMER).length - 1).toBe(2);
-    expect(spoken).toContain("We do not represent you in court and we do not file papers for you");
+    expect(spoken).toMatch(/we do not represent you in court and we do not file papers for you/i);
     expect(spoken.replace("Whether you have a claim", "")).not.toMatch(/we (will|can) file|we(.ll| will) represent|you have a (claim|defense|case)\b/i);
     expect(spoken).toMatch(/Whether you have a claim is a legal question for an attorney/);
   });
@@ -76,5 +76,23 @@ describe("opening hook", () => {
     const [w] = breakdownScript({ plaintiff: "Midland Funding LLC", defendant: "Jane Doe", state: "FL", servedOn: "2026-10-09", allegedBalance: 980, courtLevel: "county" });
     expect(w.heading).toBe("Sued by Midland Funding LLC? Here is what it means.");
     expect(w.lines.slice(0, 2)).toEqual(["$980.00 claimed", "Respond by about October 29, 2026 (estimate)"]);
+  });
+});
+
+describe("promotional call to action", () => {
+  it("ends the personal video with the button, the phone number and the deadline", () => {
+    const last = breakdownScript(facts, "Jane").at(-1)!;
+    expect(last.heading).toBe("Let's get started");
+    expect(last.lines.join(" ")).toMatch(/Yes, help me with my lawsuit.*305-610-5923.*October 29, 2026/);
+    expect(last.narration).toContain("3 0 5, 6 1 0, 5 9 2 3"); // read digit by digit
+  });
+  it("the general promo video sells the service without promising results or offering to file", () => {
+    const scenes = promoScript("Jane");
+    const spoken = scenes.map((s) => s.narration).join(" ");
+    expect(scenes[0].narration.startsWith("Jane, ")).toBe(true);
+    expect(spoken).toContain(VIDEO_DISCLAIMER);
+    expect(spoken).toMatch(/we do not represent you in court and we do not file papers for you/i);
+    expect(spoken).not.toMatch(/guarantee|we (will|can) (win|file|beat|dismiss)|credit score|points/i);
+    expect(scenes.at(-1)!.lines.join(" ")).toContain("305-610-5923");
   });
 });

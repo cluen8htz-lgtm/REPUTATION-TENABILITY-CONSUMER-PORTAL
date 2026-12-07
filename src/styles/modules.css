@@ -452,3 +452,9 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 .breakdown-video canvas { width: 100%; max-width: 360px; aspect-ratio: 9 / 16; height: auto; background: #0b0b0b; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
 .breakdown-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 @media (max-width: 640px) { .lawsuit-case { padding: 14px; } }
+.lawsuit-cta { display: grid; gap: 10px; justify-items: center; }
+.lawsuit-cta > .gold-button { width: 100%; max-width: 360px; justify-content: center; font-size: 1.05rem; min-height: 52px; }
+.lawsuit-cta-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.lawsuit-cta-done { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 14px; background: #eef6ef; color: #23593a; font-weight: 600; }
+.lawsuit-cta-done svg, .lawsuit-lead svg { flex: none; width: 18px; height: 18px; }
+.lawsuit-lead { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; padding: 10px 12px; background: #fff4e0; color: #7a4f12; font-weight: 600; }

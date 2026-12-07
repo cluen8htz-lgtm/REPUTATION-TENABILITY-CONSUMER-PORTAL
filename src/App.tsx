@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { ClientLayout, OfficeLayout, RequireClient } from "@/components/AuthLayout";
+import { trpc } from "@/providers/trpc";
 import Home from "@/pages/Home";
 import Login from "@/pages/Login";
 import Signup from "@/pages/Signup";
@@ -28,6 +29,13 @@ import AgentPage from "@/pages/AgentPage";
 import LawsuitPage from "@/pages/LawsuitPage";
 
 const file = (page: ReactNode) => <RequireClient>{page}</RequireClient>;
+
+/** Portal home: a client with an open lawsuit lands on their breakdown video; everyone else on intake. */
+function PortalHome() {
+  const cases = trpc.portal.listCases.useQuery();
+  if (cases.isLoading) return null;
+  return <Navigate to={cases.data?.some((c) => c.status !== "closed") ? "/portal/lawsuit" : "/portal/intake"} replace />;
+}
 const toIntake = <Navigate to="/portal/intake" replace />;
 
 export default function App() {
@@ -39,7 +47,7 @@ export default function App() {
 
     {/* Client portal: intake (with the scanner), call log, learn, account. */}
     <Route path="/portal" element={<ClientLayout />}>
-      <Route index element={toIntake} />
+      <Route index element={<PortalHome />} />
       <Route path="intake" element={<IntakePage />} />
       <Route path="lawsuit" element={<LawsuitPage />} />
       <Route path="calls" element={<CallsPage />} />

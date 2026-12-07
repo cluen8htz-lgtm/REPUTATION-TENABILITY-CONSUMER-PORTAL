@@ -7,6 +7,7 @@
  * for staff. The video tells the client what the papers say, what their options are, and when to talk to a lawyer.
  * It never says the client has a defense or a claim, and it never offers to file anything for them.
  */
+import { BRAND } from "./portal";
 
 export type LawsuitFacts = {
   plaintiff: string;
@@ -129,15 +130,35 @@ export function breakdownScript(f: LawsuitFacts, firstName?: string | null): Sce
       staffCites: ["15 U.S.C. §§ 1692e, 1692f, 1692k (one-year limit, § 1692k(d)) [CITE-CHECK]", ...(act ? [act.cite] : [])],
     },
     {
-      key: "help", heading: "How Reputation Tenability helps",
-      lines: ["Organize your summons, complaint and proof of service", "Track the deadlines and every court filing", "Gather your statements and payment records", "Audit your credit reports for this account", "Prepare drafts for you to review and sign", "Share a list of consumer attorneys and legal aid offices"],
-      narration: "Reputation Tenability helps you get organized and stay on schedule. We keep your summons, complaint and proof of service in one file, track the deadlines and new court filings, help you gather your statements and payment records, and audit your credit reports for how this account is being reported. We can prepare documents for you to review and decide on yourself, and we can share a list of consumer attorneys and legal aid offices. We do not represent you in court and we do not file papers for you.",
+      key: "help", heading: "Why clients work with Reputation Tenability",
+      lines: ["Your summons, complaint and proof of service in one secure file", "Deadline and court-filing tracking, so nothing slips", "Your statements and payment records gathered for you", "A credit report audit for this account", "Drafts for you to review and sign", "A list of consumer attorneys and legal aid offices"],
+      narration: `This is where Reputation Tenability comes in. Getting sued is stressful, and you do not have to sort through it alone. We put your summons, complaint and proof of service in one secure file, track your deadlines and every new court filing so nothing slips, gather your statements and payment records, and audit your credit reports for how this account is being reported. We prepare drafts for you to review and decide on yourself, and we share a list of consumer attorneys and legal aid offices. We are not a law firm: we do not represent you in court and we do not file papers for you. We keep you organized and on time.`,
     },
     {
-      key: "next", heading: "Next steps",
-      lines: ["1. Confirm your deadline on the summons", "2. Upload any papers you have not sent us", "3. Gather your statements and payment records", "4. Contact a consumer attorney or legal aid now"],
-      narration: `Here is what to do next. First, confirm your deadline on the summons. Second, upload any court papers you have not sent us yet. Third, gather your account statements and payment records. Fourth, contact a consumer attorney or legal aid office now, before the deadline. ${VIDEO_DISCLAIMER}`,
+      key: "next", heading: "Let's get started",
+      lines: ["Tap \u201cYes, help me with my lawsuit\u201d below", `Or call or text ${BRAND.phone}`, "Upload any papers you have not sent us", est.date ? `Your estimated deadline: ${longDate(est.date)}` : "Confirm your deadline on the summons"],
+      narration: `${hi}the clock is already running on this case, so let's get started today. Tap the button below that says yes, help me with my lawsuit, or call or text us at ${BRAND.phone.split("").join(" ").replace(/ - /g, ", ")}. Upload any court papers you have not sent us yet, and if you want legal advice, contact a consumer attorney or legal aid office before your deadline. ${VIDEO_DISCLAIMER}`,
     },
+  ];
+}
+
+/**
+ * The portal's general promotional video, for a signed-in client with no lawsuit entered yet. Same rules: no promised
+ * results, no legal advice, no offer to file or represent.
+ */
+export function promoScript(firstName?: string | null): Scene[] {
+  const hi = firstName?.trim() ? `${firstName.trim()}, ` : "";
+  return [
+    { key: "hook", heading: "Sued by a debt collector? Don't ignore it.", lines: ["LVNV, Midland, Portfolio Recovery and other debt buyers sue thousands of people a year", "Missing the deadline can mean a default judgment", "Here is how we help"],
+      narration: `${hi}if a debt collector or debt buyer like LVNV Funding, Midland or Portfolio Recovery has sued you, do not ignore the papers. If no response is filed in time, the court can enter a default judgment, which can lead to wage garnishment or a bank levy. ${VIDEO_DISCLAIMER}` },
+    { key: "papers", heading: "Send us your papers", lines: ["The summons", "The complaint", "The proof of service", "Any letters from the collector"],
+      narration: "Start by uploading your summons, the complaint, and the proof of service if you have it, plus any letters from the collector. Upload them in Client intake, or snap photos with the scanner." },
+    { key: "breakdown", heading: "Get your personal breakdown", lines: ["Who is suing you and for how much", "Your estimated response deadline", "Your options, in plain language", "Questions to raise with a consumer attorney"],
+      narration: "Once we have your papers, our team builds your personal lawsuit breakdown: who is suing you and for how much, your estimated response deadline, your options in plain language, and the questions to raise with a consumer attorney, including whether the collector broke the rules." },
+    { key: "help", heading: "Stay organized and on time", lines: ["Deadline and court-filing tracking", "Statements and payment records gathered", "Credit report audit for the account", "Drafts for you to review and sign"],
+      narration: "We track your deadlines and court filings, gather your records, audit your credit reports for the account, and prepare drafts for you to review and decide on yourself. We are not a law firm: we do not represent you in court and we do not file papers for you." },
+    { key: "next", heading: "Let's get started", lines: ["Upload your papers in Client intake", `Or call or text ${BRAND.phone}`],
+      narration: `Get started today. Upload your court papers in Client intake, or call or text us at ${BRAND.phone.split("").join(" ").replace(/ - /g, ", ")}. ${VIDEO_DISCLAIMER}` },
   ];
 }
 

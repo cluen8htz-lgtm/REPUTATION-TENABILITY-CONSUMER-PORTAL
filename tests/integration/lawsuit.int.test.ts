@@ -46,6 +46,16 @@ describe.skipIf(!run)("debt-collection lawsuit (integration)", () => {
     expect(c.script[2].narration).toContain("$2,451.00");
   });
 
+  it("the client asks for help once; staff see when; the promo video is there for clients with no case", async () => {
+    await client.lawsuit.requestHelp({ id: caseId });
+    const first = (await client.lawsuit.list()).find((x) => x.id === caseId)!.helpRequestedAt;
+    expect(first).toBeTruthy();
+    await client.lawsuit.requestHelp({ id: caseId });
+    expect((await office.lawsuit.list()).find((x) => x.id === caseId)!.helpRequestedAt).toEqual(first);
+    await expect(client.lawsuit.requestHelp({ id: 2_000_000_000 })).rejects.toThrow(/not on your file/);
+    expect((await client.lawsuit.promo()).map((s) => s.key)).toEqual(["hook", "papers", "breakdown", "help", "next"]);
+  });
+
   it("clients cannot edit facts and staff cannot edit a case off this client's file", async () => {
     await expect(client.lawsuit.saveFacts({ id: caseId, plaintiff: "Someone Else" })).rejects.toThrow(/back office/);
     await expect(office.lawsuit.saveFacts({ id: 2_000_000_000, plaintiff: "Someone Else" })).rejects.toThrow(/not on this client's file/);

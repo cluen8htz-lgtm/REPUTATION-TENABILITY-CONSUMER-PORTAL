@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "59a6d544-cd30-446a-bb62-64e3d5f6781b",
+  "id": "9312f66a-c224-434a-b012-227a3ee159e5",
   "prevId": "9c1e8844-ab0b-456e-8665-8923aa4e8f95",
   "tables": {
     "agentProposals": {
@@ -772,6 +772,13 @@
         "courtLevel": {
           "name": "courtLevel",
           "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "helpRequestedAt": {
+          "name": "helpRequestedAt",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
