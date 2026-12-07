@@ -18,6 +18,8 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
   const clean = async () => {
     await db.delete(schema.m2Tradelines).where(eq(schema.m2Tradelines.userId, USER));
     await db.delete(schema.m2Identities).where(eq(schema.m2Identities.userId, USER));
+    const { and, like } = await import("drizzle-orm");
+    await db.delete(schema.serviceRegister).where(and(eq(schema.serviceRegister.userId, USER), like(schema.serviceRegister.letter, "Credit audit: %")));
   };
 
   beforeAll(async () => {
@@ -60,6 +62,27 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     expect(a.letters[0].text).toContain("JORDAN L RIVERS\n1 MAIN ST\nTAMPA FL 33601\n");
     expect(a.letters[0].text).not.toContain("2468");
     await expect(api.audit.saveIdentity({ bureau: "consumer", ssnLast4: "123456789" })).rejects.toThrow(/last 4/);
+  });
+
+  it("prints a logged certified number on its letter and logs it in Proof of service; a correction updates the same entry", async () => {
+    const before = (await api.audit.load()).letters[0];
+    expect(before.text).toContain("Sent by USPS Certified Mail, Return Receipt Requested.");
+    const r = await api.audit.logCertified({ mailLabel: before.mailLabel, trackingNumber: "9589 0710 5270 0000 0000 11", mailedDate: "2026-12-07" });
+    expect(r.ok).toBe(true);
+    let l = (await api.audit.load()).letters.find((x) => x.mailLabel === before.mailLabel)!;
+    expect(l.certified).toBe("9589071052700000000011");
+    expect(l.text).toContain("Sent by USPS Certified Mail No. 9589 0710 5270 0000 0000 11, Return Receipt Requested.");
+    await api.audit.logCertified({ mailLabel: before.mailLabel, trackingNumber: "9589071052700000000028" });
+    l = (await api.audit.load()).letters.find((x) => x.mailLabel === before.mailLabel)!;
+    expect(l.text).toContain("Certified Mail No. 9589 0710 5270 0000 0000 28,");
+    const { getDb } = await import("../../api/queries/connection");
+    const { serviceRegister } = await import("../../db/schema");
+    const { eq } = await import("drizzle-orm");
+    const rows = (await getDb().select().from(serviceRegister).where(eq(serviceRegister.userId, USER))).filter((x) => x.letter === before.mailLabel);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].trackingNumber).toBe("9589071052700000000028");
+    await expect(api.audit.logCertified({ mailLabel: "Credit audit: nobody", trackingNumber: "9589071052700000000028" })).rejects.toThrow(/no longer in the audit/);
+    await expect(api.audit.logCertified({ mailLabel: before.mailLabel, trackingNumber: "123" })).rejects.toThrow(/20 to 22 digits/);
   });
 
   it("serves the same audit to the app", async () => {

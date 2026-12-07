@@ -2,7 +2,7 @@
  * AuditPage.tsx — Metro 2 credit-report audit (workspace SOP-FCRA-001): transcribe each tradeline per bureau,
  * run the 12-flag matrix and the field-verdict rubric, and draft the § 1681s-2(a)(7) notice demands and bureau letters.
  */
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ClipboardCopy, Download, FileDown, Pencil, Plus, Printer, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
@@ -69,12 +69,27 @@ export default function AuditPage() {
     onError: (e) => setNotice({ tone: "warn", text: e.message }),
   });
   const removeLine = trpc.audit.removeTradeline.useMutation({ onSuccess: done });
+  const bg = trpc.agent.backgroundStatus.useQuery(undefined, { refetchInterval: (q) => (q.state.data?.running ? 10000 : false) });
   const rereadReports = trpc.agent.rereadCreditReports.useMutation({
-    onSuccess: (r) => {
-      setNotice(r.reports ? { tone: "success", text: `The AI agent is reading ${r.reports} credit report${r.reports === 1 ? "" : "s"} again for bureau IDs and furnisher addresses. This takes about a minute per report: the letters update on their own.` } : { tone: "warn", text: "No credit report read by the agent is on file. Upload the reports, then send them to the AI agent." });
-      for (const ms of [30000, 60000, 120000, 180000, 300000]) setTimeout(() => void done(), ms);
+    onSuccess: async (r) => {
+      setNotice(!r.reports ? { tone: "warn", text: "No credit report read by the agent is on file. Upload the reports, then send them to the AI agent." }
+        : { tone: "success", text: `${"alreadyRunning" in r && r.alreadyRunning ? "Already reading" : "The AI agent is reading"} ${r.reports} credit report${r.reports === 1 ? "" : "s"} again for bureau IDs and furnisher addresses (about a minute per report). The letters update on their own.` });
+      await bg.refetch();
     },
     onError: (e) => setNotice({ tone: "warn", text: e.message }),
+  });
+  // While a read runs, refresh the letters; when it ends, refresh once more.
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    const running = !!bg.data?.running;
+    if (running || wasRunning.current) void done();
+    wasRunning.current = running;
+  }, [bg.data, bg.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [certNos, setCertNos] = useState<Record<string, string>>({});
+  const [certMsg, setCertMsg] = useState<Record<string, { tone: "success" | "warn"; text: string }>>({});
+  const logCert = trpc.audit.logCertified.useMutation({
+    onSuccess: async (r, v) => { setCertMsg((m) => ({ ...m, [v.mailLabel]: { tone: r.warning ? "warn" : "success", text: r.warning ?? "Saved: printed on the letter and logged in Proof of service." } })); await done(); },
+    onError: (e, v) => setCertMsg((m) => ({ ...m, [v.mailLabel]: { tone: "warn", text: e.message } })),
   });
   const saveId = trpc.audit.saveIdentity.useMutation({
     onSuccess: async () => { setNotice({ tone: "success", text: "Identifiers saved." }); await done(); },
@@ -217,7 +232,9 @@ export default function AuditPage() {
       </section>}
       <section className="inset-form">
         <h2>Staff check before mailing (not printed in the letters)</h2>
-        {a.letters.some((l) => !readyToMail(l.text)) && <div className="form-actions"><button type="button" className="gold-button" disabled={rereadReports.isPending} onClick={() => rereadReports.mutate()}><RotateCcw />{rereadReports.isPending ? "Starting…" : "Fill missing addresses: read the credit reports again"}</button></div>}
+        {bg.data?.running && <p className="form-message" role="status">The AI agent is reading the credit reports now. The letters below refresh as it goes.</p>}
+        {!bg.data?.running && bg.data?.stop && <p className="form-message" role="alert">The last read stopped: {bg.data.stop}</p>}
+        {a.letters.some((l) => !readyToMail(l.text)) && <div className="form-actions"><button type="button" className="gold-button" disabled={rereadReports.isPending || !!bg.data?.running} onClick={() => rereadReports.mutate()}><RotateCcw />{rereadReports.isPending ? "Starting…" : bg.data?.running ? "Reading the credit reports…" : "Fill missing addresses: read the credit reports again"}</button></div>}
         <p className="muted-copy">Under SOP-FCRA-001 § 5C the letters carry no SSN, no disclaimer footer and no bracketed instructions. Names and addresses print as three lines (NAME / NUMBER STREET NAME / CITY STATE ZIP, § 5C.5). A remaining [REQUIRES PROOF …] marker means the report did not give that value (bureau ID or furnisher address): the letter is not ready to mail until it is added to the tradeline.</p>
         {a.letters.some((l) => l.text.includes(SPECIAL_NOTE[0])) && <p className="muted-copy">{SPECIAL_NOTE_CITE_CHECK}</p>}
       </section>
@@ -227,6 +244,11 @@ export default function AuditPage() {
           {readyToMail(l.text) ? <p className="form-message" role="status">Ready to mail: names and addresses are complete.</p> : <p className="form-message" role="alert">Not ready to mail: a [REQUIRES PROOF …] item is missing (usually the furnisher address or bureau ID). Use “Fill missing addresses” above, or type it into the tradeline, before mailing.</p>}
           <p className="muted-copy">{l.kind === "notice_demand" ? "One per furnisher per negative tradeline (Blocks 1–4)." : "One per bureau."} Have it reviewed before mailing.</p>
           <pre className="evidence-pre">{l.text}</pre>
+          <form className="certified-form" onSubmit={(e) => { e.preventDefault(); const n = certNos[l.mailLabel] ?? ""; if (n.trim()) logCert.mutate({ mailLabel: l.mailLabel, trackingNumber: n, mailedDate: mailed || undefined }); }}>
+            <label>Certified Mail No.{l.certified ? ` (now ${l.certified})` : ""}<input inputMode="numeric" autoComplete="off" maxLength={40} placeholder="9589 0710 5270 …" value={certNos[l.mailLabel] ?? ""} onChange={(e) => setCertNos((m) => ({ ...m, [l.mailLabel]: e.target.value }))} /></label>
+            <button type="submit" className="outline-button" disabled={logCert.isPending || !(certNos[l.mailLabel] ?? "").trim()}><Save />{l.certified ? "Change number" : "Save number"}</button>
+            {certMsg[l.mailLabel] && <p className="form-message" role={certMsg[l.mailLabel].tone === "warn" ? "alert" : "status"}>{certMsg[l.mailLabel].text}</p>}
+          </form>
           <div className="form-actions">
             <button type="button" className="outline-button" onClick={() => copy(l.text, "Letter")}><ClipboardCopy />Copy</button>
             <a className="outline-button" href={`/api/audit/letters/${i + 1}.pdf`} target="_blank" rel="noopener"><Printer />Open PDF</a>
