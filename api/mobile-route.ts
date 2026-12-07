@@ -69,6 +69,8 @@
  *   DELETE /api/mobile/intake/sheets/:id      → the intake
  *   POST /api/mobile/intake/events            {date, event, source?, statute?, exhibitId?} → the intake (201)
  *   DELETE /api/mobile/intake/events/:id      → the intake
+ *   POST /api/mobile/audit/certified          {mailLabel, trackingNumber, mailedDate?} → {warning, audit}; prints the number on that
+ *                                     letter and logs it in Proof of service (or corrects the logged number)
  *   PUT  /api/mobile/audit/identity           {bureau: consumer|experian|equifax|transunion, names, ssnLast4, dob, addresses} → the audit
  *   GET  /api/mobile/calls            → the client's collection-call log, newest first
  *   POST /api/mobile/calls            {collectorName, phoneNumber?, calledAt, direction, summary, notes?, consentAcknowledged: true}
@@ -105,7 +107,7 @@ import { EntryInput, UseInput, attachPrecedent, loadCaselaw, removeEntry, remove
 import { STATUTES, TOPICS } from "@contracts/caselaw";
 import { DisputeInput, RoundPatch, acceptViolation, addRound, loadDisputes, removeDispute, removeRound, saveDispute, updateRound } from "./dispute-router";
 import { EventInput, SheetInput, addEvent, confirmSheet, loadIntake, removeEvent, removeSheet, saveParams, saveSheet } from "./intake-router";
-import { IdentitySchema, TradelineSchema, loadAudit, removeTradeline, saveIdentity, saveTradeline } from "./audit-router";
+import { IdentitySchema, LogCertifiedSchema, TradelineSchema, loadAudit, logCertified, removeTradeline, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 import { log } from "./lib/logger";
 import { redeemAppCode } from "./auth/app-handoff";
@@ -485,6 +487,19 @@ export function registerMobileRoutes(app: App) {
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Unknown tradeline." }, 400);
     await removeTradeline(user.id, id);
     return c.json(await loadAudit(user.id));
+  });
+  app.post("/api/mobile/audit/certified", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = LogCertifiedSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Check the certified number." }, 400);
+    try {
+      const { warning } = await logCertified(user.id, parsed.data);
+      return c.json({ warning, audit: await loadAudit(user.id) });
+    } catch (error) {
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
   });
   app.put("/api/mobile/audit/identity", async (c) => {
     const user = await requireUser(c);
