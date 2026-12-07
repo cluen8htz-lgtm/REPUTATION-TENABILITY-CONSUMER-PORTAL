@@ -52,7 +52,7 @@ export default function Login() {
     <PublicHeader />
     <div className="auth-shell site-light">
       <aside className="auth-brand">
-        <Link to="/" className="brand-lockup"><img src="/reputation-tenability-logo-600.webp" alt="" /><span><strong>REPUTATION TENABILITY</strong><small>CLIENT WORKSPACE</small></span></Link>
+        <Link to="/" className="brand-lockup badge"><img src="/rt-badge-gold.webp" alt="Reputation Tenability" width="720" height="448" /></Link>
         <blockquote>“{BRAND.tagline}”</blockquote>
         <ul><li>Statements filed as labeled exhibits</li><li>Every finding cites its statute</li><li>Drafts prepared for attorney review</li></ul>
       </aside>

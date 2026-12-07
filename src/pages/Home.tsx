@@ -24,7 +24,7 @@ export default function Home() {
             <p className="hero-note">Organize your records, understand your rights, and prepare your next step through one secure client workspace.</p>
           </div>
           <div className="hero-portal">
-            <div className="logo-orbit"><img src="/reputation-tenability-logo-600.webp" alt="Reputation Tenability" /></div>
+            <div className="logo-orbit badge"><img src="/rt-badge-gold.webp" alt="Reputation Tenability" width="720" height="448" /></div>
             <div className="portal-actions">
               <Link to="/portal/intake" className="portal-action primary"><span>Start secure intake</span><ArrowRight /></Link>
               <Link to="/portal" className="portal-action"><span>Open client workspace</span><ArrowRight /></Link>

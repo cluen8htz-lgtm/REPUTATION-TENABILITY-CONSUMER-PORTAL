@@ -103,8 +103,7 @@ function Shell({ label, nav, auth, picker, light = false, children }: { label: s
     <div className={`workspace-shell${light ? " light" : ""}`}>
       <aside className="workspace-sidebar">
         <NavLink to="/" className="workspace-brand">
-          <img src="/reputation-tenability-logo-600.webp" alt="" />
-          <span>REPUTATION<br />TENABILITY</span>
+          <img src={light ? "/rt-badge-gold.webp" : "/rt-badge-gold-on-dark.webp"} alt="Reputation Tenability" width="720" height="448" />
         </NavLink>
         <p className="workspace-label">{label}</p>
         {picker}
@@ -120,7 +119,7 @@ function Shell({ label, nav, auth, picker, light = false, children }: { label: s
       </aside>
 
       <header className="workspace-mobile-header">
-        <NavLink to={home} className="workspace-brand"><img src="/reputation-tenability-logo-600.webp" alt="" /><span>REPUTATION TENABILITY</span></NavLink>
+        <NavLink to={home} className="workspace-brand"><img src={light ? "/rt-badge-gold.webp" : "/rt-badge-gold-on-dark.webp"} alt="Reputation Tenability" width="720" height="448" /></NavLink>
         <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu /></button>
       </header>
 

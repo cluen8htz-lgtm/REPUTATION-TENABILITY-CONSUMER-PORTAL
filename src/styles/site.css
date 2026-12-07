@@ -220,3 +220,15 @@ html.menu-locked, html.menu-locked body { overflow: hidden; }
   .workspace-shell.light .mobile-menu .workspace-link { min-height: 46px; font-size: 16px; }
   .workspace-shell.light .mobile-signout { color: var(--rt-gold); border-top-color: var(--rt-line); font-weight: 700; }
 }
+
+/* ---------- Gold badge logo (Draft 1): wide badge, transparent, no tile frame ---------- */
+.site-logo img, .workspace-brand img, .brand-lockup.badge img, .logo-orbit.badge img { border-radius: 0 !important; background: none !important; box-shadow: none !important; object-fit: contain; }
+.site-header .site-logo img { width: auto; height: 54px; }
+.site-drawer .site-logo.small img { width: auto; height: 46px; }
+.site-footer .site-logo img { width: auto; height: 84px; }
+.workspace-brand img { width: auto !important; height: 52px !important; }
+.workspace-sidebar > .workspace-brand { justify-content: center; padding: 0 0 22px; }
+@media (max-width: 960px) { .workspace-mobile-header .workspace-brand img { height: 46px !important; } }
+.auth-brand .brand-lockup.badge img { width: auto; height: 96px; }
+.logo-orbit.badge { width: auto; height: auto; overflow: visible; text-align: center; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; }
+.logo-orbit.badge img { width: min(320px, 80%); height: auto; }
