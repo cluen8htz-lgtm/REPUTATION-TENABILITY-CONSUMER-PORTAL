@@ -175,7 +175,7 @@ const header = (c: Consumer, date: string) => [
 ];
 const serviceLine = (r: Round) => `Sent by USPS Certified Mail No. ${r.trackingNumber || "[CERTIFIED NUMBER]"}, Return Receipt Requested${r.mailedDate ? `, on ${r.mailedDate}` : ""}.`;
 const itemLines = (d: Dispute) => d.items.map((it, i) => `${i + 1}. ${it.field || "[FIELD]"}: reported as "${it.reported || "[AS REPORTED]"}"; correct value: "${it.correct || "[CORRECT VALUE]"}". Why it is inaccurate: ${it.why || "[REASON]"}`);
-const enclosures = (labels: string[]) => labels.length ? ["Enclosures:", ...labels.map((l) => `  ${l}`)] : ["Enclosures: [LIST EACH EXHIBIT ENCLOSED, e.g. Exhibit A: credit report dated …]"];
+const enclosures = (labels: string[]) => labels.length ? ["Enclosures:", ...labels.map((l) => `  ${l}`)] : ["Enclosures: [LIST EACH EXHIBIT ENCLOSED, e.g. Exhibit A — credit report dated …]"];
 const sign = (c: Consumer) => ["", "Sincerely,", "", "", c.name || "[YOUR NAME]"];
 export const DISPUTE_FOOTER = "Draft for your review, not legal advice. Fill every [BRACKET], confirm each address, and approve the packet before mailing. Reputation Tenability is not a law firm.";
 
@@ -207,11 +207,11 @@ export function bureauLetter(d: Dispute, r: Round, c: Consumer, exhibits: string
   return [
     ...header(c, date),
     BUREAU_ADDRESS[b], "[Confirm the current dispute address on the bureau's website before mailing.]", "",
-    `Re: ${d.furnisher} account ending ${d.accountLast4}${d.reportPulledDate ? ` (report pulled ${d.reportPulledDate})` : ""}: dispute under 15 U.S.C. § 1681i(a)`, "",
+    `Re: Dispute under 15 U.S.C. § 1681i(a) — ${d.furnisher}, account ending ${d.accountLast4}${d.reportPulledDate ? ` (report pulled ${d.reportPulledDate})` : ""}`, "",
     `I dispute the ${d.furnisher} account ending ${d.accountLast4} on my ${BUREAU_LABEL[b]} report. Each item below names the exact field, what you report, what is correct, and why:`, "",
     ...itemLines(d), "",
-    "Please reinvestigate under § 1681i(a)(1)(A) and correct or delete each inaccurate field. Under § 1681e(b), check each field against the documents; an automated code sent to the furnisher is not a reinvestigation. e-OSCAR may not transmit my enclosures, so please forward them to the furnisher and confirm that you did.", "",
-    "Please ask the furnisher for the documents it relied on, including the periodic statements, the payment ledger and how it arrived at the Date of First Delinquency. I also request, under § 1681i(a)(7), a description of the procedure you used to determine accuracy, including the furnisher's business name, address and telephone number.", "",
+    "Please conduct a reasonable reinvestigation under § 1681i(a)(1)(A) and correct or delete each inaccurate field. Under § 1681e(b), reinvestigate against the documents, not by forwarding an automated code: e-OSCAR may not transmit my enclosures, so I ask that you forward them to the furnisher and confirm that you did.", "",
+    "Please ask the furnisher for the documents it relied on: the periodic statements, the payment ledger, and how it derived the Date of First Delinquency. I also request, under § 1681i(a)(7), a description of the procedure you used to determine accuracy, including the furnisher's business name, address and telephone number.", "",
     "Send me the results in writing within 30 days of receiving this letter, with a free copy of my updated report.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");
@@ -222,18 +222,18 @@ export function furnisherLetter(d: Dispute, r: Round, rounds: Round[], c: Consum
   const history = bureauRounds.map((x) => `  ${BUREAU_LABEL[x.bureau!]}: disputed ${x.mailedDate}; result: ${RESULT_LABEL[x.result]}${x.resultDate ? ` (${x.resultDate})` : ""}`);
   return [
     ...header(c, date),
-    d.furnisher, d.furnisherAddress || "[FURNISHER'S DISPUTE ADDRESS, from the report or the account statements]", "",
-    `Re: Account ending ${d.accountLast4}: direct dispute under 15 U.S.C. § 1681s-2(a)(8) and 12 C.F.R. § 1022.43`, "",
+    d.furnisher, d.furnisherAddress || "[FURNISHER'S DISPUTE ADDRESS — from the report or the account statements]", "",
+    `Re: Direct dispute under 15 U.S.C. § 1681s-2(a)(8) and 12 C.F.R. § 1022.43 — account ending ${d.accountLast4}`, "",
     "I first disputed this account with each consumer reporting agency:", ...(history.length ? history : ["  [BUREAU DISPUTES AND RESULTS]"]), "",
-    "I now dispute it directly with you. The information you furnish is wrong in these fields:", "",
+    "I now dispute it directly with you. The information you furnish is inaccurate in these specific fields:", "",
     ...itemLines(d), "",
-    "Please:",
+    "I demand that you:",
     "  a. Investigate and correct each field above (Account Status, DOFD, balance, past due, payment history and the K1 original creditor, as applicable).",
     "  b. Report the account as disputed with the correct Compliance Condition Code (XB) while this dispute is open (§ 1681s-2(a)(3)).",
     "  c. Send the correction to every consumer reporting agency you furnish to (§ 1681s-2(a)(2), (b)(1)(D)–(E)).", "",
     "Produce the following within 30 days:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
-    "If you cannot produce these records, tell me so in writing. I will include your answer in any complaint I file with the CFPB.", "",
+    "A reasonable investigation should account for the records demanded above. If you cannot produce them, tell me so in writing; I will include that answer in any complaint to the CFPB.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");
 }
@@ -253,14 +253,14 @@ export function escalationLetter(d: Dispute, r: Round, rounds: Round[], c: Consu
   return [
     ...header(c, date),
     d.furnisher, d.furnisherAddress || "[FURNISHER'S DISPUTE ADDRESS]", "",
-    `Re: Account ending ${d.accountLast4}: failure to investigate (15 U.S.C. § 1681s-2(b); 12 C.F.R. § 1022.43)`, "",
+    `Re: Failure to investigate — 15 U.S.C. § 1681s-2(b); 12 C.F.R. § 1022.43 — account ending ${d.accountLast4}`, "",
     "Your responses to my disputes:", ...(lines.length ? lines : ["  [PRIOR DISPUTES AND RESULTS]"]), "",
-    "Section 1681s-2(b) requires a reasonable investigation when a consumer reporting agency forwards a dispute. A \"verified\" result, or no answer at all, with no record of what was reviewed, does not show one.", "",
+    "A \"verified\" result, or silence, unsupported by any documented investigation, does not show the reasonable investigation § 1681s-2(b) requires after a dispute sent through a consumer reporting agency.", "",
     ...missingNoticeParagraph(d, prior),
     "The inaccurate fields remain:", ...itemLines(d), "",
     "Within 30 days, correct or delete the account at every consumer reporting agency, or produce the notices and records already demanded:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
-    "I am keeping a copy of each response. I reserve all rights and remedies, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and I may submit this matter to the CFPB.", "",
+    "I am keeping a record of each response. I reserve all rights and remedies, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and I may submit this matter to the CFPB.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");
 }

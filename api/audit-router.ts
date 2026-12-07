@@ -2,12 +2,12 @@
  * audit-router.ts — Metro 2 credit-report audit (workspace SOP-FCRA-001 v2.3) for the website. The app uses the same
  * functions through /api/mobile/audit (see mobile-route.ts). The rules live in contracts/metro2.ts.
  */
-import { and, asc, desc, eq, like } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { authedQuery, createRouter } from "./middleware";
 import { getDb } from "./queries/connection";
-import { m2Identities, m2Tradelines, serviceRegister } from "@db/schema";
+import { disputeRounds, m2Identities, m2Tradelines, serviceRegister } from "@db/schema";
 import { ServiceInputSchema, addServiceEntry, updateServiceEntry } from "./fcba/service";
 import { trackingCheckDigitOk } from "@contracts/service";
 import { BUREAUS, ROLES, audit, defectTable, type Identity, type Tradeline } from "@contracts/metro2";
@@ -60,10 +60,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 /** Tradelines, identifiers, and the computed audit (findings, verdicts, letters, QC). */
 export async function loadAudit(userId: number) {
   const db = getDb();
-  const [rows, ids, mail] = await Promise.all([
+  const [rows, ids, mail, register, disputeLinks] = await Promise.all([
     db.select().from(m2Tradelines).where(eq(m2Tradelines.userId, userId)).orderBy(asc(m2Tradelines.furnisher), asc(m2Tradelines.bureau), asc(m2Tradelines.id)),
     db.select().from(m2Identities).where(eq(m2Identities.userId, userId)),
     certifiedRows(userId),
+    db.select({ id: serviceRegister.id, letter: serviceRegister.letter, addressee: serviceRegister.addressee, trackingNumber: serviceRegister.trackingNumber, letterType: serviceRegister.letterType })
+      .from(serviceRegister).where(eq(serviceRegister.userId, userId)).orderBy(desc(serviceRegister.id)),
+    db.select({ id: disputeRounds.serviceEntryId }).from(disputeRounds).where(and(eq(disputeRounds.userId, userId), isNotNull(disputeRounds.serviceEntryId))),
   ]);
   const tradelines = rows.map((r) => {
     const t: Partial<typeof r> = { ...r };
@@ -76,11 +79,38 @@ export async function loadAudit(userId: number) {
   // Latest certified number logged for each audit letter (rows come newest first).
   const certified: Record<string, string> = {};
   for (const m of mail) certified[m.letter] ??= m.trackingNumber;
-  const result = audit(tradelines, identities, consumer, today(), certified);
-  return { tradelines, identities, ...result, defectTable: defectTable(result.findings) };
+  let result = audit(tradelines, identities, consumer, today(), certified);
+  // A number recorded in Proof of service another way (e.g. read from an uploaded receipt) prints on the audit letter
+  // when exactly one unclaimed entry is addressed to that letter's recipient, and that entry fits no other letter.
+  const certifiedFrom = matchProofOfService(result.letters.filter((l) => !l.certified), register, new Set(disputeLinks.map((x) => x.id!)));
+  if (Object.keys(certifiedFrom).length) {
+    for (const [label, entry] of Object.entries(certifiedFrom)) certified[label] = entry.trackingNumber;
+    result = audit(tradelines, identities, consumer, today(), certified);
+  }
+  const fromLabels = Object.fromEntries(Object.entries(certifiedFrom).map(([label, entry]) => [label, entry.letter]));
+  return { tradelines, identities, ...result, certifiedFrom: fromLabels, defectTable: defectTable(result.findings) };
 }
 
 const MAIL_PREFIX = "Credit audit: ";
+const squash = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+type RegisterRow = { id: number; letter: string; addressee: string; trackingNumber: string; letterType: string };
+
+/** Unclaimed Proof of service entries whose addressee matches exactly one audit letter's recipient (one entry per letter). */
+export function matchProofOfService(letters: Array<{ mailLabel: string; to: string }>, register: RegisterRow[], disputeEntryIds: Set<number>) {
+  const open = register.filter((m) => !m.letter.startsWith(MAIL_PREFIX) && !disputeEntryIds.has(m.id) && ["fcra_bureau", "furnisher_direct", "other"].includes(m.letterType));
+  const fits = (m: RegisterRow, to: string) => {
+    const a = squash(m.addressee.split("\n")[0] ?? ""), t = squash(to);
+    return a.length >= 4 && t.length >= 4 && (a.startsWith(t) || t.startsWith(a));
+  };
+  const out: Record<string, RegisterRow> = {};
+  for (const l of letters) {
+    const hits = open.filter((m) => fits(m, l.to));
+    if (hits.length !== 1) continue;
+    if (letters.filter((x) => fits(hits[0], x.to)).length !== 1) continue; // two letters to the same recipient: staff choose
+    out[l.mailLabel] = hits[0];
+  }
+  return out;
+}
 const certifiedRows = (userId: number) => getDb().select({ id: serviceRegister.id, letter: serviceRegister.letter, trackingNumber: serviceRegister.trackingNumber })
   .from(serviceRegister).where(and(eq(serviceRegister.userId, userId), like(serviceRegister.letter, `${MAIL_PREFIX}%`))).orderBy(desc(serviceRegister.id));
 

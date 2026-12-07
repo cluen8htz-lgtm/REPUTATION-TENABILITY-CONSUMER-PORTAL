@@ -181,3 +181,8 @@
   .workspace-shell.client .clients-table td.admin-actions button { flex: 1 1 140px; justify-content: center; min-height: 40px; }
   .workspace-shell.client .admin-table-wrap:has(.clients-table) { overflow: visible; }
 }
+
+/* Credit audit: tracking and delivery evidence under each letter. */
+.audit-tracking { margin-top: 14px; }
+.audit-tracking h3 { margin: 0 0 8px; font-size: 15px; }
+.audit-tracking .pos-card { margin: 0; }

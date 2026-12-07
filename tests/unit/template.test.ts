@@ -42,7 +42,7 @@ describe("revise", () => {
     expect(r.text).toMatch(/FCRA \(15 U\.S\.C\. § 1681s-2\(a\)\(8\); 12 C\.F\.R\. § 1022\.43\),/);
     expect(r.text).toMatch(/1\. Payment History Profile \(18\) — reported: 30 days late 03\/2026; correct: Current/);
     expect(r.text).toMatch(/See Exhibit A and Exhibit B\./);
-    expect(r.text).toMatch(/LIST OF EXHIBITS\nExhibit A: experian report\.pdf \(2026-10-01\)\nExhibit B: bureau dispute\.pdf[\s\S]*Exhibit B-1: green card\.jpg/);
+    expect(r.text).toMatch(/LIST OF EXHIBITS\nExhibit A — experian report\.pdf \(2026-10-01\)\nExhibit B — bureau dispute\.pdf[\s\S]*Exhibit B-1 — green card\.jpg/);
     expect(r.text).toMatch(/STATE CONVERSION NOTE \(Florida/);
     expect(r.text).toMatch(/CLOCKS\n• Response clock: furnisher investigation due: 2027-01-07/);
     expect(r.text).toMatch(/Return receipt slot reserved: \[THIS LETTER'S EXHIBIT\]-1/);

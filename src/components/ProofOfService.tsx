@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { ClipboardCopy, Download, ExternalLink, FileCheck2, Plus, Trash2, TriangleAlert } from "lucide-react";
-import { trpc } from "@/providers/trpc";
+import { trpc, type RouterOutputs } from "@/providers/trpc";
 import { EmptyState } from "@/components/PortalComponents";
 import { DeadlineChip } from "@/components/ModuleKit";
 import { fileToBase64, todayIso } from "@/lib/files";
@@ -52,21 +52,9 @@ export function ProofOfServicePanel({ exhibits, onNotice }: { exhibits: ExhibitO
     },
     onError: (e) => onNotice({ tone: "warn", text: e.message }),
   });
-  const update = trpc.service.update.useMutation({ onSuccess: refresh, onError: (e) => onNotice({ tone: "warn", text: e.message }) });
-  const remove = trpc.service.remove.useMutation({ onSuccess: refresh });
-  const attach = trpc.service.attachProof.useMutation({
-    onSuccess: async (r) => { onNotice({ tone: "success", text: r.message }); await refresh(); },
-    onError: (e) => onNotice({ tone: "warn", text: e.message }),
-  });
   const digits = normalizeTracking(form.trackingNumber);
   const topLevel = exhibits.filter((e) => !e.parentId);
   const entries = register.data?.entries ?? [];
-
-  async function upload(id: number, kind: "delivery" | "receipt", file: File | undefined) {
-    if (!file) return;
-    if (file.size > 15_000_000) return onNotice({ tone: "warn", text: `${file.name} is larger than 15 MB.` });
-    attach.mutate({ id, kind, name: file.name, contentBase64: await fileToBase64(file), contentType: file.type || undefined, docDate: todayIso() });
-  }
 
   return <>
     <form className="inset-form evidence-violation-form" onSubmit={(e) => {
@@ -94,7 +82,41 @@ export function ProofOfServicePanel({ exhibits, onNotice }: { exhibits: ExhibitO
     {(register.data?.untracked.length ?? 0) > 0 && <p className="workspace-gap"><TriangleAlert />Not served yet (no certified number logged): {register.data!.untracked.map((u) => `${u.label} · ${u.fileName}`).join("; ")}.</p>}
 
     {entries.length === 0 ? <EmptyState title="No certified letters yet" text="Log each letter here when you buy its certified label." /> :
-      <div className="pos-list">{entries.map((e) => <article key={e.id} className={`pos-card ${e.served ? "served" : isException(e.status) ? "exception" : ""}`}>
+      <div className="pos-list">{entries.map((e) => <ServiceEntryCard key={e.id} entry={e} exhibits={exhibits} onNotice={onNotice} />)}</div>}
+
+    <section className="inset-form evidence-list">
+      <h2>Service-of-Process Register</h2>
+      <p className="muted-copy">Your proof-of-service index for motions, summary judgment and trial notebooks.</p>
+      <pre className="evidence-pre">{register.isLoading ? "Loading…" : register.data?.registerText}</pre>
+      <div className="form-actions">
+        <button type="button" className="outline-button" disabled={!register.data} onClick={() => copy(register.data!.registerText, onNotice, "Register")}><ClipboardCopy />Copy</button>
+        <button type="button" className="outline-button" disabled={!register.data} onClick={() => save("Service_of_Process_Register.txt", register.data!.registerText, "text/plain")}><Download />Download .txt</button>
+        <button type="button" className="outline-button" disabled={!register.data} onClick={() => save("Service_of_Process_Register.csv", register.data!.registerCsv, "text/csv")}><Download />Download .csv</button>
+      </div>
+    </section>
+    <p className="muted-copy">Update each status from USPS tracking; automatic USPS tracking is not connected yet. Response clocks are estimates that start on delivery; mail rules, tolling and state law can change them. Confirm with an attorney. Reputation Tenability is not a law firm.</p>
+  </>;
+}
+
+type Entry = RouterOutputs["service"]["register"]["entries"][number];
+
+/** One certified letter: status, USPS tracking, delivery clocks, and the delivery confirmation and green card filed as evidence. */
+export function ServiceEntryCard({ entry: e, exhibits, onNotice }: { entry: Entry; exhibits: ExhibitOption[]; onNotice: Notify }) {
+  const utils = trpc.useUtils();
+  const refresh = () => Promise.all([utils.service.register.invalidate(), utils.fcba.listStatements.invalidate(), utils.fcba.listOfExhibits.invalidate(), utils.audit.load.invalidate()]);
+  const update = trpc.service.update.useMutation({ onSuccess: refresh, onError: (err) => onNotice({ tone: "warn", text: err.message }) });
+  const remove = trpc.service.remove.useMutation({ onSuccess: refresh });
+  const attach = trpc.service.attachProof.useMutation({
+    onSuccess: async (r) => { onNotice({ tone: "success", text: r.message }); await refresh(); },
+    onError: (err) => onNotice({ tone: "warn", text: err.message }),
+  });
+  const topLevel = exhibits.filter((x) => !x.parentId);
+  async function upload(id: number, kind: "delivery" | "receipt", file: File | undefined) {
+    if (!file) return;
+    if (file.size > 15_000_000) return onNotice({ tone: "warn", text: `${file.name} is larger than 15 MB.` });
+    attach.mutate({ id, kind, name: file.name, contentBase64: await fileToBase64(file), contentType: file.type || undefined, docDate: todayIso() });
+  }
+  return <article className={`pos-card ${e.served ? "served" : isException(e.status) ? "exception" : ""}`}>
         <header>
           <div>
             <h3>{e.letter}{e.letterExhibit ? <small> · {e.letterExhibit}</small> : null}</h3>
@@ -115,18 +137,5 @@ export function ProofOfServicePanel({ exhibits, onNotice }: { exhibits: ExhibitO
         </div>
         {!e.letterExhibitId && <p className="muted-copy">Pick the letter's exhibit so the delivery confirmation files as its addendum ({"Exhibit C-A1"}) and the green card as its sub-exhibit ({"Exhibit C-1"}):{" "}
           <select aria-label="Letter's exhibit" value="" onChange={(ev) => ev.target.value && update.mutate({ id: e.id, letterExhibitId: Number(ev.target.value) })}><option value="">Choose…</option>{topLevel.map((x) => <option key={x.id} value={x.id}>{x.exhibitLabel} · {x.fileName}</option>)}</select></p>}
-      </article>)}</div>}
-
-    <section className="inset-form evidence-list">
-      <h2>Service-of-Process Register</h2>
-      <p className="muted-copy">Your proof-of-service index for motions, summary judgment and trial notebooks.</p>
-      <pre className="evidence-pre">{register.isLoading ? "Loading…" : register.data?.registerText}</pre>
-      <div className="form-actions">
-        <button type="button" className="outline-button" disabled={!register.data} onClick={() => copy(register.data!.registerText, onNotice, "Register")}><ClipboardCopy />Copy</button>
-        <button type="button" className="outline-button" disabled={!register.data} onClick={() => save("Service_of_Process_Register.txt", register.data!.registerText, "text/plain")}><Download />Download .txt</button>
-        <button type="button" className="outline-button" disabled={!register.data} onClick={() => save("Service_of_Process_Register.csv", register.data!.registerCsv, "text/csv")}><Download />Download .csv</button>
-      </div>
-    </section>
-    <p className="muted-copy">Update each status from USPS tracking; automatic USPS tracking is not connected yet. Response clocks are estimates that start on delivery; mail rules, tolling and state law can change them. Confirm with an attorney. Reputation Tenability is not a law firm.</p>
-  </>;
+      </article>;
 }

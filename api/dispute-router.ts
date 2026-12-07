@@ -96,7 +96,7 @@ export async function loadDisputes(userId: number) {
       };
     });
     const exhibitIds = json<number[]>(c.exhibitIds, []).filter((x) => exhibitById.has(x));
-    const labels = exhibitIds.map((x) => `${exhibitById.get(x)!.exhibitLabel}: ${exhibitById.get(x)!.fileName}`);
+    const labels = exhibitIds.map((x) => `${exhibitById.get(x)!.exhibitLabel} — ${exhibitById.get(x)!.fileName}`);
     const all = suggestions(d, rounds, now);
     return {
       ...d,
