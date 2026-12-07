@@ -27,6 +27,8 @@ import RepoPage from "@/pages/RepoPage";
 import AccountPage from "@/pages/AccountPage";
 import AgentPage from "@/pages/AgentPage";
 import LawsuitPage from "@/pages/LawsuitPage";
+import AboutPage from "@/pages/AboutPage";
+import TeamPage from "@/pages/TeamPage";
 
 const file = (page: ReactNode) => <RequireClient>{page}</RequireClient>;
 
@@ -41,6 +43,8 @@ const toIntake = <Navigate to="/portal/intake" replace />;
 export default function App() {
   return <Routes>
     <Route path="/" element={<Home />} />
+    <Route path="/about" element={<AboutPage />} />
+    <Route path="/team" element={<TeamPage />} />
     <Route path="/login" element={<Login />} />
     <Route path="/signup" element={<Signup />} />
     <Route path="/submitted" element={<SubmittedPage />} />

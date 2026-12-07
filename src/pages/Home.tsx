@@ -3,26 +3,14 @@ import { Link } from "react-router";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import { ContactMenu } from "@/components/ContactMenu";
 import { SiteFooter, SiteSections } from "@/components/SiteSections";
+import { PublicHeader } from "@/components/PublicHeader";
+import { useHashScroll } from "@/hooks/useHashScroll";
 
 export default function Home() {
+  useHashScroll();
   return (
-    <div className="public-shell">
-      <header className="public-header">
-        <Link to="/" className="brand-lockup" aria-label="Reputation Tenability home">
-          <img src="/reputation-tenability-logo-600.webp" alt="" />
-          <span><strong>REPUTATION TENABILITY</strong><small>FINANCIAL INTERVENTION AND RESTORATION</small></span>
-        </Link>
-        <nav className="public-nav" aria-label="Main navigation">
-          <a href="#services">Services</a>
-          <a href="#foundation">Your rights</a>
-          <a href="#areas">Service areas</a>
-          <a href="#education">Education</a>
-        </nav>
-        <div className="header-actions">
-          <Link to="/login" className="text-link">Client sign in <ArrowRight aria-hidden="true" /></Link>
-          <Link to="/signup" className="signup-pill">Sign up</Link>
-        </div>
-      </header>
+    <div className="public-shell site-light">
+      <PublicHeader />
 
       <main>
         <section className="portal-hero">
