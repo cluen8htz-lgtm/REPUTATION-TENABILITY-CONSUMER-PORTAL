@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { PublicHeader } from "@/components/PublicHeader";
 import { ArrowRight, Lock } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { BRAND } from "@contracts/portal";
 import { GoogleButton } from "@/components/GoogleButton";
 import { AUTH_ERRORS } from "@/lib/auth-errors";
-import { SiteFooter, SiteSections } from "@/components/SiteSections";
+import { PublicPage } from "@/components/PublicPage";
+import { AuthFrame } from "@/components/AuthFrame";
+import { CtaBand, Faqs, SectionHead, ServiceCards } from "@/components/PageBlocks";
 
 function kimiOAuthUrl() {
   const kimiAuthUrl = import.meta.env.VITE_KIMI_AUTH_URL;
@@ -48,18 +49,13 @@ export default function Login() {
   }
 
   return (
-    <>
-    <PublicHeader />
-    <div className="auth-shell site-light">
-      <aside className="auth-brand">
-        <Link to="/" className="brand-lockup badge"><img src="/rt-badge-gold.webp" alt="Reputation Tenability" width="720" height="448" /></Link>
-        <blockquote>“{BRAND.tagline}”</blockquote>
-        <ul><li>Statements filed as labeled exhibits</li><li>Every finding cites its statute</li><li>Drafts prepared for attorney review</li></ul>
-      </aside>
-      <main className="auth-panel">
+    <PublicPage className="pg auth-page">
+      <AuthFrame crumb="Log in" pill="Client Portal" title="Welcome back to" accent="your file."
+        lede={<>Sign in to see your documents, findings, letters and deadlines in one place. Reputation Tenability staff use the same sign-in for the back office.</>}
+        points={["Every document labeled and dated", "Findings tied to the statute behind them", "Deadlines and replies tracked for you"]}>
         <form onSubmit={submit} className="auth-form" aria-labelledby="auth-title">
           <p className="overline"><Lock aria-hidden="true" />SECURE ACCESS</p>
-          <h1 id="auth-title">{mode === "signin" ? "Welcome back." : "Create your workspace."}</h1>
+          <h1 id="auth-title">{mode === "signin" ? "Log in" : "Create your workspace"}</h1>
           {mode === "signin" && config.data?.google && <><GoogleButton intent="signin" /><div className="divider"><span>or</span></div></>}
           {mode === "register" && <label>Full name<input autoComplete="name" required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>}
           {mode === "register" && <label>Username<input autoComplete="username" required minLength={3} maxLength={30} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.trim().toLowerCase() })} /></label>}
@@ -77,13 +73,24 @@ export default function Login() {
           <a href="#services" className="login-more">New here? See what we do <ArrowRight aria-hidden="true" /></a>
           <p className="legal-note">By continuing you agree that the workspace provides education and organization, not legal advice.</p>
         </form>
-      </main>
-    </div>
-    {/* Below the sign-in form: what Reputation Tenability does (the public site's sections). */}
-    <div className="public-shell login-site site-light">
-      <main><SiteSections /></main>
-      <SiteFooter />
-    </div>
-    </>
+      </AuthFrame>
+
+      <section id="services" className="pg-band white">
+        <SectionHead kicker="New here?" title={<>See what we do <em className="gold">before you sign up.</em></>} intro="Five services, one secure client portal. Each service has its own page with how it works and the law behind it." />
+        <ServiceCards />
+      </section>
+
+      <section className="pg-band tint">
+        <SectionHead kicker="Sign-in help" title="Trouble signing in?" />
+        <div className="pg-narrow"><Faqs items={[
+          { q: "I forgot my password.", a: `Call or text us at ${BRAND.phone} or email ${BRAND.email} and our staff will help you reset it after confirming who you are.` },
+          { q: "Can I sign in with my username or my email?", a: "Either one works in the first box." },
+          { q: "I signed up with Google.", a: "Use the Google button above, with the same Google account you signed up with." },
+          { q: "Who can see my documents?", a: "Only you and the staff assigned to your file. There are no shareable links." },
+        ]} /></div>
+      </section>
+
+      <CtaBand title={<>Don't have an account <em>yet?</em></>} text="Create your account in a minute and upload your first document. Our team takes it from there." />
+    </PublicPage>
   );
 }
