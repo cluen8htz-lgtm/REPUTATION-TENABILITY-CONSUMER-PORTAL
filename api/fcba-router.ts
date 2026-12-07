@@ -35,6 +35,7 @@ import {
 } from "@contracts/fcba-engine";
 import { blob, decodeUpload, makeKey, sniffContentType } from "./lib/blob";
 import { AiUnavailable, extractStructured, generateDraft } from "./ai/llm";
+import { LETTER_STYLE } from "./ai/letter-style";
 import { annotateStatement } from "./fcba/annotate";
 import { log } from "./lib/logger";
 
@@ -458,7 +459,7 @@ export const fcbaRouter = createRouter({
       if (input.useAi) {
         try {
           letter = await generateDraft({
-            system: `You are the Reputation Tenability FCBA drafting assistant. You prepare attorney-review drafts of consumer billing-error correspondence under 15 U.S.C. §§1637(b), 1666, 1666a, 1666b, 1666d and 12 C.F.R. Part 1026. Hard rules: use ONLY the facts, exhibits, and findings supplied; never invent dates, amounts, account details, or case citations; keep every statute citation exactly as given; write in plain, firm, professional English; output the letter text only (no commentary, no markdown).`,
+            system: `You are the Reputation Tenability FCBA drafting assistant. You prepare attorney-review drafts of consumer billing-error correspondence under 15 U.S.C. §§1637(b), 1666, 1666a, 1666b, 1666d and 12 C.F.R. Part 1026. Hard rules: use ONLY the facts, exhibits, and findings supplied; never invent dates, amounts, account details, or case citations; keep every statute citation exactly as given; write in plain, firm, professional English; output the letter text only (no commentary, no markdown). ${LETTER_STYLE}`,
             prompt: `Improve this ${dispute.noticeType.replaceAll("_", " ")} draft for clarity and persuasiveness while keeping its structure (header, itemized errors with authority, documentary-evidence demand, relief, deadlines, exhibits, preservation request, signature, and the closing attorney-review line). Do not add findings that are not listed.\n\n---\n${template}`,
             effort: "medium",
           });

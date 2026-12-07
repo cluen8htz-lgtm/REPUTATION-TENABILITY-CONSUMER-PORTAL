@@ -23,8 +23,8 @@ describe("certified-mail numbers", () => {
 
   it("builds the USPS tracking link and the service block for the letter", () => {
     expect(uspsTrackingUrl(EXAMPLE)).toBe("https://tools.usps.com/go/TrackConfirmAction?tLabels=9589071052703758156569");
-    expect(serviceBlock(EXAMPLE, "2026-12-05")).toBe("Served via U.S. Mail, Certified No. 9589071052703758156569, Return Receipt Requested — 2026-12-05");
-    expect(serviceBlock(EXAMPLE, null, [])).toBe("Served via U.S. Mail, Certified No. 9589071052703758156569 — [date mailed]");
+    expect(serviceBlock(EXAMPLE, "2026-12-05")).toBe("Served via U.S. Mail, Certified No. 9589071052703758156569, Return Receipt Requested, mailed 2026-12-05");
+    expect(serviceBlock(EXAMPLE, null, [])).toBe("Served via U.S. Mail, Certified No. 9589071052703758156569, mailed [date mailed]");
   });
 });
 

@@ -56,7 +56,7 @@ describe.skipIf(!run)("proof of service (integration)", () => {
     expect(e.status).toBe("label_created");
     expect(e.served).toBe(false);
     expect(e.letterExhibit).toBe("Exhibit A");
-    expect(e.serviceBlock).toBe("Served via U.S. Mail, Certified No. 9589071052703758156569, Return Receipt Requested — 2026-12-01");
+    expect(e.serviceBlock).toBe("Served via U.S. Mail, Certified No. 9589071052703758156569, Return Receipt Requested, mailed 2026-12-01");
     expect(reg.registerText).toContain("NOT YET SERVED (Label created)");
   });
 
