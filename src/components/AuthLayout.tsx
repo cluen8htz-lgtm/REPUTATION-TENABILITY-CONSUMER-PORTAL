@@ -62,7 +62,7 @@ export function OfficeLayout() {
   if (auth.isLoading) return <AuthLayoutSkeleton />;
   if (!auth.user) return null;
   if (auth.user.role !== "admin") return <Navigate to="/portal/intake" replace />;
-  return <Shell label="BACK OFFICE" nav={OFFICE_NAV} auth={auth} picker={<ClientPicker />}><Outlet /></Shell>;
+  return <Shell label="BACK OFFICE" nav={OFFICE_NAV} auth={auth} picker={<ClientPicker />} light><Outlet /></Shell>;
 }
 
 /** Wraps back-office pages that show one client's file. */

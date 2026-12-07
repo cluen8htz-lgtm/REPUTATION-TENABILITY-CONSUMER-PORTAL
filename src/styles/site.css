@@ -232,3 +232,9 @@ html.menu-locked, html.menu-locked body { overflow: hidden; }
 .auth-brand .brand-lockup.badge img { width: auto; height: 96px; }
 .logo-orbit.badge { width: auto; height: auto; overflow: visible; text-align: center; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; }
 .logo-orbit.badge img { width: min(320px, 80%); height: auto; }
+
+/* ---------- Back office in the light format: the client picker ---------- */
+.workspace-shell.light .office-picker { color: var(--rt-muted); font-weight: 700; }
+.workspace-shell.light .office-picker select { color: var(--rt-ink); background: #fff; border: 1px solid #d8cfbf; border-radius: 8px; font-size: 13px; }
+.workspace-shell.light .office-picker select:focus { outline: 2px solid var(--rt-gold); outline-offset: 1px; }
+.workspace-shell.light .palette-hint kbd { color: var(--rt-gold); border-color: var(--rt-line); background: var(--rt-tint); }
