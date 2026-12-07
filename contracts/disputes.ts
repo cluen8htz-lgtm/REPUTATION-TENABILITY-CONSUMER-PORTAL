@@ -169,7 +169,7 @@ export function suggestions(d: Dispute, rounds: Round[], today: string): Suggest
 // ── Letters ───────────────────────────────────────────────────────────────────
 
 const header = (c: Consumer, date: string) => [
-  c.name || "[YOUR FULL LEGAL NAME]", c.address || "[YOUR MAILING ADDRESS]", c.ssnLast4 ? `SSN: XXX-XX-${c.ssnLast4}` : "SSN: XXX-XX-[LAST 4]", "", date, "",
+  c.name || "[YOUR FULL LEGAL NAME]", c.address || "[YOUR MAILING ADDRESS]", "", date, "",
 ];
 const serviceLine = (r: Round) => `Sent by USPS Certified Mail No. ${r.trackingNumber || "[CERTIFIED NUMBER]"}, Return Receipt Requested${r.mailedDate ? `, on ${r.mailedDate}` : ""}.`;
 const itemLines = (d: Dispute) => d.items.map((it, i) => `${i + 1}. ${it.field || "[FIELD]"}: reported as "${it.reported || "[AS REPORTED]"}"; correct value: "${it.correct || "[CORRECT VALUE]"}". Why it is inaccurate: ${it.why || "[REASON]"}`);

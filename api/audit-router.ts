@@ -1,5 +1,5 @@
 /**
- * audit-router.ts — Metro 2 credit-report audit (workspace SOP-FCRA-001 v2.1) for the website. The app uses the same
+ * audit-router.ts — Metro 2 credit-report audit (workspace SOP-FCRA-001 v2.2) for the website. The app uses the same
  * functions through /api/mobile/audit (see mobile-route.ts). The rules live in contracts/metro2.ts.
  */
 import { and, asc, eq } from "drizzle-orm";
@@ -42,6 +42,7 @@ export const TradelineSchema = z.object({
   excerpt: optText(4000),
   reportDate: optDate,
   reportNumber: optText(60),
+  furnisherAddress: optText(500),
 });
 
 export const IdentitySchema = z.object({
@@ -68,7 +69,7 @@ export async function loadAudit(userId: number) {
   }) as unknown as Tradeline[];
   const identities = ids.map(({ bureau, names, ssnLast4, dob, addresses }) => ({ bureau, names, ssnLast4, dob, addresses })) as Identity[];
   const me = identities.find((i) => i.bureau === "consumer");
-  const consumer = { name: me?.names?.split(/[\n;]/)[0]?.trim() || null, address: me?.addresses?.split(/\n|;/)[0]?.trim() || null, ssnLast4: me?.ssnLast4 ?? null };
+  const consumer = { name: me?.names?.split(/[\n;]/)[0]?.trim() || null, address: me?.addresses?.split(/\n|;/)[0]?.trim() || null, dob: me?.dob ?? null };
   const result = audit(tradelines, identities, consumer, today());
   return { tradelines, identities, ...result, defectTable: defectTable(result.findings) };
 }

@@ -1,7 +1,9 @@
 /**
- * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.1 (replaces v1.0), which incorporates Master
+ * metro2.ts — Metro 2 credit-report audit: workspace SOP-FCRA-001 v2.2 (replaces v1.0), which incorporates Master
  * Prompt v2.0 (§ 1681s-2(a)(5) DOFD / anti-re-aging audit) as its Section 5A and the collection-account DOFD rule
- * and Special Note to Collection Companies as its Section 5B. Pure; shared by server and browser;
+ * and Special Note to Collection Companies as its Section 5B. Section 5C: bureau identifiers (Experian Report ID #,
+ * Equifax Confirmation #, TransUnion File #) on every letter; finalized letters carry no SSN, no disclosure footer
+ * and no bracketed instructions; the furnisher address is the one printed on the report. Pure; shared by server and browser;
  * unit-tested. The SOP text is in the workspace library (content/workspace/workspace.json, section 16).
  *
  * Not carried over from the SOP (the statute's text does not support them): the "recurring-furnishing" theory
@@ -72,7 +74,10 @@ export type Tradeline = {
   /** Quoted report language for this tradeline (Golden Rule). */
   excerpt?: string | null;
   reportDate?: string | null;
+  /** SOP § 5C.1 bureau identifier: Experian Report ID #, Equifax Confirmation #, TransUnion File #. */
   reportNumber?: string | null;
+  /** SOP § 5C.4.4 the furnisher's address exactly as printed in the tradeline's Contact Info block. */
+  furnisherAddress?: string | null;
 };
 
 /** Identifier block: the client's true identifiers (bureau "consumer") or what a bureau reports. */
@@ -414,7 +419,7 @@ export function dofdRowText(r: DofdRow) {
 /** Pass 0.4 DOFD schedule as plain text (the re-aging exhibit). */
 export function dofdScheduleText(rows: DofdRow[]): string {
   const body = rows.flatMap((r, i) => [`${i + 1}. ${dofdRowText(r)}`, ...r.reasons.map((x) => `   - ${x.text}`)]);
-  return ["DOFD SCHEDULE — 15 U.S.C. § 1681s-2(a)(5) date of first delinquency / anti-re-aging (Pass 0)", "The DOFD is the month the customer was first late, the commencement of the delinquency that immediately preceded the collection placement or charge-off.", "", DOFD_HEADER, "", ...(body.length ? body : ["(no negative items)"]), "", OUTPUT_FOOTER].join("\n");
+  return ["DOFD SCHEDULE — 15 U.S.C. § 1681s-2(a)(5) date of first delinquency / anti-re-aging (Pass 0)", "The DOFD is the month the customer was first late, the commencement of the delinquency that immediately preceded the collection placement or charge-off.", "", DOFD_HEADER, "", ...(body.length ? body : ["(no negative items)"])].join("\n");
 }
 
 // ── Phase 3: 12-flag matrix ────────────────────────────────────────────
@@ -538,13 +543,27 @@ const A7_QUOTE = "“The notice required under subparagraph (A) shall be provide
 
 export const OUTPUT_FOOTER = "Educational litigation-support system. Not legal advice. Confirm all local rules and current statutes before filing. Reputation Tenability is not a law firm.";
 
-export type Consumer = { name?: string | null; address?: string | null; ssnLast4?: string | null };
+/** SOP § 5C.4.3: letters identify the consumer by name, mailing address, date of birth and bureau identifiers, never the SSN. */
+export type Consumer = { name?: string | null; address?: string | null; dob?: string | null };
+
+/** SOP § 5C.1: what each bureau calls its report identifier. */
+export const BUREAU_ID_LABEL: Record<Bureau, string> = { experian: "Experian Report ID #", equifax: "Equifax Confirmation #", transunion: "TransUnion File #" };
+export const ID_REQUIRES_PROOF = "[REQUIRES PROOF — pull the report header page]";
+const FURNISHER_ADDRESS_PROOF = "[REQUIRES PROOF — copy the furnisher address from the report's Contact Info block]";
+
+/** The bureau identifier for each bureau, taken from the first tradeline that carries it. */
+export function bureauIds(lines: Tradeline[]): Record<Bureau, string | null> {
+  const out = { experian: null, equifax: null, transunion: null } as Record<Bureau, string | null>;
+  for (const t of lines) if (!out[t.bureau] && t.reportNumber?.trim()) out[t.bureau] = t.reportNumber.trim();
+  return out;
+}
+const idText = (ids: Record<Bureau, string | null>, b: Bureau) => ids[b] ?? ID_REQUIRES_PROOF;
 
 const header = (c: Consumer, date: string) => [
-  c.name || "[YOUR FULL LEGAL NAME]", c.address || "[YOUR MAILING ADDRESS]", c.ssnLast4 ? `SSN: XXX-XX-${c.ssnLast4}` : "SSN: XXX-XX-[LAST 4]", "", date, "",
+  c.name || "[YOUR FULL LEGAL NAME]", c.address || "[YOUR MAILING ADDRESS]", ...(c.dob ? [`Date of birth: ${c.dob}`] : []), "", date, "",
 ];
 
-const serviceLine = "Served via U.S. Mail, Certified No. [CERTIFIED NUMBER — log it in Proof of Service], Return Receipt Requested — [DATE MAILED]";
+const serviceLine = "Sent by USPS Certified Mail, Return Receipt Requested.";
 
 export type Letter = { kind: "notice_demand" | "bureau_dispute"; to: string; title: string; text: string; tradelineIds: number[] };
 
@@ -554,7 +573,7 @@ export const SPECIAL_NOTE = [
   "To every debt buyer and collection agency furnishing a collection tradeline: the Date of First Delinquency you report must be — and can only be — the date the underlying account FIRST went delinquent with the original creditor (the first-late month/year that immediately preceded the placement for collection or charge-off), as required by 15 U.S.C. § 1681s-2(a)(5)(A) and the continuity rule of § 1681s-2(a)(5)(B)(i)-(iii). This letter serves as your formal NOTICE OF RE-AGING OF ACCOUNT: if the DOFD you report does not predate your collection account’s Date Opened, or is later than the original creditor’s DOFD, or has moved forward across reporting periods, you are re-aging the account in violation of § 1681s-2(a)(5) and unlawfully extending the FCRA § 605(c) reporting period. You are hereby directed to (1) correct the Date of First Delinquency to the date the account first went delinquent, or (2) delete the tradeline under Metro 2 Account Status DA, and to notify all consumer reporting agencies under § 1681s-2(b)(1)(E)-(F). Verification of a re-aged DOFD is a per se failure of your reasonable investigation duty under § 1681s-2(b) and a false certification under § 1681i(a)(7).",
   "END OF SPECIAL NOTE",
 ];
-/** Staff review note printed after the Special Note; delete it before mailing. */
+/** Staff review note shown on the audit page, never in a mailed letter (SOP § 5C.4.2). */
 export const SPECIAL_NOTE_CITE_CHECK = "[CITE-CHECK before mailing: § 1681i(a)(7) sets the consumer reporting agency's duty to describe its reinvestigation procedure; confirm it supports the “false certification” sentence against a furnisher. Delete this line before mailing.]";
 
 const A5_QUOTE = "“A person who furnishes information to a consumer reporting agency regarding a delinquent account being placed for collection, charged to profit or loss, or subjected to any similar action shall, not later than 90 days after furnishing the information, notify the agency of the date of delinquency on the account, which shall be the month and year of the commencement of the delinquency on the account that immediately preceded the action.”";
@@ -582,6 +601,7 @@ function dofdBlock(rows: DofdRow[]): string[] {
 export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string): Letter[] {
   const letters: Letter[] = [];
   const schedule = dofdSchedule(lines);
+  const ids5c = bureauIds(lines);
   for (const g of groups(lines).filter((g) => g.some(isNegative))) {
     const t = g[0];
     const ids = g.map((x) => x.id);
@@ -589,14 +609,17 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
     const mine = findings.filter((f) => f.tradelineIds.some((id) => ids.includes(id)));
     const defects = mine.length
       ? mine.map((f, i) => `${i + 1}. ${f.title} (${f.fields}): ${f.defect}. Authority: ${f.cite}.`)
-      : ["[No field defect found yet. Each deletion demand must anchor to at least one specific field defect; complete the audit before mailing.]"];
-    const where = g.map((x) => `${BUREAU_LABEL[x.bureau]} (balance ${money(x.currentBalance)}${x.reportNumber ? `, report ${x.reportNumber}` : ""})`).join("; ");
+      : ["I dispute the accuracy and completeness of every field of this tradeline as reported above."];
+    const where = g.map((x) => `${BUREAU_LABEL[x.bureau]} (${BUREAU_ID_LABEL[x.bureau].replace(/^\S+ /, "")} ${idText(ids5c, x.bureau)})`).join("; ");
+    const balances = g.map((x) => `${BUREAU_LABEL[x.bureau]} ${money(x.currentBalance)}`).join("; ");
+    const address = g.find((x) => x.furnisherAddress?.trim())?.furnisherAddress?.trim() ?? FURNISHER_ADDRESS_PROOF;
     const quoted = g.map((x) => x.excerpt ? `${BUREAU_LABEL[x.bureau]}: "${x.excerpt}"` : `${BUREAU_LABEL[x.bureau]}: [REQUIRES PROOF — paste the report's exact wording]`);
     const text = [
       ...header(consumer, date),
-      t.furnisher, "[FURNISHER DISPUTE ADDRESS — from the report]", "",
+      t.furnisher, address, "",
       `Re: Account ending ${rootOf(t) || "[XXXX]"} — Direct dispute (15 U.S.C. § 1681s-2(a)(8); 12 C.F.R. § 1022.43) and records demand${collection ? "" : ", including the § 1681s-2(a)(7) notice"}`,
-      `Reported to: ${where}`, "",
+      `Account: ending ${rootOf(t) || "[XXXX]"}; reported balance: ${balances}`,
+      `Reported to: ${where}.`, "",
       collection ? "BLOCK 1 — ORIGINAL CREDITOR AND DOFD" : "BLOCK 1 — NOTICE OF NEGATIVE INFORMATION (§ 1681s-2(a)(7))",
       ...(collection ? [] : [`15 U.S.C. § 1681s-2(a)(7)(B)(i): ${A7_QUOTE}`]),
       collection
@@ -607,11 +630,11 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
       "BLOCK 3 — METRO 2 FIELD DEFECTS (each an independent ground for deletion)",
       "As reported:", ...quoted.map((x) => `   ${x}`), ...defects, "",
       ...dofdBlock(schedule.filter((r) => ids.includes(r.tradelineId))), "",
-      ...(collection ? [...SPECIAL_NOTE, SPECIAL_NOTE_CITE_CHECK, ""] : []),
+      ...(collection ? [...SPECIAL_NOTE, ""] : []),
       "BLOCK 4 — DEMAND AND RESERVATION",
       "Delete this tradeline (Metro 2 Status DA / ECOA Z) or correct every field listed above; notify every consumer reporting agency you furnished it to (§ 1681s-2(b)(1)(D)–(E)); and respond in writing within 30 days. I reserve all rights, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and may submit this matter to the CFPB.", "",
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
-      serviceLine, "", OUTPUT_FOOTER,
+      serviceLine,
     ].join("\n");
     letters.push({ kind: "notice_demand", to: t.furnisher, title: `${t.furnisher} …${rootOf(t)} — furnisher dispute and records demand`, text, tradelineIds: ids });
   }
@@ -635,22 +658,24 @@ function bureauDofdExhibit(rows: DofdRow[]): string[] {
 export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string): Letter[] {
   const letters: Letter[] = [];
   const schedule = dofdSchedule(lines);
+  const ids5c = bureauIds(lines);
   for (const bureau of BUREAUS) {
     const mine = lines.filter((t) => t.bureau === bureau && isNegative(t));
     const idFindings = findings.filter((f) => f.flag === 12 && f.bureaus.includes(bureau));
     if (!mine.length && !idFindings.length) continue;
-    const report = mine.find((t) => t.reportNumber || t.reportDate);
+    const reportDate = mine.find((t) => t.reportDate)?.reportDate;
     const items = mine.map((t, i) => {
       const fs = findings.filter((f) => f.tradelineIds.includes(t.id));
-      const reasons = fs.length ? fs.map((f) => `   - ${f.fields}: ${f.defect} (${f.cite})`) : ["   - [No field defect found yet; complete the audit for this tradeline before mailing.]"];
+      const reasons = fs.length ? fs.map((f) => `   - ${f.fields}: ${f.defect} (${f.cite})`) : ["   - I dispute the accuracy and completeness of this item as reported."];
       return [`${i + 1}. ${t.furnisher}, account ending ${rootOf(t) || "[XXXX]"}, balance ${money(t.currentBalance)}`,
         `   As reported: ${t.excerpt ? `"${t.excerpt}"` : "[REQUIRES PROOF — paste the report's exact wording]"}`,
         ...reasons, ...dofdLine(schedule.find((r) => r.tradelineId === t.id)), "   Requested action: DELETE, or produce the records used to verify every field listed."].join("\n");
     });
     const text = [
       ...header(consumer, date),
-      BUREAU_ADDRESS[bureau], "[Confirm the current dispute address on the bureau's website before mailing.]", "",
-      `Re: Dispute under 15 U.S.C. § 1681i(a)${report ? ` — report ${report.reportNumber ?? ""}${report.reportDate ? ` dated ${report.reportDate}` : ""}` : ""}`, "",
+      BUREAU_ADDRESS[bureau], "",
+      `${BUREAU_ID_LABEL[bureau]}: ${idText(ids5c, bureau)}`,
+      `Re: Dispute under 15 U.S.C. § 1681i(a)${reportDate ? ` — report dated ${reportDate}` : ""}`, "",
       "I dispute the following items as inaccurate or incomplete. Each is identified by the exact report language, the specific Metro 2 field defect, and the authority it violates.", "",
       ...(items.length ? items : ["(No tradeline disputes in this letter.)"]), "",
       "Method of verification (§ 1681i(a)(7)): if any furnisher certifies these items as verified, disclose the method of verification, including whether the furnisher provided the notice required by § 1681s-2(a)(7).", "",
@@ -658,8 +683,8 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
       ...bureauDofdExhibit(schedule.filter((r) => mine.some((t) => t.id === r.tradelineId))),
       ...(idFindings.length ? ["Personal identifiers: your file contains " + idFindings.map((f) => f.defect).join("; ") + ". Correct my identifiers and re-associate every tradeline to the correct consumer.", ""] : []),
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
-      "Enclosures: copy of photo ID, proof of address, marked-up report pages [list]", "",
-      serviceLine, "", OUTPUT_FOOTER,
+      "Enclosures: copy of photo ID, proof of address, marked-up report pages", "",
+      serviceLine,
     ].join("\n");
     letters.push({ kind: "bureau_dispute", to: BUREAU_LABEL[bureau], title: `${BUREAU_LABEL[bureau]} dispute (${mine.length} item${mine.length === 1 ? "" : "s"})`, text, tradelineIds: mine.map((t) => t.id) });
   }

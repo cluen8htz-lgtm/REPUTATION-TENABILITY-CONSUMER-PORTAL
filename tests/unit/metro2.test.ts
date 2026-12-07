@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { bureauIds, ID_REQUIRES_PROOF,
   audit, bureauLetters, defectTable, dofdSchedule, dofdScheduleText, escalation, fieldVerdicts, isNegative, monthIndex, noticeDemandLetters, parsePaymentHistory,
   qualityChecks, runFlags, statusCode, type Identity, type Tradeline,
 } from "../../contracts/metro2";
@@ -118,10 +118,34 @@ describe("12-flag matrix (Phase 3)", () => {
   });
 });
 
+describe("SOP § 5C: bureau identifiers and finalized letters", () => {
+  const exp = base({ id: 1, bureau: "experian", furnisher: "Example Bank", accountRoot: "XXXX1111", accountStatus: "Charge-off", currentBalance: 500, reportNumber: "1111-2222-33", furnisherAddress: "PO Box 1\nExample City, ST 00000" });
+  const efx = base({ id: 2, bureau: "equifax", furnisher: "Example Bank", accountRoot: "XXXX1111", accountStatus: "Charge-off", currentBalance: 450, reportNumber: "9999999999" });
+  const tu = base({ id: 3, bureau: "transunion", furnisher: "Other Co", accountRoot: "2222", accountStatus: "Current" });
+  const lines = [exp, efx, tu];
+  it("collects one bureau identifier per bureau", () => {
+    expect(bureauIds(lines)).toEqual({ experian: "1111-2222-33", equifax: "9999999999", transunion: null });
+  });
+  it("furnisher letter: report address, masked root, balances, Reported to line with each bureau ID", () => {
+    const t = noticeDemandLetters(lines, runFlags(lines), { name: "A B" }, "2026-12-07")[0].text;
+    expect(t).toContain("Example Bank\nPO Box 1\nExample City, ST 00000\n");
+    expect(t).toContain("Account: ending 1111; reported balance: Experian $500; Equifax $450");
+    expect(t).toContain("Reported to: Experian (Report ID # 1111-2222-33); Equifax (Confirmation # 9999999999).");
+  });
+  it("bureau letter carries its identifier, or REQUIRES PROOF when the report has none", () => {
+    const tuNeg = { ...tu, accountStatus: "Collection", role: "debt_buyer" as const };
+    const letters = bureauLetters([exp, efx, tuNeg], [], {}, "2026-12-07");
+    expect(letters.find((l) => l.to === "Experian")!.text).toContain("Experian Report ID #: 1111-2222-33");
+    expect(letters.find((l) => l.to === "Equifax")!.text).toContain("Equifax Confirmation #: 9999999999");
+    expect(letters.find((l) => l.to === "TransUnion")!.text).toContain(`TransUnion File #: ${ID_REQUIRES_PROOF}`);
+    for (const l of letters) expect(l.text).not.toMatch(/SSN|Not legal advice|\[Confirm|\[CERTIFIED/);
+  });
+});
+
 describe("letters and checklists (Phases 5–8)", () => {
   const lines = [dadeExp, dadeEfx, lvnv];
   const findings = runFlags(lines);
-  const consumer = { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601", ssnLast4: "2468" };
+  const consumer = { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601", dob: "1980-05-06" };
 
   it("writes one furnisher dispute per furnisher per negative tradeline, with all four blocks", () => {
     const letters = noticeDemandLetters(lines, findings, consumer, "2026-12-05");
@@ -129,11 +153,13 @@ describe("letters and checklists (Phases 5–8)", () => {
     const t = letters[0].text;
     for (const block of ["BLOCK 1", "BLOCK 2", "BLOCK 3", "BLOCK 4"]) expect(t).toContain(block);
     expect(t).toContain("prior to, or no later than 30 days after, furnishing the negative information");
-    expect(t).toContain("SSN: XXX-XX-2468");
+    expect(t).toContain("Jordan Rivers\n1 Main St, Tampa, FL 33601\nDate of birth: 1980-05-06\n");
+    expect(t).not.toMatch(/SSN|XXX-XX/); // SOP § 5C.4.3
     expect(t).toContain('Experian: "30 days past due Mar 2024"');
     expect(t).toContain("Equifax: [REQUIRES PROOF");
-    expect(t).toContain("Certified No. [CERTIFIED NUMBER");
-    expect(t).toContain("Not legal advice");
+    expect(t).toContain("Sent by USPS Certified Mail, Return Receipt Requested.");
+    expect(t).not.toContain("Not legal advice"); // SOP § 5C.4.1
+    expect(t).not.toMatch(/\[(CERTIFIED NUMBER|DATE MAILED|FURNISHER DISPUTE ADDRESS|Confirm the current|No field defect)/); // § 5C.4.2
     expect(t).not.toMatch(/Each monthly Metro 2 transmission/);
     expect(t).toMatch(/§§ 1681n and 1681o for any failure to investigate under § 1681s-2\(b\)/);
     const buyer = letters[1].text; // LVNV is a debt buyer: no (a)(7) demand
@@ -224,7 +250,8 @@ describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.1)", ()
     expect(buyer.text).toContain("Correct the date of first delinquency to the first late month");
     expect(buyer.text).not.toMatch(/Each monthly Metro 2 transmission/);
     expect(buyer.text).toContain("SPECIAL NOTE TO COLLECTION COMPANIES — NOTICE OF RE-AGING OF ACCOUNT");
-    expect(buyer.text).toContain("a false certification under § 1681i(a)(7).\nEND OF SPECIAL NOTE\n[CITE-CHECK");
+    expect(buyer.text).toContain("a false certification under § 1681i(a)(7).\nEND OF SPECIAL NOTE\n");
+    expect(buyer.text).not.toContain("[CITE-CHECK"); // staff note stays on the audit page (§ 5C.4.2)
     expect(dade.text).not.toContain("SPECIAL NOTE"); // original creditor: no collection-company note
     const efx = bureauLetters(lines, findings, {}, "2026-12-05").find((l) => l.to === "Equifax")!;
     expect(efx.text).toContain("EXHIBIT A — DOFD SCHEDULE");

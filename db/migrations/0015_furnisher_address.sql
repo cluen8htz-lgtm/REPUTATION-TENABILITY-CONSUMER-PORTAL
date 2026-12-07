@@ -1,0 +1,1 @@
+ALTER TABLE `m2Tradelines` ADD `furnisherAddress` varchar(500);
