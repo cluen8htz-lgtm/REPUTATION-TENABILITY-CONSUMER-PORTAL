@@ -61,9 +61,28 @@ function PublishVideo() {
   </form>;
 }
 
-export default function LearningPage() {
+/** The staff-published video classes (with the staff-only publish form). */
+function VideoLibrary({ standalone = false }: { standalone?: boolean }) {
   const { user } = useAuth();
   const videosQuery = trpc.portal.listVideos.useQuery();
+  return <>
+    <section className="learning-section video-library">
+      {!standalone && <div className="section-heading"><div><p className="overline">STAFF-PUBLISHED</p><h2>Video classes</h2></div><Play /></div>}
+      {user?.role === "admin" && <PublishVideo />}
+      {videosQuery.isLoading ? <LoadingPanel /> : (videosQuery.data ?? []).length === 0 ? <EmptyState title="Video library being prepared" text={standalone ? "New classes appear here as soon as staff publish them. The step-by-step guides under Learn are available now." : "Staff can publish reviewed class links here. The document-first guides above are available now."} /> : <div className="video-grid">{(videosQuery.data ?? []).map((video) => <article className="video-card" key={video.id}><div className="video-card-top"><span>{video.category}</span><Play /></div><h3>{video.title}</h3><p>{video.description}</p><div className="video-card-bottom"><span><Clock3 />{video.duration || "Self-paced"}</span><a href={video.videoUrl} target="_blank" rel="noopener noreferrer">Watch class<ExternalLink /></a></div></article>)}</div>}
+    </section>
+  </>;
+}
+
+/** Client menu → Video classes: the video library on its own page. */
+export function VideosPage() {
+  return <>
+    <PageTitle eyebrow="VIDEO CLASSES" title="Video classes" description="Short educational classes published by Reputation Tenability staff. General education, not legal advice." />
+    <VideoLibrary standalone />
+  </>;
+}
+
+export default function LearningPage() {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [unavailable, setUnavailable] = useState("");
@@ -104,11 +123,7 @@ export default function LearningPage() {
       <div className="guide-list">{guides.map((guide, index) => <details key={guide.title} className="guide-item" open={index === 0}><summary><span>{String(index + 1).padStart(2, "0")}</span><div><small>{guide.tag}</small><h3>{guide.title}</h3><p>{guide.summary}</p></div><ArrowUpRight /></summary><ol>{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol></details>)}</div>
     </section>
 
-    <section className="learning-section video-library">
-      <div className="section-heading"><div><p className="overline">STAFF-PUBLISHED</p><h2>Video classes</h2></div><Play /></div>
-      {user?.role === "admin" && <PublishVideo />}
-      {videosQuery.isLoading ? <LoadingPanel /> : (videosQuery.data ?? []).length === 0 ? <EmptyState title="Video library being prepared" text="Staff can publish reviewed class links here. The document-first guides above are available now." /> : <div className="video-grid">{(videosQuery.data ?? []).map((video) => <article className="video-card" key={video.id}><div className="video-card-top"><span>{video.category}</span><Play /></div><h3>{video.title}</h3><p>{video.description}</p><div className="video-card-bottom"><span><Clock3 />{video.duration || "Self-paced"}</span><a href={video.videoUrl} target="_blank" rel="noopener noreferrer">Watch class<ExternalLink /></a></div></article>)}</div>}
-    </section>
+    <VideoLibrary />
 
     <section className="research-note"><FileSearch /><div><h2>Have research or court materials?</h2><p>Upload PACER reports, pleadings, orders, or case-law materials to your file cabinet for safekeeping. This release does not automatically extract dockets, conduct legal research, or treat uploaded allegations as established facts.</p></div></section>
   </>;

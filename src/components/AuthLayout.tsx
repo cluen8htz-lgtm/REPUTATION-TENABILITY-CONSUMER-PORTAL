@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
-import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Car, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, TriangleAlert, UserRound, Sparkles, UserPlus, Users, X } from "lucide-react";
+import { BookOpen, FileSearch, Gavel, Scale, Bot, Library, ShieldCheck, FilePen, BriefcaseBusiness, KeyRound, Car, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PhoneCall, TriangleAlert, UserRound, Sparkles, UserPlus, Users, Video, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LOGIN_PATH } from "@/const";
 import { trpc } from "@/providers/trpc";
@@ -16,6 +16,7 @@ const CLIENT_NAV: NavItem[] = [
   { to: "/portal/intake", label: "Client intake", icon: UserRound },
   { to: "/portal/calls", label: "Call log", icon: PhoneCall },
   { to: "/portal/learn", label: "Learn", icon: BookOpen },
+  { to: "/portal/videos", label: "Video classes", icon: Video },
   { to: "/portal/account", label: "Account", icon: KeyRound },
 ];
 
@@ -38,7 +39,8 @@ const OFFICE_NAV: NavItem[] = [
   { to: "/office/calls", label: "Call log", icon: PhoneCall },
   { to: "/office/repossession", label: "Repossession", icon: Car },
   { to: "/office/workspace", label: "Litigation Counsel workspace", icon: Library },
-  { to: "/office/learn", label: "Learn videos", icon: BookOpen },
+  { to: "/office/videos", label: "Video classes", icon: Video },
+  { to: "/office/learn", label: "Learn", icon: BookOpen },
   { to: "/office/account", label: "Account", icon: KeyRound },
 ];
 

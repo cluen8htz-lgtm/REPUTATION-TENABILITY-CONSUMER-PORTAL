@@ -12,7 +12,7 @@ import NewClientPage from "./pages/NewClientPage";
 import CasesPage from "@/pages/CasesPage";
 import DocumentsPage from "@/pages/DocumentsPage";
 import CallsPage from "@/pages/CallsPage";
-import LearningPage from "@/pages/LearningPage";
+import LearningPage, { VideosPage } from "@/pages/LearningPage";
 import WorkspacePage from "@/pages/WorkspacePage";
 import AuditPage from "@/pages/AuditPage";
 import DisputesPage from "@/pages/DisputesPage";
@@ -42,6 +42,7 @@ export default function App() {
       <Route path="intake" element={<IntakePage />} />
       <Route path="calls" element={<CallsPage />} />
       <Route path="learn" element={<LearningPage />} />
+      <Route path="videos" element={<VideosPage />} />
       <Route path="account" element={<AccountPage />} />
       <Route path="scanner" element={<Navigate to="/portal/intake?tab=scan" replace />} />
       {/* Moved to the back office; old links land on the client intake. */}
@@ -68,6 +69,7 @@ export default function App() {
       <Route path="repossession" element={file(<RepoPage />)} />
       <Route path="workspace" element={<WorkspacePage />} />
       <Route path="learn" element={<LearningPage />} />
+      <Route path="videos" element={<VideosPage />} />
       <Route path="account" element={<AccountPage />} />
       <Route path="admin" element={<Navigate to="/office" replace />} />
       <Route path="scanner" element={<Navigate to="/office/intake?tab=scan" replace />} />
