@@ -115,6 +115,16 @@ describe.skipIf(!run)("dispute center (integration)", () => {
     expect((await app.request(`/api/mobile/disputes/rounds/${mine.rounds[0].id}`, { method: "PATCH", headers: auth, body: JSON.stringify({ approved: true }) })).status).toBe(200);
     expect((await app.request(`/api/mobile/disputes/${mine.id}/rounds`, { method: "POST", headers: auth, body: JSON.stringify({ kind: "furnisher_direct" }) })).status).toBe(400);
     expect((await app.request(`/api/mobile/disputes/${mine.id}`, { method: "PUT", headers: auth, body: JSON.stringify({ furnisher: "LVNV Funding LLC", accountLast4: "4796", playbook: "collection", items: [] }) })).status).toBe(200);
+    // "Verified as accurate" without the 30-day (a)(7) notice reaches the app as a § 1681s-2(b) row and in the escalation letter.
+    type AppDispute = { id: number; furnisher: string; suggestions: { key: string; statute: string; basis: string }[]; rounds: { kind: string; letter: string }[] };
+    const dade = ((await (await app.request("/api/mobile/disputes", { headers: auth })).json()) as { disputes: AppDispute[] }).disputes.find((x) => x.furnisher === "Dade County FCU")!;
+    const a7 = dade.suggestions.find((x) => x.key.endsWith("-s2b-a7"))!;
+    expect(a7.statute).toBe("15 U.S.C. § 1681s-2(b)");
+    expect(a7.basis).toMatch(/verified as accurate without producing the § 1681s-2\(a\)\(7\) notice[\s\S]*did not conduct a reasonable investigation/);
+    const esc = await app.request(`/api/mobile/disputes/${dade.id}/rounds`, { method: "POST", headers: auth, body: JSON.stringify({ kind: "escalation" }) });
+    expect(esc.status).toBe(201);
+    const withEsc = ((await esc.json()) as { disputes: AppDispute[] }).disputes.find((x) => x.id === dade.id)!;
+    expect(withEsc.rounds.find((r) => r.kind === "escalation")!.letter).toMatch(/verified as accurate, but you did not produce the notice[\s\S]*not a reasonable investigation under § 1681s-2\(b\)/);
     const del = await app.request(`/api/mobile/disputes/${mine.id}`, { method: "DELETE", headers: auth });
     expect(((await del.json()) as { disputes: unknown[] }).disputes).toHaveLength(1);
   });
