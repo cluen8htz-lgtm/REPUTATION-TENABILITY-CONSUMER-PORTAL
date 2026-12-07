@@ -1,0 +1,114 @@
+/* Client portal pages in the public site's style (scoped to the client shell; the back office is unchanged). */
+.workspace-shell.client { --c-line: #e6dfd2; --c-ink: #141311; --c-text: #2a2824; --c-muted: #6b655b; --c-gold: #b07f38; --c-tint: #f5efe4;
+  --c-grad: linear-gradient(135deg, #141311, #3a2f1c 60%, #b07f38); --c-shadow: 0 10px 30px rgba(58,47,28,.08); }
+.workspace-shell.client .workspace-main { padding-top: 32px; font-size: 16px; color: var(--c-text); background: linear-gradient(180deg, #fbf7f0 0, #fffdf9 420px); }
+
+/* Page header: tinted card, pill label, bold headline */
+.workspace-shell.client .page-title { position: relative; overflow: hidden; align-items: center; margin-bottom: 32px; padding: 34px 36px; border: 1px solid var(--c-line); border-radius: 24px;
+  background: radial-gradient(60% 90% at 0% 0%, rgba(212,165,92,.24), transparent 70%), radial-gradient(50% 90% at 100% 100%, rgba(176,127,56,.16), transparent 70%), linear-gradient(180deg, #f8f2e7, var(--c-tint));
+  box-shadow: var(--c-shadow); }
+.workspace-shell.client .page-title::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .45; background-image: radial-gradient(rgba(176,127,56,.2) 1px, transparent 1px); background-size: 20px 20px; mask-image: linear-gradient(90deg, transparent 40%, #000); }
+.workspace-shell.client .page-title > * { position: relative; z-index: 1; }
+.workspace-shell.client .page-title .overline, .workspace-shell.client .section-heading .overline { text-decoration: none; }
+.workspace-shell.client .page-title .overline { display: inline-block; margin: 0 0 14px; padding: 7px 16px; border: 1px solid rgba(176,127,56,.35); border-radius: 999px; background: #fff;
+  color: var(--c-ink); font-size: 12px; font-weight: 800; letter-spacing: .12em; box-shadow: 0 6px 16px rgba(58,47,28,.07); }
+.workspace-shell.client .page-title h1 { color: var(--c-ink); font-size: clamp(30px, 3.6vw, 46px); font-weight: 900; letter-spacing: -1px; line-height: 1.08; }
+.workspace-shell.client .page-title > div > p:last-child { margin-top: 14px; color: var(--c-muted); font-size: 16px; line-height: 1.65; }
+
+/* Type, fields and buttons at a readable size */
+.workspace-shell.client label { color: var(--c-text); font-size: 14px; font-weight: 700; }
+.workspace-shell.client input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .workspace-shell.client select, .workspace-shell.client textarea {
+  min-height: 48px; padding: 12px 14px; border: 1px solid #d8cfbf; border-radius: 12px; background: #fffdf9; color: var(--c-ink); font-size: 16px; }
+.workspace-shell.client textarea { min-height: 120px; }
+.workspace-shell.client input:focus, .workspace-shell.client select:focus, .workspace-shell.client textarea:focus { border-color: var(--c-gold); background: #fff; box-shadow: 0 0 0 4px rgba(176,127,56,.15); }
+.workspace-shell.client .gold-button, .workspace-shell.client .outline-button { min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 15px; font-weight: 800; }
+.workspace-shell.client .gold-button { border-color: transparent; background: var(--c-grad); color: #fff; box-shadow: 0 10px 22px rgba(58,47,28,.2); }
+.workspace-shell.client .gold-button:hover:not(:disabled) { background: var(--c-grad); filter: brightness(1.08); }
+.workspace-shell.client .gold-button:disabled { opacity: .45; box-shadow: none; }
+.workspace-shell.client .gold-button.danger { background: #b42318; }
+.workspace-shell.client .outline-button { border: 1.5px solid var(--c-ink); background: #fff; color: var(--c-ink); }
+.workspace-shell.client .outline-button:hover:not(:disabled) { border-color: var(--c-gold); color: #805d29; }
+.workspace-shell.client .outline-button.danger { color: #b42318; border-color: #e3b4a8; }
+.workspace-shell.client .muted-copy, .workspace-shell.client .hint { color: var(--c-muted); font-size: 14px; line-height: 1.6; }
+.workspace-shell.client .form-message { margin-top: 0; font-size: 14px; }
+.workspace-shell.client .form-error { font-size: 14px; border-radius: 0 10px 10px 0; }
+
+/* Forms become cards */
+.workspace-shell.client .form-layout { border-top: 0; }
+.workspace-shell.client .form-layout, .workspace-shell.client .inset-form { margin-bottom: 28px; padding: 6px 30px; border: 1px solid var(--c-line); border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); }
+.workspace-shell.client .danger-zone { border-color: #e8c2b6; }
+.workspace-shell.client .form-section { gap: 28px; padding: 28px 0; border-bottom-color: var(--c-line); }
+.workspace-shell.client .form-section:last-of-type { border-bottom: 0; }
+.workspace-shell.client .form-section > div:first-child > span { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-bottom: 12px; border-radius: 12px; background: var(--c-grad); color: #fff; font-size: 15px; font-weight: 900; }
+.workspace-shell.client .form-section h2 { color: var(--c-ink); font-size: 22px; font-weight: 800; }
+.workspace-shell.client .form-actions { padding: 6px 0 24px; }
+
+/* Tabs as pills */
+.workspace-shell.client .module-tabs { gap: 8px; padding: 6px; border: 1px solid var(--c-line); border-radius: 16px; background: #fff; box-shadow: var(--c-shadow); }
+.workspace-shell.client .module-tabs button { padding: 11px 18px; border: 0; border-radius: 11px; color: var(--c-muted); font-size: 15px; font-weight: 700; }
+.workspace-shell.client .module-tabs button.active { background: var(--c-grad); color: #fff; }
+.workspace-shell.client .module-tabs button.active svg { color: #fff; }
+
+/* Notes and panels */
+.workspace-shell.client .privacy-strip { align-items: center; border-left: 4px solid var(--c-gold); border-radius: 0 16px 16px 0; background: var(--c-tint); }
+.workspace-shell.client .privacy-strip p { font-size: 14px; line-height: 1.65; color: var(--c-text); }
+.workspace-shell.client .submit-panel, .workspace-shell.client .upload-panel { padding: 26px 28px; border: 1px solid var(--c-line); border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); }
+.workspace-shell.client .submit-panel h2 { color: var(--c-ink); font-size: 22px; font-weight: 800; }
+.workspace-shell.client .submit-panel li, .workspace-shell.client .submit-panel > p { font-size: 15px; line-height: 1.6; }
+.workspace-shell.client .empty-state { padding: 48px 24px; border: 1px dashed #d8cfbf; border-radius: 20px; background: #fff; }
+.workspace-shell.client .empty-state > svg { width: 52px; height: 52px; padding: 13px; border-radius: 16px; background: var(--c-tint); color: var(--c-gold); stroke-width: 1.8; }
+.workspace-shell.client .empty-state h2 { font-size: 22px; font-weight: 800; }
+.workspace-shell.client .empty-state p { font-size: 15px; line-height: 1.6; }
+.workspace-shell.client .empty-state a { font-size: 15px; color: var(--c-gold); }
+
+/* Dark feature panels: rounded, gold glow, readable type */
+.workspace-shell.client .recorder-panel, .workspace-shell.client .assistant-panel, .workspace-shell.client .call-tip, .workspace-shell.client .research-note {
+  border-radius: 22px; background: radial-gradient(70% 90% at 100% 0%, rgba(176,127,56,.3), transparent 70%), #141311; box-shadow: 0 24px 50px rgba(20,19,17,.22); }
+.workspace-shell.client .recorder-heading, .workspace-shell.client .assistant-heading > div { color: #d4a55c; font-size: 12px; }
+.workspace-shell.client .recorder-panel h2, .workspace-shell.client .assistant-panel h2 { color: #fff; font-weight: 800; letter-spacing: -.5px; }
+.workspace-shell.client .recorder-muted, .workspace-shell.client .assistant-panel > p { color: rgba(245,239,228,.75); font-size: 15px; line-height: 1.65; }
+.workspace-shell.client .recorder-steps > div { border-color: #3a342a; border-radius: 14px; }
+.workspace-shell.client .recorder-steps ol { font-size: 15px; }
+.workspace-shell.client .recorder-fine { font-size: 13px; color: rgba(245,239,228,.6); }
+.workspace-shell.client .assistant-form textarea, .workspace-shell.client .recorder-add input[inputmode] { border-color: #4a4235 !important; background: #1c1a16 !important; color: #f1eadf !important; }
+.workspace-shell.client .prompt-chips button { padding: 9px 14px; border-color: #4a4235; border-radius: 999px; color: #d8cfc0; font-size: 13px; }
+.workspace-shell.client .assistant-response { border-radius: 0 14px 14px 0; }
+.workspace-shell.client .assistant-response > strong { font-size: 12px; }
+.workspace-shell.client .assistant-response p { font-size: 15px; }
+.workspace-shell.client .assistant-response small { font-size: 12px; }
+.workspace-shell.client .call-tip { max-width: none; padding: 26px 28px; }
+.workspace-shell.client .call-tip strong { color: #fff; font-size: 20px; font-weight: 800; }
+.workspace-shell.client .call-tip p, .workspace-shell.client .research-note p { color: rgba(245,239,228,.7); font-size: 14px; line-height: 1.6; }
+
+/* Learn: section headings and guide cards */
+.workspace-shell.client .section-heading .overline { color: var(--c-gold); font-size: 12px; font-weight: 800; letter-spacing: .14em; }
+.workspace-shell.client .section-heading h2 { color: var(--c-ink); font-size: 30px; font-weight: 900; letter-spacing: -.5px; }
+.workspace-shell.client .guide-list { display: grid; gap: 14px; border-top: 0; }
+.workspace-shell.client .guide-item { border: 1px solid var(--c-line); border-radius: 18px; background: #fff; box-shadow: var(--c-shadow); transition: border-color .2s; }
+.workspace-shell.client .guide-item[open] { border-color: rgba(176,127,56,.5); }
+.workspace-shell.client .guide-item summary { padding: 22px 24px; }
+.workspace-shell.client .guide-item summary > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--c-grad); color: #fff; font-size: 16px; font-weight: 900; }
+.workspace-shell.client .guide-item summary small { color: var(--c-gold); font-size: 11px; }
+.workspace-shell.client .guide-item summary h3 { color: var(--c-ink); font-size: 20px; font-weight: 800; }
+.workspace-shell.client .guide-item summary p { font-size: 14.5px; }
+.workspace-shell.client .guide-item ol { margin: 0 24px 22px 88px; border-radius: 14px; background: var(--c-tint); }
+.workspace-shell.client .guide-item li { font-size: 15px; line-height: 1.6; }
+
+/* Calls and lawsuit cards */
+.workspace-shell.client .call-record { border-radius: 18px; }
+.workspace-shell.client .lawsuit-case { padding: 28px; border: 1px solid var(--c-line); border-radius: 22px; box-shadow: var(--c-shadow); }
+.workspace-shell.client .lawsuit-case h2 { color: var(--c-ink); font-size: 26px; font-weight: 900; letter-spacing: -.4px; }
+.workspace-shell.client .lawsuit-case .eyebrow { color: var(--c-gold); font-weight: 800; }
+.workspace-shell.client .breakdown-video canvas { border-radius: 20px; box-shadow: 0 30px 60px rgba(20,19,17,.28); }
+
+@media (max-width: 760px) {
+  .workspace-shell.client .workspace-main { padding-top: 20px; }
+  .workspace-shell.client .page-title { padding: 26px 20px; border-radius: 20px; flex-direction: column; align-items: flex-start; }
+  .workspace-shell.client .form-layout, .workspace-shell.client .inset-form { padding: 4px 18px; }
+  .workspace-shell.client .form-section { gap: 16px; }
+  .workspace-shell.client .guide-item summary { grid-template-columns: 44px 1fr 20px; gap: 14px; padding: 18px; }
+  .workspace-shell.client .guide-item ol { margin: 0 14px 18px; }
+  .workspace-shell.client .module-tabs { gap: 4px; padding: 5px; }
+  .workspace-shell.client .module-tabs button { flex: 1 1 0; justify-content: center; padding: 9px 6px; font-size: 13.5px; line-height: 1.2; text-align: center; white-space: normal; }
+  .workspace-shell.client .module-tabs button svg { display: none; }
+}
