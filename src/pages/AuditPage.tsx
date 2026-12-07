@@ -8,7 +8,7 @@ import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle } from "@/components/PortalComponents";
 import { Notice, Tabs } from "@/components/ModuleKit";
 import { todayIso } from "@/lib/files";
-import { BUREAUS, BUREAU_LABEL, FLAG_TITLES, ROLES, ROLE_LABEL, escalation, type Bureau, type Role, type Tradeline } from "@contracts/metro2";
+import { BUREAUS, BUREAU_LABEL, FLAG_TITLES, ROLES, ROLE_LABEL, SPECIAL_NOTE, SPECIAL_NOTE_CITE_CHECK, escalation, type Bureau, type Role, type Tradeline } from "@contracts/metro2";
 
 type Tab = "tradelines" | "dofd" | "findings" | "verdicts" | "letters" | "identifiers" | "checklist";
 type NoticeState = { tone: "info" | "success" | "warn"; text: string } | null;
@@ -19,7 +19,8 @@ const TEXT_FIELDS: { key: keyof Tradeline; label: string; hint?: string; wide?: 
   { key: "ecoa", label: "F37 ECOA / responsibility", hint: "1 Individual, 3 Authorized user…" },
   { key: "ccc", label: "F20 Compliance code", hint: "XB, XH…" },
   { key: "specialComment", label: "F19 Special comment / narrative" },
-  { key: "reportNumber", label: "Report number" },
+  { key: "reportNumber", label: "Bureau ID (Experian Report ID / Equifax Confirmation # / TU File #)" },
+  { key: "furnisherAddress", label: "Furnisher address (Contact Info, as printed)", wide: true },
 ];
 const DATE_FIELDS: { key: keyof Tradeline; label: string }[] = [
   { key: "reportDate", label: "Report date" },
@@ -98,7 +99,7 @@ export default function AuditPage() {
   const set = (k: string) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return <>
-    <PageTitle eyebrow="METRO 2 AUDIT · SOP-FCRA-001 v2.1" title="Credit report audit" description="Transcribe each tradeline from each bureau's report. The audit first checks every negative account's date of first delinquency against the month the payment grid first shows a late payment (re-aging, § 1681s-2(a)(5)), then runs the cross-bureau flag matrix and the field-by-field rubric, quotes what you entered, and drafts a direct dispute and records demand per furnisher (with the § 1681s-2(a)(7) notice request for original creditors) and one dispute letter per bureau for your review." />
+    <PageTitle eyebrow="METRO 2 AUDIT · SOP-FCRA-001 v2.2" title="Credit report audit" description="Transcribe each tradeline from each bureau's report. The audit first checks every negative account's date of first delinquency against the month the payment grid first shows a late payment (re-aging, § 1681s-2(a)(5)), then runs the cross-bureau flag matrix and the field-by-field rubric, quotes what you entered, and drafts a direct dispute and records demand per furnisher (with the § 1681s-2(a)(7) notice request for original creditors) and one dispute letter per bureau for your review." />
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
     <Tabs<Tab> value={tab} onChange={setTab} tabs={[
@@ -199,10 +200,15 @@ export default function AuditPage() {
         <label>Date mailed<input type="date" value={mailed} onChange={(e) => setMailed(e.target.value)} /></label>
         <ul className="audit-escalation">{escalation(mailed || todayIso()).map((s) => <li key={s.day}><strong>Day {s.day} · {s.date}</strong> {s.action}</li>)}</ul>
       </section>
+      <section className="inset-form">
+        <h2>Staff check before mailing (not printed in the letters)</h2>
+        <p className="muted-copy">Under SOP-FCRA-001 § 5C the letters carry no SSN, no disclaimer footer and no bracketed instructions. A remaining [REQUIRES PROOF …] marker means the report did not give that value (bureau ID or furnisher address): add it to the tradeline before mailing.</p>
+        {a.letters.some((l) => l.text.includes(SPECIAL_NOTE[0])) && <p className="muted-copy">{SPECIAL_NOTE_CITE_CHECK}</p>}
+      </section>
       {a.letters.length === 0 ? <EmptyState title="No letters yet" text="Letters are drafted for every negative tradeline you add." /> :
         a.letters.map((l) => <section key={l.title} className="inset-form evidence-list">
           <h2>{l.title}</h2>
-          <p className="muted-copy">{l.kind === "notice_demand" ? "One per furnisher per negative tradeline (Blocks 1–4)." : "One per bureau."} Fill every [BRACKET] and have it reviewed before mailing.</p>
+          <p className="muted-copy">{l.kind === "notice_demand" ? "One per furnisher per negative tradeline (Blocks 1–4)." : "One per bureau."} Have it reviewed before mailing.</p>
           <pre className="evidence-pre">{l.text}</pre>
           <div className="form-actions">
             <button type="button" className="outline-button" onClick={() => copy(l.text, "Letter")}><ClipboardCopy />Copy</button>
