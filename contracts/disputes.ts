@@ -153,6 +153,8 @@ export function suggestions(d: Dispute, rounds: Round[], today: string): Suggest
       const silent = r.result === "no_response" || isOverdue(r, today);
       if (r.result === "verified" && !r.noticesProduced && d.playbook !== "collection")
         out.push({ key: `${k}-a7`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(a)(7)", basis: `${acct}: verified the negative information without producing the notice required before or within 30 days of furnishing it.` });
+      if (r.result === "verified" && !r.noticesProduced && d.playbook !== "collection")
+        out.push({ key: `${k}-s2b-a7`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(b)", basis: `${acct}: verified as accurate without producing the § 1681s-2(a)(7) notice it had to give within 30 days of first furnishing the negative information, so it did not conduct a reasonable investigation ${A7_CITE_CHECK}.` });
       if (r.result === "verified" && !r.docsProduced)
         out.push({ key: `${k}-s2b`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(b)", basis: `${acct}: "verified" without documenting any investigation or producing the records demanded.` });
       if (silent)
@@ -236,6 +238,15 @@ export function furnisherLetter(d: Dispute, r: Round, rounds: Round[], c: Consum
   ].join("\n");
 }
 
+/** Staff must confirm the authority before mailing; the bracket keeps the letter from going out as final. */
+export const A7_CITE_CHECK = "[CITE-CHECK: confirm authority that a missing § 1681s-2(a)(7) notice shows a § 1681s-2(b) investigation was not reasonable]";
+
+/** A furnisher "verified as accurate" but never produced the (a)(7) notice: the verification was not a reasonable investigation. */
+export const missingNoticeParagraph = (d: Dispute, rounds: Round[]) =>
+  d.playbook !== "collection" && rounds.some((x) => x.mailedDate && x.result === "verified" && !x.noticesProduced)
+    ? [`You reported this account as verified as accurate, but you did not produce the notice of negative information that 15 U.S.C. § 1681s-2(a)(7) required you to give before, or no later than 30 days after, you first furnished negative information on it. A verification that cannot show that notice was given is not a reasonable investigation under § 1681s-2(b). ${A7_CITE_CHECK}`, ""]
+    : [];
+
 export function escalationLetter(d: Dispute, r: Round, rounds: Round[], c: Consumer, exhibits: string[], date: string): string {
   const prior = rounds.filter((x) => x.kind !== "bureau" && x.id !== r.id && x.mailedDate);
   const lines = prior.map((x) => `  ${ROUND_LABEL[x.kind]} mailed ${x.mailedDate}${x.deliveredDate ? `, delivered ${x.deliveredDate}` : ""}: ${RESULT_LABEL[x.result]}${x.result === "verified" && !x.noticesProduced ? " without the § 1681s-2(a)(7) notices" : ""}${x.result === "verified" && !x.docsProduced ? " and without the records demanded" : ""}.`);
@@ -245,6 +256,7 @@ export function escalationLetter(d: Dispute, r: Round, rounds: Round[], c: Consu
     `Re: Account ending ${d.accountLast4}: failure to investigate (15 U.S.C. § 1681s-2(b); 12 C.F.R. § 1022.43)`, "",
     "Your responses to my disputes:", ...(lines.length ? lines : ["  [PRIOR DISPUTES AND RESULTS]"]), "",
     "Section 1681s-2(b) requires a reasonable investigation when a consumer reporting agency forwards a dispute. A \"verified\" result, or no answer at all, with no record of what was reviewed, does not show one.", "",
+    ...missingNoticeParagraph(d, prior),
     "The inaccurate fields remain:", ...itemLines(d), "",
     "Within 30 days, correct or delete the account at every consumer reporting agency, or produce the notices and records already demanded:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
