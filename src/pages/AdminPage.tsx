@@ -78,7 +78,7 @@ export default function AdminPage() {
   }
 
   return <>
-    <PageTitle eyebrow="BACK OFFICE · AUTHORIZED STAFF ONLY" title="Clients" description="Open a client's file to work on their overview, intake, cases, documents, billing errors, credit report audit and disputes. Review uploads and write factual client-facing summaries. Video classes are published from the client portal's Learning center. Review does not establish legal conclusions or guarantee an outcome." />
+    <PageTitle eyebrow="BACK OFFICE · AUTHORIZED STAFF ONLY" title="Clients" description="Open a client's file to work on their overview, intake, cases, documents, billing errors, credit report audit and disputes. Review uploads and write factual client-facing summaries. Video classes are published from Video classes in the menu. Review does not establish legal conclusions or guarantee an outcome." />
 
     <section className="admin-metrics" aria-label="Staff overview"><div><span>PENDING REVIEW</span><strong>{pendingCount}</strong></div><div><span>CLIENT ACCOUNTS</span><strong>{data.clients.length}</strong></div><div><span>CASE RECORDS</span><strong>{data.cases.length}</strong></div></section>
     {message && <p className="form-message" role="status">{message}</p>}
