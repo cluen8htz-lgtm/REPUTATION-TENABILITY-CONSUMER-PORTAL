@@ -31,7 +31,7 @@ export function PublicHeader() {
           <img src="/rt-badge-gold.webp" alt="Reputation Tenability" width="720" height="448" />
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
-          <Link to="/#services">Services</Link>
+          <Link to="/services">Services</Link>
           <Link to="/about">About us</Link>
           <Link to="/team">Our team</Link>
           <Link to="/#education">Education</Link>

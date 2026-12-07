@@ -29,6 +29,8 @@ import AgentPage from "@/pages/AgentPage";
 import LawsuitPage from "@/pages/LawsuitPage";
 import AboutPage from "@/pages/AboutPage";
 import TeamPage from "@/pages/TeamPage";
+import ServicesPage from "@/pages/ServicesPage";
+import ServicePage from "@/pages/ServicePage";
 
 const file = (page: ReactNode) => <RequireClient>{page}</RequireClient>;
 
@@ -45,6 +47,8 @@ export default function App() {
     <Route path="/" element={<Home />} />
     <Route path="/about" element={<AboutPage />} />
     <Route path="/team" element={<TeamPage />} />
+    <Route path="/services" element={<ServicesPage />} />
+    <Route path="/services/:slug" element={<ServicePage />} />
     <Route path="/login" element={<Login />} />
     <Route path="/signup" element={<Signup />} />
     <Route path="/submitted" element={<SubmittedPage />} />

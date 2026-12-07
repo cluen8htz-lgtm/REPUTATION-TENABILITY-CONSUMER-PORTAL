@@ -8,11 +8,11 @@ export const SITE_MENU: Array<{ title: string; items: SiteMenuItem[] }> = [
   {
     title: "Services",
     items: [
-      { label: "Credit report audit", to: "/#services", icon: FileSearch },
-      { label: "Debt-collection lawsuits", to: "/#services", icon: Landmark },
-      { label: "Billing errors", to: "/#services", icon: Receipt },
-      { label: "Disputes", to: "/#services", icon: Gavel },
-      { label: "Repossession", to: "/#services", icon: Car },
+      { label: "Credit report audit", to: "/services/credit-report-audit", icon: FileSearch },
+      { label: "Debt-collection lawsuits", to: "/services/debt-collection-lawsuits", icon: Landmark },
+      { label: "Billing errors", to: "/services/billing-errors", icon: Receipt },
+      { label: "Disputes", to: "/services/disputes", icon: Gavel },
+      { label: "Repossession", to: "/services/repossession", icon: Car },
     ],
   },
   {
@@ -20,7 +20,7 @@ export const SITE_MENU: Array<{ title: string; items: SiteMenuItem[] }> = [
     items: [
       { label: "About us", to: "/about", icon: Info },
       { label: "Our team", to: "/team", icon: Users },
-      { label: "Service areas", to: "/#areas", icon: MapPin },
+      { label: "Service areas", to: "/about#areas", icon: MapPin },
     ],
   },
   {
