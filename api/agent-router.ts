@@ -208,18 +208,31 @@ export function readNextDocument(userId: number, reader: Reader = defaultReader)
   return oneAtATime(userId, () => readNext(userId, reader));
 }
 
+/** Why the last background read for a client stopped (e.g. the AI account is out of credit), shown on the audit page. */
+const backgroundStops = new Map<number, string>();
+export const backgroundStop = (userId: number) => backgroundStops.get(userId) ?? null;
+
 /** After a client submits: reads their unread documents in the background (at most `limit`). */
+const backgroundRunning = new Set<number>();
 export async function readAllInBackground(userId: number, reader: Reader = defaultReader, limit = 25) {
+  if (backgroundRunning.has(userId)) return; // one background read per client; a second tap adds nothing
+  backgroundRunning.add(userId);
   try {
     for (let i = 0; i < limit; i++) {
       const r = await readNextDocument(userId, reader);
       if (!r.read || r.remaining === 0) break;
     }
+    backgroundStops.delete(userId);
     log.info("agent: submitted file read", { userId });
   } catch (error) {
-    log.warn("agent: background read stopped", { userId, error: error instanceof Error ? error.message : String(error) });
+    const message = error instanceof Error ? error.message : String(error);
+    backgroundStops.set(userId, message);
+    log.warn("agent: background read stopped", { userId, error: message });
+  } finally {
+    backgroundRunning.delete(userId);
   }
 }
+export const backgroundReading = (userId: number) => backgroundRunning.has(userId);
 
 /** What a client still has to fill in before they can submit. */
 export function missingContact(p: Partial<typeof clientProfiles.$inferSelect> | undefined) {
@@ -483,6 +496,9 @@ export const agentRouter = createRouter({
    * Reads every credit report on file again with the current rules (bureau IDs, furnisher addresses, SOP § 5C),
    * in the background. Saved tradelines are updated in place; nothing already saved is deleted.
    */
+  /** Whether a background read is running for this client, and why the last one stopped. */
+  backgroundStatus: officeQuery.query(({ ctx }) => ({ running: backgroundReading(ctx.user.id), stop: backgroundStop(ctx.user.id) })),
+
   rereadCreditReports: officeQuery.mutation(async ({ ctx }) => {
     if (!aiConfigured()) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The AI agent is not set up on this server: add ANTHROPIC_API_KEY to the portal's Railway variables." });
     const db = getDb();
@@ -490,8 +506,10 @@ export const agentRouter = createRouter({
       .where(and(eq(agentProposals.userId, ctx.user.id), isNotNull(agentProposals.documentId), inArray(agentProposals.kind, ["tradeline", "identity"])));
     const ids = [...new Set(rows.map((r) => r.id).filter((id): id is number => id !== null))];
     if (!ids.length) return { reports: 0 };
+    if (backgroundReading(ctx.user.id)) return { reports: ids.length, alreadyRunning: true };
     await db.delete(agentProposals).where(and(eq(agentProposals.userId, ctx.user.id), inArray(agentProposals.documentId, ids), inArray(agentProposals.status, ["proposed", "info"])));
     for (const id of ids) forcedReads.add(id);
+    backgroundStops.delete(ctx.user.id);
     void readAllInBackground(ctx.user.id);
     log.info("agent: credit reports read again", { staffId: ctx.staff.id, clientId: ctx.user.id, reports: ids.length });
     return { reports: ids.length };

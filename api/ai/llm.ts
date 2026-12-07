@@ -66,6 +66,11 @@ function mapError(error: unknown): AiUnavailable {
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
     return new AiUnavailable("AI credentials are missing or invalid.", "misconfigured");
   }
+  // An empty API credit balance comes back as a 400: it is an account problem, not a bad document, so the document
+  // stays unread and can be read once credits are added.
+  if (error instanceof Anthropic.BadRequestError && /credit balance is too low/i.test(error.message)) {
+    return new AiUnavailable("The AI agent's Anthropic account is out of credit. Add credits in the Anthropic Console (Settings → Billing), then try again.", "misconfigured");
+  }
   if (error instanceof Anthropic.BadRequestError) return new AiUnavailable("The document could not be analyzed.", "invalid");
   if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionError) {
     return new AiUnavailable("AI service is temporarily busy. Please retry shortly.", "transient");

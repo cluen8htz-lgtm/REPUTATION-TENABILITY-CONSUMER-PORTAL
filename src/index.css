@@ -928,3 +928,6 @@ label.wide textarea { width: 100%; }
 .confirm-panel label { display: grid; gap: 6px; font-weight: 600; }
 .confirm-panel input { max-width: 260px; }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.certified-form { display: grid; gap: 10px; margin-top: 14px; }
+.certified-form label { display: grid; gap: 6px; }
+@media (min-width: 720px) { .certified-form { grid-template-columns: 1fr auto; align-items: end; } .certified-form .form-message { grid-column: 1 / -1; } }

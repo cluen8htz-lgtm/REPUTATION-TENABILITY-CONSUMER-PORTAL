@@ -608,9 +608,15 @@ const header = (c: Consumer, date: string) => [
 /** SOP § 5C.5: a letter is ready to mail only when no bracketed placeholder is left in it. */
 export const readyToMail = (text: string) => !/\[[^\]]*\]/.test(text);
 
-const serviceLine = "Sent by USPS Certified Mail, Return Receipt Requested.";
+/** The certified-mail line above the signature: the number once staff log it, else the plain line (never a placeholder). */
+export const serviceLine = (certified?: string | null) => certified
+  ? `Sent by USPS Certified Mail No. ${certified.replace(/\D/g, "").replace(/(\d{4})(?=\d)/g, "$1 ")}, Return Receipt Requested.`
+  : "Sent by USPS Certified Mail, Return Receipt Requested.";
+/** Certified-mail numbers logged for the audit letters, by the letter's mail label. */
+export type CertifiedNumbers = Record<string, string>;
 
-export type Letter = { kind: "notice_demand" | "bureau_dispute"; to: string; title: string; text: string; tradelineIds: number[] };
+/** mailLabel: a stable name for the letter (does not change as items are added), used to log its certified number. */
+export type Letter = { kind: "notice_demand" | "bureau_dispute"; to: string; title: string; text: string; tradelineIds: number[]; mailLabel: string; certified: string | null };
 
 /** SOP-FCRA-001 v2.1 § 5B: reproduced verbatim in every collection-company letter. */
 export const SPECIAL_NOTE = [
@@ -643,7 +649,7 @@ function dofdBlock(rows: DofdRow[]): string[] {
 }
 
 /** § 1681s-2(a)(7) notice demand + direct dispute: one per furnisher per negative tradeline (Blocks 1–4). */
-export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string): Letter[] {
+export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string, certifiedNos: CertifiedNumbers = {}): Letter[] {
   const letters: Letter[] = [];
   const schedule = dofdSchedule(lines);
   const ids5c = bureauIds(lines);
@@ -658,6 +664,8 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
     const where = g.map((x) => `${BUREAU_LABEL[x.bureau]} (${BUREAU_ID_LABEL[x.bureau].replace(/^\S+ /, "")} ${idText(ids5c, x.bureau)})`).join("; ");
     const balances = g.map((x) => `${BUREAU_LABEL[x.bureau]} ${money(x.currentBalance)}`).join("; ");
     const address = g.find((x) => x.furnisherAddress?.trim())?.furnisherAddress?.trim();
+    const mailLabel = `Credit audit: ${t.furnisher} …${rootOf(t) || "XXXX"} furnisher dispute`;
+    const certified = certifiedNos[mailLabel] ?? null;
     const quoted = g.map((x) => x.excerpt ? `${BUREAU_LABEL[x.bureau]}: "${x.excerpt}"` : `${BUREAU_LABEL[x.bureau]}: [REQUIRES PROOF — paste the report's exact wording]`);
     const text = [
       ...header(consumer, date),
@@ -679,9 +687,9 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
       "BLOCK 4 — DEMAND AND RESERVATION",
       "Delete this tradeline (Metro 2 Status DA / ECOA Z) or correct every field listed above; notify every consumer reporting agency you furnished it to (§ 1681s-2(b)(1)(D)–(E)); and respond in writing within 30 days. I reserve all rights, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and may submit this matter to the CFPB.", "",
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
-      serviceLine,
+      serviceLine(certified),
     ].join("\n");
-    letters.push({ kind: "notice_demand", to: t.furnisher, title: `${t.furnisher} …${rootOf(t)} — furnisher dispute and records demand`, text, tradelineIds: ids });
+    letters.push({ kind: "notice_demand", to: t.furnisher, title: `${t.furnisher} …${rootOf(t)} — furnisher dispute and records demand`, text, tradelineIds: ids, mailLabel, certified });
   }
   return letters;
 }
@@ -700,7 +708,7 @@ function bureauDofdExhibit(rows: DofdRow[]): string[] {
 }
 
 /** One dispute letter per bureau (Phase 7, items 13–17). */
-export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string): Letter[] {
+export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer: Consumer, date: string, certifiedNos: CertifiedNumbers = {}): Letter[] {
   const letters: Letter[] = [];
   const schedule = dofdSchedule(lines);
   const ids5c = bureauIds(lines);
@@ -709,6 +717,8 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
     const idFindings = findings.filter((f) => f.flag === 12 && f.bureaus.includes(bureau));
     if (!mine.length && !idFindings.length) continue;
     const reportDate = mine.find((t) => t.reportDate)?.reportDate;
+    const mailLabel = `Credit audit: ${BUREAU_LABEL[bureau]} dispute`;
+    const certified = certifiedNos[mailLabel] ?? null;
     const items = mine.map((t, i) => {
       const fs = findings.filter((f) => f.tradelineIds.includes(t.id));
       const reasons = fs.length ? fs.map((f) => `   - ${f.fields}: ${f.defect} (${f.cite})`) : ["   - I dispute the accuracy and completeness of this item as reported."];
@@ -729,9 +739,9 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
       ...(idFindings.length ? ["Personal identifiers: your file contains " + idFindings.map((f) => f.defect).join("; ") + ". Correct my identifiers and re-associate every tradeline to the correct consumer.", ""] : []),
       "Sincerely,", "", "______________________________", consumer.name || "[YOUR NAME]", "",
       "Enclosures: copy of photo ID, proof of address, marked-up report pages", "",
-      serviceLine,
+      serviceLine(certified),
     ].join("\n");
-    letters.push({ kind: "bureau_dispute", to: BUREAU_LABEL[bureau], title: `${BUREAU_LABEL[bureau]} dispute (${mine.length} item${mine.length === 1 ? "" : "s"})`, text, tradelineIds: mine.map((t) => t.id) });
+    letters.push({ mailLabel, certified, kind: "bureau_dispute", to: BUREAU_LABEL[bureau], title: `${BUREAU_LABEL[bureau]} dispute (${mine.length} item${mine.length === 1 ? "" : "s"})`, text, tradelineIds: mine.map((t) => t.id) });
   }
   return letters;
 }
@@ -768,7 +778,7 @@ export function qualityChecks(lines: Tradeline[], identities: Identity[]): QcIte
   ];
 }
 
-export function audit(lines: Tradeline[], identities: Identity[], consumer: Consumer, date: string) {
+export function audit(lines: Tradeline[], identities: Identity[], consumer: Consumer, date: string, certifiedNos: CertifiedNumbers = {}) {
   const findings = runFlags(lines, identities);
   const dofd = dofdSchedule(lines);
   return {
@@ -776,7 +786,7 @@ export function audit(lines: Tradeline[], identities: Identity[], consumer: Cons
     dofd,
     dofdText: dofdScheduleText(dofd),
     verdicts: lines.map((t) => ({ tradelineId: t.id, negative: isNegative(t), fields: fieldVerdicts(t) })),
-    letters: [...noticeDemandLetters(lines, findings, consumer, date), ...bureauLetters(lines, findings, consumer, date)],
+    letters: [...noticeDemandLetters(lines, findings, consumer, date, certifiedNos), ...bureauLetters(lines, findings, consumer, date, certifiedNos)],
     qc: qualityChecks(lines, identities),
   };
 }
