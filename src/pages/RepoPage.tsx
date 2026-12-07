@@ -149,7 +149,7 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
       <ScoreGauge value={repoRiskScore(preview)} label="live issue score" invert />
       <ul>{preview.length === 0 ? <li className="muted-copy">No indicators on these answers yet.</li> : preview.map((h) => <li key={h.ruleId}><div><strong>{h.ruleId} · {h.title}</strong><small>{h.excerpt}</small><small className="statute">{h.statute}</small></div><SeverityBadge severity={h.severity} /></li>)}</ul>
       {saved.length > 0 && <p className="muted-copy">{saved.length} indicator(s) saved on this case. Save again after changing answers.</p>}
-      <p className="disclaimer">Screening indicators are issues to investigate with an attorney — not conclusions that the repossession was unlawful.</p>
+      <p className="disclaimer">Screening indicators are issues to investigate with an attorney. They do not mean the repossession was unlawful.</p>
     </aside>
   </div>;
 }
@@ -193,7 +193,7 @@ function Drafts({ caseId, drafts, onNotice, onChanged }: { caseId: number; draft
       {drafts.length > 0 && <><h4>Saved drafts</h4>{drafts.map((d) => <button type="button" key={d.id} className={`saved-draft ${current?.id === d.id ? "active" : ""}`} onClick={() => setSelected(d.id)}>{d.draftType.replaceAll("_", " ")}<small>{d.source} · {new Date(d.updatedAt).toLocaleDateString()}</small></button>)}</>}
     </aside>
     <div className="letter-editor">
-      {!current ? <EmptyState title="No drafts yet" text="Start with the document demand — it requests everything the screening needs." /> : <>
+      {!current ? <EmptyState title="No drafts yet" text="Start with the document demand. It requests everything the screening needs." /> : <>
         <div className="letter-toolbar"><strong>{current.draftType.replaceAll("_", " ")}</strong>
           <button type="button" className="outline-button" disabled={edits[current.id] === undefined || save.isPending} onClick={() => save.mutate({ id: current.id, body: edits[current.id] })}><Save />Save edits</button>
           <a className="outline-button" href={`/api/files/repo-draft/${current.id}`} target="_blank" rel="noreferrer"><Download />PDF</a></div>

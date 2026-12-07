@@ -80,7 +80,7 @@ function ClientPicker() {
   return <label className="office-picker">
     <span>Client file</span>
     <select value={current} disabled={select.isPending} onChange={(e) => select.mutate({ clientId: e.target.value ? Number(e.target.value) : null })}>
-      <option value="">— Choose a client —</option>
+      <option value="">Choose a client</option>
       {(clients.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name || c.email || `Client ${c.id}`}</option>)}
     </select>
   </label>;

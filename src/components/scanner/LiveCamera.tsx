@@ -91,7 +91,7 @@ export function LiveCamera({ count, lastThumb, multiple, onCapture, onDone, onCl
   return <div className="live-camera" role="dialog" aria-modal="true" aria-label="Camera">
     <div className="live-top">
       <button type="button" className="icon-btn" onClick={onClose} aria-label="Close camera"><ArrowLeft /></button>
-      <span className="live-hint">{quad ? "Page found — hold steady" : "Fit the page in the frame"}</span>
+      <span className="live-hint">{quad ? "Page found. Hold steady." : "Fit the page in the frame"}</span>
       {torch !== null
         ? <button type="button" className="icon-btn" onClick={toggleTorch} aria-label={torch ? "Turn flash off" : "Turn flash on"} aria-pressed={torch}>{torch ? <Zap /> : <ZapOff />}</button>
         : <span className="icon-btn placeholder" />}

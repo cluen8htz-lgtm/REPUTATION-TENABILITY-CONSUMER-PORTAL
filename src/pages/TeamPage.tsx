@@ -20,7 +20,7 @@ const roles = [
 ];
 
 const standards = [
-  { icon: LockKeyhole, title: "Privacy first", text: "Your file is seen only by the staff working on it. We never share it outside our team without your permission." },
+  { icon: LockKeyhole, title: "Private files", text: "Your file is seen only by the staff working on it. We never share it outside our team without your permission." },
   { icon: Mic, title: "Consent before recording", text: "We never record a call without the consent of everyone on it, as Florida and California law require." },
   { icon: GraduationCap, title: "Trained on the statutes", text: "Our staff work from the text of the Fair Credit Reporting Act, the Fair Debt Collection Practices Act and the Fair Credit Billing Act." },
   { icon: Scale, title: "Honest about limits", text: "We are not a law firm. When your situation calls for a licensed attorney, we tell you, and help you find one." },
@@ -29,7 +29,7 @@ const standards = [
 export default function TeamPage() {
   return <PublicPage className="pg">
     <PageHero crumbs={[{ label: "Our team" }]} art="team" eyebrow="Our Team" title="The people behind" accent="your file."
-      lede={<>When you work with {BRAND.name}, a dedicated team handles your file from the first upload to the last letter, and you always know who to call.</>}>
+      lede={<>When you work with {BRAND.name}, the same team handles your file from the first upload to the last letter, and you always know who to call.</>}>
       <a href={TEL_HREF} className="site-btn primary">Call {BRAND.phone} <ArrowRight aria-hidden="true" /></a>
       <Link to="/about" className="site-btn ghost">About us <ArrowRight aria-hidden="true" /></Link>
     </PageHero>
@@ -45,7 +45,7 @@ export default function TeamPage() {
     </section>}
 
     <section className={`pg-band ${TEAM.length ? "tint" : "white"}`}>
-      <SectionHead kicker="Who does what" title="Four roles, one file" intro="Every client file passes through the same four roles, so each part of your case has someone accountable for it." />
+      <SectionHead kicker="Who does what" title="The four roles on every file" intro="Every client file passes through the same four roles, so one person is responsible for each part of your case." />
       <div className="pg-roles">
         {roles.map(({ icon: Icon, title, text, tasks }) => <article key={title}>
           <span className="pg-service-icon"><Icon aria-hidden="true" /></span>
@@ -55,7 +55,7 @@ export default function TeamPage() {
     </section>
 
     <section className={`pg-band ${TEAM.length ? "white" : "tint"}`}>
-      <SectionHead kicker="Your file's journey" title="How your file moves through the team" />
+      <SectionHead kicker="Step by step" title="How your file moves through the team" />
       <Steps steps={[
         { title: "Welcome", text: "Client success calls you, sets up your portal and answers first questions." },
         { title: "Organize", text: "Intake labels every document and builds your timeline." },

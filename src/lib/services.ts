@@ -86,7 +86,7 @@ export const SERVICES: Service[] = [
     short: "Sued by a debt collector? Get your papers organized and your deadline in front of you.",
     eyebrow: "Debt-Collection Lawsuits",
     heading: "Sued by a debt collector?",
-    accent: "Don't face the papers alone.",
+    accent: "Get your papers in order.",
     lede: "A summons comes with a deadline. We help you organize the complaint, summons and proof of service, see your estimated response date, and understand in plain language what the papers say, with a personal breakdown video in your client portal. When you need a lawyer, we help you find one.",
     glance: [
       { label: "Deadline", value: "Front and center" },
@@ -186,7 +186,7 @@ export const SERVICES: Service[] = [
     eyebrow: "Dispute Center",
     heading: "Every dispute drafted, sent",
     accent: "and tracked to the last reply.",
-    lede: "Disputes are won or lost on paperwork: the right letter, to the right address, on time, with proof it arrived. Our Dispute Center keeps every bureau dispute, furnisher dispute and debt-validation request in one timeline, so nothing slips.",
+    lede: "A dispute depends on paperwork: the right letter, sent to the right address on time, with proof it arrived. Our Dispute Center keeps every bureau dispute, furnisher dispute and debt-validation request in one timeline, so nothing slips.",
     glance: [
       { label: "Bureaus and furnishers", value: "One timeline" },
       { label: "Proof of mailing", value: "Logged" },
@@ -234,7 +234,7 @@ export const SERVICES: Service[] = [
     short: "Vehicle repossession files reviewed: contract, notices, title and the sale that followed.",
     eyebrow: "Repossession Review",
     heading: "Your car was repossessed.",
-    accent: "Let's look at every notice.",
+    accent: "We check every notice.",
     lede: "After a repossession, the lender has to follow rules about notices, your right to get the car back, and how it sells the car. We organize your contract, every notice, the title and the lien filings, and screen them for notice, redemption, breach-of-peace and deficiency issues under Florida and California law.",
     glance: [
       { label: "States", value: "Florida and California" },
@@ -263,7 +263,7 @@ export const SERVICES: Service[] = [
     ],
     laws: [
       { cite: "UCC § 9-609", title: "No breach of the peace", text: "A lender may repossess without going to court only if it can do so without breaching the peace." },
-      { cite: "UCC §§ 9-611 – 9-614", title: "Notice before sale", text: "Before selling the car, the lender must send a notice of disposition with required information." },
+      { cite: "UCC §§ 9-611 to 9-614", title: "Notice before sale", text: "Before selling the car, the lender must send a notice of disposition with required information." },
       { cite: "UCC § 9-623", title: "Right to redeem", text: "You may redeem the vehicle before it is sold by paying what the law requires. California adds rules under the Rees-Levering Act." },
     ],
     limits: [

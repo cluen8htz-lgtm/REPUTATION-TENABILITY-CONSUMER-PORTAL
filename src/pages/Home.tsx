@@ -34,7 +34,7 @@ function SampleFile() {
 
 const why = [
   { icon: FolderLock, title: "Everything in one place", text: "Reports, statements, letters and court papers in a private portal, labeled and dated." },
-  { icon: FileSearch, title: "Findings tied to the law", text: "Every finding names the statute or reporting rule it comes from. No guesswork." },
+  { icon: FileSearch, title: "Findings tied to the law", text: "Every finding names the statute or reporting rule it comes from." },
   { icon: CalendarClock, title: "Deadlines never slip", text: "Response windows and court dates tracked from the day your papers arrive." },
   { icon: MessagesSquare, title: "A team you can reach", text: "Call, text or email. You always know who is working on your file." },
 ];
@@ -73,7 +73,7 @@ export default function Home() {
     </section>
 
     <section id="services" className="pg-band white">
-      <SectionHead kicker="What we do" title={<>Five services. <em className="gold">One secure portal.</em></>} intro="Pick the service that fits your situation. Each one has its own page with how it works, what's included and the law behind it." />
+      <SectionHead kicker="What we do" title={<>Five services, <em className="gold">one secure portal.</em></>} intro="Pick the service that fits your situation. Each one has its own page with how it works, what's included and the law behind it." />
       <ServiceCards />
       <p className="home-services-all"><Link to="/services" className="site-btn ghost">See all services <ArrowRight aria-hidden="true" /></Link></p>
     </section>
@@ -91,7 +91,7 @@ export default function Home() {
     <section className="pg-band white">
       <div className="pg-split">
         <div>
-          <SectionHead align="left" kicker="Why Reputation Tenability" title="Organized, accurate and honest about limits" intro="Most people facing a credit problem are not short on effort. They are short on organization and time. That is the part we take off your plate." />
+          <SectionHead align="left" kicker="Why Reputation Tenability" title="Organized files and honest limits" intro="Most people with a credit problem are already working hard to fix it. What they lack is the time to sort the paperwork, and we take that work on." />
           <CheckList items={[
             "Drafts you review and sign before anything is sent",
             "Plain-language explanations of every finding",
@@ -140,7 +140,7 @@ export default function Home() {
       <div className="pg-narrow"><Faqs items={[
         { q: "Is this legal advice?", a: "No. Reputation Tenability is a credit-repair and financial-consulting business, not a law firm. We organize your records and prepare drafts, and refer you to a licensed attorney or legal-aid organization when you need one." },
         { q: "Who can see my documents?", a: "Only you and assigned staff. Files are stored privately and streamed through your signed-in session; there are no shareable links." },
-        { q: "Do you guarantee results?", a: "No. No one can honestly guarantee deletions, score increases or court outcomes. We guarantee that your file will be organized, reviewed carefully and explained plainly." },
+        { q: "Do you guarantee results?", a: "No. No one can honestly guarantee deletions, score increases or court outcomes. What we can promise is a file that is organized, reviewed with care and explained in plain words." },
         { q: "Does AI decide whether there is a violation?", a: "No. AI may help read figures from a statement, which you can review and correct. Whether a rule applies is decided by published, testable rules that cite the statute for each finding." },
         { q: "What do I need to start?", a: "Your most recent statement, notice or court paper is enough. For billing errors, the first statement showing the error matters most; for repossession, every notice you received after the car was taken." },
       ]} /></div>

@@ -40,7 +40,7 @@ export default function ServicesPage() {
       <SectionHead kicker="FAQs" title="Before you sign up" />
       <div className="pg-narrow"><Faqs items={[
         { q: "Are you a law firm?", a: "No. We are a credit-repair and financial-consulting business. We do not give legal advice or represent anyone in court. When you need a lawyer, we refer you to consumer attorneys and legal-aid organizations." },
-        { q: "Do you guarantee results?", a: "No. No one can honestly guarantee deletions, score increases or court outcomes. We guarantee that your file will be organized, reviewed carefully and explained to you plainly." },
+        { q: "Do you guarantee results?", a: "No. No one can honestly guarantee deletions, score increases or court outcomes. What we can promise is a file that is organized, reviewed with care and explained in plain words." },
         { q: "Where do you work?", a: "We serve clients in South Florida (Miami-Dade, Broward and Palm Beach) and Southern California (San Diego, Orange, Riverside, Los Angeles and San Bernardino counties)." },
         { q: "Is my information private?", a: "Your documents live in your private client portal and are seen only by you and our staff working on your file." },
       ]} /></div>

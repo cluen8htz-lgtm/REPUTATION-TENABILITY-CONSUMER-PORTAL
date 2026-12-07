@@ -38,7 +38,7 @@ const never = [
 export default function AboutPage() {
   return <PublicPage className="pg">
     <PageHero crumbs={[{ label: "About us" }]} art="about" eyebrow="About Us" title="Informed choices. Accurate reports." accent="Fair treatment."
-      lede={<>{BRAND.name} is a credit-repair and financial-consulting business. We help consumers dealing with credit-report errors, billing errors, debt collectors and debt-collection lawsuits get organized, understand their rights and take their next step with confidence.</>}>
+      lede={<>{BRAND.name} is a credit-repair and financial-consulting business. We help consumers dealing with credit-report errors, billing errors, debt collectors and debt-collection lawsuits get organized, understand their rights and decide what to do next.</>}>
       <Link to="/signup" className="site-btn primary">Get started <ArrowRight aria-hidden="true" /></Link>
       <Link to="/team" className="site-btn ghost">Meet our team <ArrowRight aria-hidden="true" /></Link>
     </PageHero>
@@ -46,17 +46,17 @@ export default function AboutPage() {
     <section className="pg-band white">
       <div className="pg-split">
         <div>
-          <SectionHead align="left" kicker="Our mission" title="Financial intervention. Restoration. Forward motion." />
+          <SectionHead align="left" kicker="Our mission" title="Financial intervention and restoration" />
           <div className="pg-prose">
-            <p>Most people facing a credit problem are not short on effort. They are short on organization and time. Letters arrive from companies they never dealt with, reports disagree with each other, and court papers come with deadlines measured in days.</p>
+            <p>Most people with a credit problem are already working hard to fix it. What they lack is the time to sort the paperwork. Letters arrive from companies they never dealt with, reports disagree with each other, and court papers come with deadlines measured in days.</p>
             <p>We built {BRAND.name} to change that. Every client gets a private workspace where each document is labeled, dated and reviewed, and a team that reads the fine print against the federal laws written to protect consumers: the Truth in Lending Act, the Fair Credit Reporting Act and the Fair Debt Collection Practices Act.</p>
-            <p>The result is a file you understand, deadlines you can see, and a clear next step that you approve.</p>
+            <p>When we finish, you can read your own file, see each deadline, and approve the next step before anything is sent.</p>
           </div>
         </div>
         <figure className="pg-quote">
           <Quote aria-hidden="true" />
           <blockquote>Know your rights. Protect your credit. Restore your name.</blockquote>
-          <figcaption>The promise behind every file we open</figcaption>
+          <figcaption>Our motto</figcaption>
         </figure>
       </div>
     </section>
@@ -66,14 +66,14 @@ export default function AboutPage() {
     </section>
 
     <section className="pg-band tint">
-      <SectionHead kicker="Our values" title="What we stand for" intro="Four principles guide every file we open and every letter we draft." />
+      <SectionHead kicker="Our values" title="What we stand for" intro="We hold every file and every letter to these four rules." />
       <div className="pg-features four">
         {values.map(({ icon: Icon, title, text }) => <article key={title}><span className="pg-service-icon"><Icon aria-hidden="true" /></span><h3>{title}</h3><p>{text}</p></article>)}
       </div>
     </section>
 
     <section className="pg-band white">
-      <SectionHead kicker="How we work" title="A clear process, start to finish" />
+      <SectionHead kicker="How we work" title="From upload to next step" />
       <Steps steps={[
         { title: "Send us your papers", text: "Upload reports, statements, letters or court papers in the portal, or scan them with your phone." },
         { title: "We organize everything", text: "Each document becomes a labeled exhibit on a timeline, with every deadline tracked." },
@@ -105,6 +105,6 @@ export default function AboutPage() {
       </div>
     </section>
 
-    <CtaBand title={<>Let's get your file <em>in order.</em></>} text="Create your account and upload your first document. Our team takes it from there." />
+    <CtaBand title={<>Get your file <em>in order.</em></>} text="Create your account and upload your first document. Our team takes it from there." />
   </PublicPage>;
 }

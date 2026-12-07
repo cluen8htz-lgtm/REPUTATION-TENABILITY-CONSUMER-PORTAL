@@ -137,7 +137,7 @@ export function evaluateStatement(facts: StatementFacts): RuleHit[] {
     if (days >= 0 && days < 21) fire("FCBA-007", "major", `Only ${days} days between the statement closing date (${facts.statementDate}) and the due date (${facts.dueDate}); at least 21 are required.`);
   }
   if (facts.priorStatementCompliant === false) {
-    fire("FCBA-008", "major", "This statement inherits its beginning balance from a defective prior statement — each successive statement is an independent violation.");
+    fire("FCBA-008", "major", "This statement inherits its beginning balance from a defective prior statement, and each successive statement is an independent violation.");
   }
   if (facts.creditBalanceAsserted !== null && facts.creditBalanceAsserted > 1 && !facts.creditBalanceRefunded) {
     fire("FCBA-009", "critical", `Credit balance of ${usd(facts.creditBalanceAsserted)} asserted and not applied or refunded.`);

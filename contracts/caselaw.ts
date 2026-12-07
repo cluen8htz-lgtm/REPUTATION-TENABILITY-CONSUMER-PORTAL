@@ -171,9 +171,9 @@ export function missingParts(d: Draft): string[] {
 export function warnings(d: Draft): string[] {
   const out: string[] = [];
   const sentences = clean(d.holding).split(/(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
-  if (sentences.length > 1) out.push("The holding should be one sentence — the rule of decision only.");
+  if (sentences.length > 1) out.push("The holding should be one sentence that states the rule of decision.");
   if (!clean(d.judge)) out.push("No judge named in the cite-block.");
-  if (d.level === "magistrate") out.push("A magistrate judge's report has weight only if the district judge adopted it — note that in the facts.");
+  if (d.level === "magistrate") out.push("A magistrate judge's report has weight only if the district judge adopted it. Note that in the facts.");
   if (d.quotes.some((q) => q.pinpoint && !/\d/.test(q.pinpoint))) out.push("A pinpoint should be a page number, e.g. 435 or *4.");
   return out;
 }
@@ -207,16 +207,16 @@ export function weight(e: Pick<Entry, "level" | "circuit" | "state">, where: str
   let note = "";
   switch (e.level) {
     case "supreme":
-      if (forum === "arbitration") { label = "Governing law (arbitration)"; note = `U.S. Supreme Court — the last word on federal law. ${ARB}`; }
-      else { binding = true; label = "Binding"; note = "U.S. Supreme Court — binds every court on federal law."; }
+      if (forum === "arbitration") { label = "Governing law (arbitration)"; note = `U.S. Supreme Court: the last word on federal law. ${ARB}`; }
+      else { binding = true; label = "Binding"; note = "U.S. Supreme Court: binds every court on federal law."; }
       break;
     case "circuit":
       if (!home) { note = "Set the case state in Intake to check the controlling circuit."; break; }
-      if (!controllingCircuit) { note = `${ord(e.circuit!)} Circuit — outside the controlling circuit (${ord(home)}). Persuasive only.`; break; }
-      if (forum === "federal") { binding = true; label = "Binding"; note = `${ord(e.circuit!)} Circuit — binds federal courts in ${st}.`; }
-      else if (forum === "state") note = `${ord(e.circuit!)} Circuit — binds federal courts in ${st}, but ${st} state courts are not bound by federal circuit decisions, even on federal law. Persuasive only (often strongly).`;
-      else if (forum === "arbitration") { label = "Persuasive (arbitration)"; note = `${ord(e.circuit!)} Circuit — controlling federal court for ${st}. ${ARB}`; }
-      else { label = "Binding in federal court only"; note = `${ord(e.circuit!)} Circuit — binds federal courts in ${st}; persuasive only in ${st} state court.${SET}`; }
+      if (!controllingCircuit) { note = `${ord(e.circuit!)} Circuit: outside the controlling circuit (${ord(home)}). Persuasive only.`; break; }
+      if (forum === "federal") { binding = true; label = "Binding"; note = `${ord(e.circuit!)} Circuit: binds federal courts in ${st}.`; }
+      else if (forum === "state") note = `${ord(e.circuit!)} Circuit: binds federal courts in ${st}, but ${st} state courts are not bound by federal circuit decisions, even on federal law. Persuasive only (often strongly).`;
+      else if (forum === "arbitration") { label = "Persuasive (arbitration)"; note = `${ord(e.circuit!)} Circuit: controlling federal court for ${st}. ${ARB}`; }
+      else { label = "Binding in federal court only"; note = `${ord(e.circuit!)} Circuit: binds federal courts in ${st}; persuasive only in ${st} state court.${SET}`; }
       break;
     case "district":
     case "magistrate":
@@ -227,17 +227,17 @@ export function weight(e: Pick<Entry, "level" | "circuit" | "state">, where: str
     case "state_appellate": {
       if (!st) { note = "Set the case state in Intake to check jurisdiction."; break; }
       const court = clean(e.state).toUpperCase() || "?";
-      if (!sameState) { note = `Out-of-state court (${court}) — persuasive only.`; break; }
+      if (!sameState) { note = `Out-of-state court (${court}): persuasive only.`; break; }
       const high = e.level === "state_high";
       if (forum === "state") {
         binding = true; label = "Binding";
-        note = high ? `${st} supreme court — binds ${st} state courts; on federal questions, only the U.S. Supreme Court binds.`
-          : `${st} appellate decision — binds ${st} trial courts [VERIFY when ${st} appellate districts conflict]; on federal questions, only the U.S. Supreme Court binds.`;
+        note = high ? `${st} supreme court: binds ${st} state courts; on federal questions, only the U.S. Supreme Court binds.`
+          : `${st} appellate decision: binds ${st} trial courts [VERIFY when ${st} appellate districts conflict]; on federal questions, only the U.S. Supreme Court binds.`;
       } else if (forum === "federal") {
-        if (high) { binding = true; label = "Binding on state-law questions"; note = `${st} supreme court — federal courts follow it on ${st} law; persuasive only on federal questions.`; }
-        else note = `${st} appellate decision — federal courts treat it as strong evidence of ${st} law, not as binding; persuasive on federal questions.`;
+        if (high) { binding = true; label = "Binding on state-law questions"; note = `${st} supreme court: federal courts follow it on ${st} law; persuasive only on federal questions.`; }
+        else note = `${st} appellate decision: federal courts treat it as strong evidence of ${st} law, not as binding; persuasive on federal questions.`;
       } else if (forum === "arbitration") { label = "Persuasive (arbitration)"; note = `${st} ${high ? "supreme court" : "appellate"} decision on ${st} law. ${ARB}`; }
-      else { label = "Binding in state court only"; note = `${st} ${high ? "supreme court" : "appellate"} decision — binds ${st} state courts on ${st} law; guides federal courts on ${st} law.${SET}`; }
+      else { label = "Binding in state court only"; note = `${st} ${high ? "supreme court" : "appellate"} decision: binds ${st} state courts on ${st} law; guides federal courts on ${st} law.${SET}`; }
       break;
     }
     default:
@@ -327,7 +327,7 @@ export function retrieve(entries: Entry[], q: { statute: Statute; topic?: Topic 
   const forumWord = v.forum === "state" ? " state court" : v.forum === "federal" ? " federal court" : "";
   if (!binding) gaps.push(`No binding consumer-side case in the bank for ${what}${clean(v.state) ? ` in ${clean(v.state).toUpperCase()}${forumWord}` : ""}.`);
   if (!persuasive) gaps.push(`No persuasive consumer-side case in the bank for ${what}.`);
-  if (!defense) gaps.push(`No defense-side case in the bank for ${what} — add one to anticipate the opposition.`);
+  if (!defense) gaps.push(`No defense-side case in the bank for ${what}. Add one so you are ready for the other side's argument.`);
   if (!clean(v.state)) gaps.push("Set the case state in Intake so binding weight can be checked (Doctrine 12).");
   else if (!v.forum) gaps.push("Set the court system in Intake (state court, federal court or AAA arbitration): which decisions bind depends on it (Doctrine 12).");
   return { binding, persuasive, defense, gaps };

@@ -133,7 +133,7 @@ function RevCard({ r, onEdit, onNotice, refresh, copy }: { r: Rev; onEdit: () =>
       <div className="template-change-head"><strong>{c.lockLabel}</strong><span className="muted-copy">{c.note}</span></div>
       <div className="template-diff"><del>{c.before}</del><ins>{c.after}</ins></div>
       {!locked && <button type="button" className="outline-button" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, changeId: c.id, accept: !c.accepted })}>
-        {c.accepted ? <><Undo2 />Reject — keep original</> : <><Check />Accept</>}</button>}
+        {c.accepted ? <><Undo2 />Reject (keep original)</> : <><Check />Accept</>}</button>}
     </li>)}</ol>}
     {show === "text" && <pre className="evidence-pre">{r.text}</pre>}
     {show === "log" && <ul className="template-log">{r.log.slice().reverse().map((l, i) => <li key={i}><span className="muted-copy">{l.at.slice(0, 16).replace("T", " ")}</span> {l.action}</li>)}</ul>}

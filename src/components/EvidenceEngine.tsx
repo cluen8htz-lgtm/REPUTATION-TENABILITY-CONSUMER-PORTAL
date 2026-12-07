@@ -54,7 +54,7 @@ export function CaseCard({ onNotice }: { onNotice: Notify }) {
     <header><FolderLock aria-hidden="true" /><div><h2>Case / defendant master folder</h2><p className="muted-copy">One master folder per defendant. Every exhibit below belongs to it.</p></div></header>
     <form className="field-grid" onSubmit={(e) => { e.preventDefault(); save.mutate(value); }}>
       <label>Defendant<input value={value.defendant} maxLength={255} placeholder="e.g. card issuer's legal name" onChange={(e) => setDraft({ ...value, defendant: e.target.value })} /></label>
-      <label>Case / matter<input value={value.matter} maxLength={255} placeholder="e.g. Doe v. Bank — Billing-error file" onChange={(e) => setDraft({ ...value, matter: e.target.value })} /></label>
+      <label>Case / matter<input value={value.matter} maxLength={255} placeholder="e.g. Doe v. Bank, billing-error file" onChange={(e) => setDraft({ ...value, matter: e.target.value })} /></label>
       <div className="form-actions">
         <button className="gold-button" disabled={!draft || save.isPending}><Save />{save.isPending ? "Saving…" : "Save case"}</button>
         <button type="button" className="outline-button" onClick={backup} disabled={backingUp}><Download />{backingUp ? "Preparing…" : "Backup (.json)"}</button>
@@ -68,7 +68,7 @@ export function CaseCard({ onNotice }: { onNotice: Notify }) {
 /** Evidence log (§8.1): Date · Document/event · Source · What it proves · Storage location. */
 export function EvidenceLog({ rows, onNotice }: { rows: EvidenceRow[]; onNotice: Notify }) {
   const [editing, setEditing] = useState<EvidenceRow | null>(null);
-  if (!rows.length) return <EmptyState title="The evidence log is empty" text="It fills in by itself as you file exhibits. Add the source and what each one proves as you go, not just before filing." />;
+  if (!rows.length) return <EmptyState title="The evidence log is empty" text="It fills in by itself as you file exhibits. Add the source and what each one proves as you file it." />;
   const sorted = [...rows].sort((a, b) => (a.docDate ?? "").localeCompare(b.docDate ?? "") || a.id - b.id);
   return <>
     <div className="evidence-table-wrap">

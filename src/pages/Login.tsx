@@ -76,7 +76,7 @@ export default function Login() {
       </AuthFrame>
 
       <section id="services" className="pg-band white">
-        <SectionHead kicker="New here?" title={<>See what we do <em className="gold">before you sign up.</em></>} intro="Five services, one secure client portal. Each service has its own page with how it works and the law behind it." />
+        <SectionHead kicker="New here?" title={<>See what we do <em className="gold">before you sign up.</em></>} intro="Five services in one secure client portal. Each service has its own page with how it works and the law behind it." />
         <ServiceCards />
       </section>
 
