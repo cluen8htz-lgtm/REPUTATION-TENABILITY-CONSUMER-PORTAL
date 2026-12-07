@@ -1,101 +1,12 @@
-import { ArrowRight, BookOpen, Mail, Phone, Scale, Smartphone, Upload } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { Link } from "react-router";
-import { useState } from "react";
-import { BRAND, SERVICE_AREAS } from "@contracts/portal";
+import { BRAND } from "@contracts/portal";
 import { MAIL_HREF, TEL_HREF } from "@/components/ContactMenu";
 import { MenuLink } from "@/components/PublicHeader";
 import { SITE_MENU } from "@/lib/site-menu";
-import { SectionHead, ServiceCards } from "@/components/PageBlocks";
-import { FOUNDATION } from "@/lib/foundation";
 
 
 
-
-/** The public site's sections (what we do, your rights, service areas, FAQ, education), shared by Home and the sign-in page. */
-export function SiteSections() {
-  const [shared, setShared] = useState(false);
-
-  async function sharePage() {
-    const data = { title: BRAND.name, text: "Consumer credit and case-record education", url: window.location.origin };
-    if (navigator.share) {
-      await navigator.share(data).catch(() => undefined);
-      return;
-    }
-    await navigator.clipboard.writeText(window.location.origin);
-    setShared(true);
-    window.setTimeout(() => setShared(false), 2200);
-  }
-
-  return <>
-    <section id="services" className="pg-band white home-services">
-      <SectionHead kicker="What we do" title={<>Five services. <em>One secure portal.</em></>} intro="Pick the service that fits your situation. Each one has its own page with how it works, what's included and the law behind it." />
-      <ServiceCards />
-      <p className="home-services-all"><Link to="/services" className="site-btn ghost">See all services <ArrowRight aria-hidden="true" /></Link></p>
-    </section>
-
-    <section id="foundation" className="foundation-section" aria-labelledby="foundation-title">
-      <div className="foundation-head">
-        <p className="overline">CONSUMER ADVOCACY</p>
-        <h2 id="foundation-title">The Legal Foundation for Consumer Advocacy</h2>
-        <p>Three statutory purposes guide the portal: helping consumers understand credit, addressing inaccurate or unfair reporting, and organizing information concerning abusive debt-collection practices.</p>
-      </div>
-      <div className="foundation-grid">
-        {FOUNDATION.map(({ icon: Icon, title, cite, text, message }) => (
-          <article key={cite} className="foundation-card">
-            <Icon aria-hidden="true" />
-            <p className="foundation-cite">{cite}</p>
-            <h3>{title}</h3>
-            <p>{text}</p>
-            <div className="core-message"><span>Core message</span><blockquote>{message}</blockquote></div>
-          </article>
-        ))}
-      </div>
-    </section>
-
-    <section id="areas" className="area-section">
-      <div>
-        <p className="overline">INITIAL COVERAGE</p>
-        <h2>Local focus.<br /><em>One organized record.</em></h2>
-      </div>
-      <div className="area-grid">
-        {SERVICE_AREAS.map((area) => (
-          <div key={area.state} className="area-column">
-            <strong>{area.state === "FL" ? "South Florida" : "Southern California"}</strong>
-            <span>{area.state}</span>
-            <ul>{area.counties.map((county) => <li key={county}>{county} County</li>)}</ul>
-          </div>
-        ))}
-      </div>
-    </section>
-
-    <section id="faq" className="faq-section" aria-labelledby="faq-title">
-      <h2 id="faq-title">Questions clients ask first</h2>
-      {[
-        ["Is this legal advice?", "No. Reputation Tenability is a credit-repair and financial-consulting business, not a law firm. The workspace organizes your records and prepares drafts for review by a licensed attorney or legal-aid organization."],
-        ["Who can see my documents?", "Only you and assigned staff. Files are stored privately and are streamed through your signed-in session; there are no shareable links."],
-        ["Does the AI decide whether there is a violation?", "No. AI may help read figures from a statement, which you can review and correct. Whether a rule applies is decided by published, testable rules that cite the statute for each finding."],
-        ["What do I need to start?", "Your most recent statement or notice is enough. For billing errors, the first statement after the account opened matters most; for repossession, every notice you received after the vehicle was taken."],
-      ].map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
-    </section>
-
-    <section className="closing-statement" aria-labelledby="closing-title">
-      <h2 id="closing-title"><em>Your reputation deserves a clear path forward.</em></h2>
-      <p>Reputation Tenability brings documents, credit-report concerns, and debt-collection records into an organized workspace—helping consumers move from uncertainty to informed action.</p>
-      <p className="closing-motto">Informed choices. Accurate reports. Fair treatment.</p>
-      <p className="statute-disclaimer">These statutory summaries describe congressional findings and purposes. They are provided for general information and do not promise a particular legal outcome.</p>
-    </section>
-
-    <section id="education" className="education-section">
-      <div className="education-title"><BookOpen aria-hidden="true" /><h2>Start with the document in front of you.</h2></div>
-      <div className="education-grid">
-        <article><Scale /><h3>Received a lawsuit?</h3><p>Preserve the summons, complaint, every envelope, and any service information. Court-response deadlines require qualified review.</p></article>
-        <article><Upload /><h3>Gather the account story.</h3><p>Periodic statements, payment records, collection letters, and credit reports can help explain what changed and when.</p></article>
-        <article><Smartphone /><h3>Document collection calls.</h3><p>Record the date, caller, company, and what was said. Only make or share recordings when legally permitted.</p></article>
-      </div>
-      <button type="button" className="share-button" onClick={sharePage}>{shared ? "Link copied" : "Share this educational page"}<ArrowRight /></button>
-    </section>
-  </>;
-}
 
 export function SiteFooter() {
   return (

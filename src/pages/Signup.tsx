@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { PublicHeader } from "@/components/PublicHeader";
 import { ArrowRight, Check, Lock, X } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { BRAND } from "@contracts/portal";
 import { GoogleButton } from "@/components/GoogleButton";
+import { PublicPage } from "@/components/PublicPage";
+import { AuthFrame } from "@/components/AuthFrame";
+import { CtaBand, SectionHead, Steps } from "@/components/PageBlocks";
 
 const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/;
 
@@ -40,18 +42,13 @@ export default function Signup() {
   }
 
   return (
-    <>
-    <PublicHeader />
-    <div className="auth-shell site-light">
-      <aside className="auth-brand">
-        <Link to="/" className="brand-lockup badge"><img src="/rt-badge-gold.webp" alt="Reputation Tenability" width="720" height="448" /></Link>
-        <blockquote>“Informed choices. Accurate reports. Fair treatment.”</blockquote>
-        <ul><li>Private, encrypted document storage</li><li>Every finding cites its statute</li><li>Staff-reviewed case organization</li></ul>
-      </aside>
-      <main className="auth-panel">
+    <PublicPage className="pg auth-page">
+      <AuthFrame crumb="Sign up" pill="Create Your Account" title="Start your" accent="secure workspace."
+        lede={<>One account for everything: upload reports, statements, letters and court papers, and follow every finding and deadline as our team works your file.</>}
+        points={["Private document storage", "Every finding cites its statute", "Nothing sent without your signature"]}>
         <form onSubmit={submit} className="auth-form" aria-labelledby="signup-title">
           <p className="overline"><Lock aria-hidden="true" />CREATE YOUR ACCOUNT</p>
-          <h1 id="signup-title">Start your secure workspace.</h1>
+          <h1 id="signup-title">Sign up</h1>
           {config.data && !open ? (
             <>
               <p className="hint">New accounts are currently by invitation from {BRAND.name} staff. If you already have an account, <Link to="/login">sign in</Link>.</p>
@@ -81,8 +78,19 @@ export default function Signup() {
           )}
           <p className="switch-line">Already have an account? <Link to="/login">Sign in</Link></p>
         </form>
-      </main>
-    </div>
-    </>
+      </AuthFrame>
+
+      <section className="pg-band white">
+        <SectionHead kicker="After you sign up" title="What happens next" />
+        <Steps steps={[
+          { title: "Your portal opens", text: "You land in Client intake, ready for your first upload." },
+          { title: "Upload or scan", text: "Add reports, statements, letters or court papers from your phone or computer." },
+          { title: "We call to welcome you", text: "Our team reviews what you sent and walks you through next steps." },
+          { title: "You approve each step", text: "Drafts are prepared for your review; nothing goes out without your signature." },
+        ]} />
+      </section>
+
+      <CtaBand title={<>Questions before you <em>sign up?</em></>} text="Call or text us and a member of our team will walk you through it." />
+    </PublicPage>
   );
 }
