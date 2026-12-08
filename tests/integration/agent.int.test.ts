@@ -255,12 +255,12 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
       ] };
     };
     const r = await agent.matchReceipts(USER, matcher);
-    expect(r.assigned).toBe(1);
+    expect(r.assigned).toBeGreaterThanOrEqual(1); // the document's own match, then mailing order for what is left
     expect(seen).toContain(`- ${nums[0]}`);
     expect(seen).toContain(target.mailLabel);
     a = await loadAudit(USER);
     expect(a.letters.find((l) => l.mailLabel === target.mailLabel)!.certified).toBe(nums[0]);
-    expect(a.receipts.map((x) => x.trackingNumber)).toContain(nums[1]);
+    expect(a.letters.filter((l) => l.certified === nums[1])).toHaveLength(a.letters.some((l) => l.certified === nums[1]) ? 1 : 0); // never on two letters
     const notes = await db.select().from(schema.agentProposals).where(and(eq(schema.agentProposals.documentId, id), eq(schema.agentProposals.kind, "note")));
     expect(notes.some((n) => n.summary.includes("page 2: number above the recipient block"))).toBe(true);
     // Nothing changed since: the AI is not asked again.
@@ -269,32 +269,40 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect((await agent.matchReceipts(USER, matcher)).skipped).toBe(true);
     expect(calls).toBe(asked);
   });
-  it("by mailing order: with as many unmatched numbers as waiting letters, the earliest stamp goes on the first letter", async () => {
-    const { loadAudit, lettersAwaitingNumbers } = await import("../../api/audit-router");
+  it("by mailing order: the earliest-stamped numbers go on the waiting letters in order; later ones are marked other mail", async () => {
+    const { loadAudit, lettersAwaitingNumbers, saveTradeline } = await import("../../api/audit-router");
     const { blob } = await import("../../api/lib/blob");
     const { inArray } = await import("drizzle-orm");
     // Start from no unmatched numbers.
     const stale = (await loadAudit(USER)).receipts.map((r) => r.id);
     if (stale.length) await db.delete(schema.serviceRegister).where(inArray(schema.serviceRegister.id, stale));
+    for (const [furnisher, root] of [["ORDER ONE BANK", "1101"], ["ORDER TWO BANK", "2202"]]) {
+      await saveTradeline(USER, null, { bureau: "experian", furnisher, accountRoot: root, role: "original_creditor", accountStatus: "Charge-off", currentBalance: 100 } as never);
+    }
     const waiting = await lettersAwaitingNumbers(USER);
     expect(waiting.length).toBeGreaterThan(0);
     const nums = waiting.map((_, i) => `958907105270097041${String(10 + i).padStart(2, "0")}00`.slice(0, 22));
-    const extra = "9589071052700970419999";
+    const extras = ["9589071052700970419999", "9589071052700970419988"];
     const k = `${key}.order`;
     await blob().put(k, new TextEncoder().encode("USPS retail receipt"), "text/plain");
     await db.insert(schema.documents).values({ userId: USER, fileKey: k, fileName: "usps-receipt.txt", contentType: "text/plain", size: 19, category: "other", folder: "Other" });
+    // The extras come first in the document but were stamped last.
     await agent.readNextDocument(USER, async () => ({ ...reading, docType: "mail_receipt", courtCase: null, sheet: [], events: [], tradelines: [], reportIdentity: null,
-      certifiedMail: [...nums, extra].map((n) => ({ trackingNumber: n, addressee: null, mailedDate: null, letter: null })) }));
-    // One number too many: nothing is guessed.
-    expect(await agent.matchByMailingOrder(USER)).toBe(0);
-    await db.delete(schema.serviceRegister).where(and(eq(schema.serviceRegister.userId, USER), eq(schema.serviceRegister.trackingNumber, extra)));
-    // Stamps run backwards through the document: the last number was mailed first.
-    const stamps = new Map(nums.map((n, i) => [n, `2026-12-01 ${String(17 - i).padStart(2, "0")}:00`]));
+      certifiedMail: [...extras, ...nums].map((n) => ({ trackingNumber: n, addressee: null, mailedDate: null, letter: null })) }));
+    // Stamps run backwards through the letters' numbers: the last one was mailed first.
+    const stamps = new Map<string, string>(nums.map((n, i) => [n, `2026-12-01 ${String(17 - i).padStart(2, "0")}:00`]));
+    extras.forEach((n, i) => stamps.set(n, `2026-12-01 20:0${i}`));
     expect(await agent.matchByMailingOrder(USER, stamps)).toBe(waiting.length);
     const letters = (await loadAudit(USER)).letters;
     expect(letters.find((l) => l.mailLabel === waiting[0].mailLabel)!.certified).toBe(nums[nums.length - 1]);
     expect(letters.find((l) => l.mailLabel === waiting[waiting.length - 1].mailLabel)!.certified).toBe(nums[0]);
     const notes = await db.select().from(schema.agentProposals).where(and(eq(schema.agentProposals.userId, USER), eq(schema.agentProposals.kind, "note")));
     expect(notes.some((n) => n.summary.includes("by mailing order (stamped 2026-12-01"))).toBe(true);
+    const extraRows = await db.select().from(schema.serviceRegister).where(and(eq(schema.serviceRegister.userId, USER), inArray(schema.serviceRegister.trackingNumber, extras)));
+    expect(extraRows.every((r) => r.notes?.includes("Other mail (not an audit letter)"))).toBe(true);
+    // A letter added later never gets one of the other-mail numbers.
+    await saveTradeline(USER, null, { bureau: "transunion", furnisher: "LATER LENDER", accountRoot: "5150", role: "original_creditor", accountStatus: "Charge-off", currentBalance: 100 } as never);
+    expect((await lettersAwaitingNumbers(USER)).length).toBeGreaterThan(0);
+    expect(await agent.matchByMailingOrder(USER, stamps)).toBe(0);
   });
 });

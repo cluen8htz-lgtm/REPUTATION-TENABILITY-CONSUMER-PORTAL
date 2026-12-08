@@ -349,15 +349,18 @@ ${waiting.map((l) => `- ${l.mailLabel} | ${l.to} | ${l.address || "address not p
 
 /**
  * Owner's mailing practice: the letters go out in the order of the Letters page, and the receipt time-stamps each
- * number. When the numbers still unmatched are exactly as many as the letters still waiting, the earliest-stamped
- * number goes on the first waiting letter, the next on the second, and so on. Numbers without a stamp keep the order
- * they appear in the document. If the counts differ, nothing is guessed.
+ * number. The earliest-stamped unmatched number goes on the first waiting letter, the next on the second, and so on
+ * (numbers without a stamp keep the order they appear in the document). When the receipt has more numbers than
+ * letters waiting, the earliest ones are the letters (owner's instruction) and the rest are marked as other mail, so
+ * they are never put on a letter added later. Fewer numbers than letters: nothing is guessed.
  */
 export async function matchByMailingOrder(userId: number, stamps: Map<string, string> = new Map()) {
   const db = getDb();
   const waiting = await lettersAwaitingNumbers(userId);
   if (!waiting.length) return 0;
-  const open = new Set((await loadAudit(userId)).receipts.map((r) => r.trackingNumber));
+  const otherMail = new Set((await db.select({ n: serviceRegister.trackingNumber, notes: serviceRegister.notes }).from(serviceRegister)
+    .where(eq(serviceRegister.userId, userId))).filter((r) => r.notes?.includes(OTHER_MAIL)).map((r) => r.n));
+  const open = new Set((await loadAudit(userId)).receipts.map((r) => r.trackingNumber).filter((n) => !otherMail.has(n)));
   const mails = await db.select({ id: agentProposals.id, documentId: agentProposals.documentId, payload: agentProposals.payload }).from(agentProposals)
     .where(and(eq(agentProposals.userId, userId), eq(agentProposals.kind, "mail"), isNotNull(agentProposals.documentId))).orderBy(asc(agentProposals.id));
   const seen = new Set<string>();
@@ -368,12 +371,13 @@ export async function matchByMailingOrder(userId: number, stamps: Map<string, st
     seen.add(n);
     inDocOrder.push({ n, documentId: m.documentId!, pos: inDocOrder.length });
   }
-  if (inDocOrder.length !== waiting.length) {
-    if (inDocOrder.length) log.info("agent: mailing order not applied (counts differ)", { userId, numbers: inDocOrder.length, letters: waiting.length });
+  if (inDocOrder.length < waiting.length) {
+    if (inDocOrder.length) log.info("agent: mailing order not applied (fewer numbers than letters)", { userId, numbers: inDocOrder.length, letters: waiting.length });
     return 0;
   }
   const allStamped = inDocOrder.every((x) => stamps.has(x.n));
-  const ordered = allStamped ? [...inDocOrder].sort((a, b) => stamps.get(a.n)!.localeCompare(stamps.get(b.n)!) || a.pos - b.pos) : inDocOrder;
+  const sorted = allStamped ? [...inDocOrder].sort((a, b) => stamps.get(a.n)!.localeCompare(stamps.get(b.n)!) || a.pos - b.pos) : inDocOrder;
+  const ordered = sorted.slice(0, waiting.length);
   let assigned = 0;
   for (let i = 0; i < ordered.length; i++) {
     if (!(await assignReceipt(userId, ordered[i].n, waiting[i].mailLabel))) continue;
@@ -384,9 +388,17 @@ export async function matchByMailingOrder(userId: number, stamps: Map<string, st
       payload: JSON.stringify({ matched: ordered[i].n, by: "mailing_order" }),
     });
   }
-  if (assigned) log.info("agent: receipts matched by mailing order", { userId, assigned });
+  // The later numbers on the receipt were other mail: keep them out of future matching.
+  const rest = sorted.slice(waiting.length).map((x) => x.n);
+  if (assigned === waiting.length && rest.length) {
+    const rows = await db.select({ id: serviceRegister.id, notes: serviceRegister.notes }).from(serviceRegister)
+      .where(and(eq(serviceRegister.userId, userId), inArray(serviceRegister.trackingNumber, rest)));
+    for (const r of rows) await db.update(serviceRegister).set({ notes: [r.notes, `${OTHER_MAIL}: stamped after the ${waiting.length} audit letters on the same receipt.`].filter(Boolean).join("\n") }).where(eq(serviceRegister.id, r.id));
+  }
+  if (assigned) log.info("agent: receipts matched by mailing order", { userId, assigned, otherMail: assigned === waiting.length ? rest.length : 0 });
   return assigned;
 }
+const OTHER_MAIL = "Other mail (not an audit letter)";
 
 /** Fire-and-forget form used by page loads and the background reader. */
 const matchFailedAt = new Map<number, number>();
