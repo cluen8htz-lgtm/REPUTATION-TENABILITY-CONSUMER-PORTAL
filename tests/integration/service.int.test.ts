@@ -159,4 +159,22 @@ describe.skipIf(!run)("proof of service (integration)", () => {
     const other = (await api.service.register()).entries.find((e) => e.trackingNumber !== num);
     if (other) expect((await checkTracking(USER, other.id, async () => { throw new UspsNotFound("none"); })).note).toMatch(/no record/);
   });
+  it("puts a receipt filed without its recipient on the one audit letter addressed to the ZIP USPS delivered it to", async () => {
+    const { checkTracking, destinationZip } = await import("../../api/fcba/tracking");
+    const { saveTradeline, loadAudit } = await import("../../api/audit-router");
+    await saveTradeline(USER, null, { bureau: "equifax", furnisher: "ZIPTEST LENDER", accountRoot: "7788", role: "original_creditor", accountStatus: "Charge-off", currentBalance: 300, furnisherAddress: "PO BOX 77\nSPRINGFIELD IL 62794" } as never);
+    try {
+      const letter = (await loadAudit(USER)).letters.find((l) => l.to === "ZIPTEST LENDER")!;
+      const num = "9589071052700000003330";
+      await api.service.add({ letter: "Letter to Addressee not printed", addressee: "Addressee not printed", trackingNumber: num, letterType: "other" });
+      const entry = (await api.service.register()).entries.find((e) => e.trackingNumber === num)!;
+      const reading = { status: "Delivered", summary: "", events: [{ at: "2026-12-06 11:00", text: "Delivered, PO Box", place: "SPRINGFIELD IL 62794", code: "01" }] };
+      expect(destinationZip(reading)).toBe("62794");
+      await checkTracking(USER, entry.id, async () => reading);
+      const after = (await loadAudit(USER)).letters.find((l) => l.mailLabel === letter.mailLabel)!;
+      expect(after.certified).toBe(num);
+    } finally {
+      await db.delete(schema.m2Tradelines).where(eq(schema.m2Tradelines.userId, USER));
+    }
+  });
 });

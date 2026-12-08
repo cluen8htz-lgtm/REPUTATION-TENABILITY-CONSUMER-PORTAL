@@ -461,6 +461,7 @@ export function registerMobileRoutes(app: App) {
   app.get("/api/mobile/audit", async (c) => {
     const user = await requireUser(c);
     if (user instanceof Response) return user;
+    void import("./agent-router").then((m) => m.matchReceiptsSoon(user.id)).catch(() => {});
     return c.json(await loadAudit(user.id));
   });
 
