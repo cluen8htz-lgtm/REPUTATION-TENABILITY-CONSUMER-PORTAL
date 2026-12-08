@@ -72,6 +72,10 @@ export default function AuditPage() {
     onError: (e) => setNotice({ tone: "warn", text: e.message }),
   });
   const removeLine = trpc.audit.removeTradeline.useMutation({ onSuccess: done });
+  const leaveOut = trpc.audit.setLeftOut.useMutation({
+    onSuccess: async (r, v) => { setNotice({ tone: "success", text: `${v.leftOut ? "Left out of" : "Back in"} every letter (${r.updated} bureau entr${r.updated === 1 ? "y" : "ies"} for this account).` }); await done(); },
+    onError: (e) => setNotice({ tone: "warn", text: e.message }),
+  });
   const bg = trpc.agent.backgroundStatus.useQuery(undefined, { refetchInterval: (q) => (q.state.data?.running ? 10000 : false) });
   const rereadReports = trpc.agent.rereadCreditReports.useMutation({
     onSuccess: async (r) => {
@@ -180,7 +184,9 @@ export default function AuditPage() {
             const bad = v.fields.filter((f) => f.verdict !== "COMPLIANT");
             return <tr key={t.id}>
               <td>{BUREAU_LABEL[t.bureau]}</td>
-              <td>{t.furnisher} …{t.accountRoot}<small className="evidence-statute">{ROLE_LABEL[t.role]}{t.originalCreditor ? ` · from ${t.originalCreditor}` : ""}</small></td>
+              <td>{t.furnisher} …{t.accountRoot}<small className="evidence-statute">{ROLE_LABEL[t.role]}{t.originalCreditor ? ` · from ${t.originalCreditor}` : ""}</small>
+                <label className="audit-leave-out"><input type="checkbox" checked={!!t.leftOut} disabled={leaveOut.isPending} onChange={(e) => leaveOut.mutate({ id: t.id, leftOut: e.target.checked })} />Leave out of letters</label>
+                {t.leftOut && <small className="audit-left-out">Not in the furnisher letter or any bureau letter.</small>}</td>
               <td>{t.accountStatus ?? "—"}</td>
               <td>{t.currentBalance !== null && t.currentBalance !== undefined ? `$${t.currentBalance.toLocaleString()}` : "—"}</td>
               <td>{t.dofd ?? "—"}</td>

@@ -2,7 +2,7 @@
  * audit-router.ts — Metro 2 credit-report audit (workspace SOP-FCRA-001 v2.3) for the website. The app uses the same
  * functions through /api/mobile/audit (see mobile-route.ts). The rules live in contracts/metro2.ts.
  */
-import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, like } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { authedQuery, createRouter } from "./middleware";
@@ -45,6 +45,8 @@ export const TradelineSchema = z.object({
   reportDate: optDate,
   reportNumber: optText(60),
   furnisherAddress: optText(500),
+  /** Omitted on a normal save so an edit or a re-read keeps the switch as it is. */
+  leftOut: z.boolean().optional(),
 });
 
 export const IdentitySchema = z.object({
@@ -234,6 +236,19 @@ export async function saveTradeline(userId: number, id: number | null, input: z.
   return { ok: true };
 }
 
+const firstWord = (s: string) => s.toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/)[0] ?? "";
+
+/** Leaves an account out of every letter, or puts it back: the same account on every bureau (same last digits, same furnisher). */
+export async function setLeftOut(userId: number, id: number, leftOut: boolean) {
+  const db = getDb();
+  const [row] = await db.select().from(m2Tradelines).where(and(eq(m2Tradelines.id, id), eq(m2Tradelines.userId, userId)));
+  if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "That tradeline was not found." });
+  const same = (await db.select({ id: m2Tradelines.id, furnisher: m2Tradelines.furnisher, accountRoot: m2Tradelines.accountRoot }).from(m2Tradelines).where(eq(m2Tradelines.userId, userId)))
+    .filter((t) => t.id === row.id || (t.accountRoot === row.accountRoot && firstWord(t.furnisher) === firstWord(row.furnisher)));
+  await db.update(m2Tradelines).set({ leftOut }).where(and(eq(m2Tradelines.userId, userId), inArray(m2Tradelines.id, same.map((t) => t.id))));
+  return { ok: true, updated: same.length };
+}
+
 export async function removeTradeline(userId: number, id: number) {
   await getDb().delete(m2Tradelines).where(and(eq(m2Tradelines.id, id), eq(m2Tradelines.userId, userId)));
   return { ok: true };
@@ -258,6 +273,7 @@ export const auditRouter = createRouter({
     return saveTradeline(ctx.user.id, rowId ?? null, fields);
   }),
   removeTradeline: authedQuery.input(z.object({ id })).mutation(({ ctx, input }) => removeTradeline(ctx.user.id, input.id)),
+  setLeftOut: authedQuery.input(z.object({ id, leftOut: z.boolean() })).mutation(({ ctx, input }) => setLeftOut(ctx.user.id, input.id, input.leftOut)),
   saveIdentity: authedQuery.input(IdentitySchema).mutation(({ ctx, input }) => saveIdentity(ctx.user.id, input)),
   logCertified: authedQuery.input(LogCertifiedSchema)
     .mutation(({ ctx, input }) => logCertified(ctx.user.id, input)),

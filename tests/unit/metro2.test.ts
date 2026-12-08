@@ -213,6 +213,19 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(defectTable(a.findings)).toContain("EXECUTIVE DEFECT TABLE");
     expect(defectTable([])).toContain("(no defects found)");
   });
+
+  it("keeps a left-out account in the findings but out of the furnisher letter, every bureau letter and the DOFD schedule", () => {
+    const out = lines.map((t) => (t.furnisher === "Dade County FCU" ? { ...t, leftOut: true } : t));
+    const a = audit(out, [], consumer, "2026-12-05");
+    const dadeIds = out.filter((t) => t.leftOut).map((t) => t.id);
+    expect(a.findings.some((f) => f.tradelineIds.some((id) => dadeIds.includes(id)))).toBe(true);
+    for (const l of a.letters) {
+      expect(l.tradelineIds.some((id) => dadeIds.includes(id))).toBe(false);
+      expect(l.text).not.toContain("Dade County FCU");
+    }
+    expect(a.letters.some((l) => l.kind === "notice_demand" && l.to === "Dade County FCU")).toBe(false);
+    expect(a.dofd.some((r) => dadeIds.includes(r.tradelineId))).toBe(false);
+  });
 });
 
 describe("Pass 0: § 1681s-2(a)(5) DOFD / anti-re-aging (SOP-FCRA-001 v2.1)", () => {

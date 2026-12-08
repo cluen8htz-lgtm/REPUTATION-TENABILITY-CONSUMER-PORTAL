@@ -245,6 +245,8 @@ export const m2Tradelines = mysqlTable("m2Tradelines", {
   reportDate: varchar("reportDate", { length: 10 }),
   reportNumber: varchar("reportNumber", { length: 60 }),
   furnisherAddress: varchar("furnisherAddress", { length: 500 }),
+  /** Staff chose to leave this account out of every letter (furnisher and bureau); it stays in the audit. */
+  leftOut: boolean("leftOut").default(false).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
