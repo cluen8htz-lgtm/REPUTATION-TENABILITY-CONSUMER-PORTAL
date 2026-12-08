@@ -23,6 +23,8 @@
  * report excerpt is marked [REQUIRES PROOF]. Unknowns in letters are [BRACKETED].
  */
 
+import { a7DemandBlock } from "./a7";
+
 export const BUREAUS = ["experian", "equifax", "transunion"] as const;
 export type Bureau = (typeof BUREAUS)[number];
 export const BUREAU_LABEL: Record<Bureau, string> = { experian: "Experian", equifax: "Equifax", transunion: "TransUnion" };
@@ -679,7 +681,8 @@ export function noticeDemandLetters(lines: Tradeline[], findings: Finding[], con
       ...(collection ? [] : [`15 U.S.C. § 1681s-2(a)(7)(B)(i): ${A7_QUOTE}`]),
       collection
         ? "Identify the original creditor, and produce the original-creditor record of the date of first delinquency you report and of the balance you claim."
-        : "I never received this notice. If you are a financial institution that extended this credit, produce: (a) the date it was provided; (b) the method of delivery; (c) the address used; and (d) a copy of the notice.", "",
+        : "I never received this notice.",
+      ...(collection ? [] : ["", ...a7DemandBlock()]), "",
       "BLOCK 2 — VERIFICATION",
       "If a consumer reporting agency forwards my dispute, § 1681s-2(b)(1) requires a reasonable investigation of each field disputed below. A \"verified\" response should identify the records reviewed; I ask that it also state whether the § 1681s-2(a)(7) notice was given.", "",
       "BLOCK 3 — METRO 2 FIELD DEFECTS (each an independent ground for deletion)",
@@ -736,6 +739,7 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
       "I dispute the following items as inaccurate or incomplete. Each is identified by the exact report language, the specific Metro 2 field defect, and the authority it violates.", "",
       ...(items.length ? items : ["(No tradeline disputes in this letter.)"]), "",
       "Method of verification (§ 1681i(a)(7)): if any furnisher certifies these items as verified, disclose the method of verification, including whether the furnisher provided the notice required by § 1681s-2(a)(7).", "",
+      "Ask each furnisher to produce the notice of negative information required by § 1681s-2(a)(7) and the records behind each field disputed. An item the furnisher cannot support with those records cannot be verified, and under § 1681i(a)(5)(A) must be promptly deleted or modified.", "",
       "Accuracy standard (§ 1681e(b)): reinvestigate against the CDIA Credit Reporting Resource Guide field standards, not merely by forwarding an automated dispute to the furnisher.", "",
       ...bureauDofdExhibit(schedule.filter((r) => mine.some((t) => t.id === r.tradelineId))),
       ...(idFindings.length ? ["Personal identifiers: your file contains " + idFindings.map((f) => f.defect).join("; ") + ". Correct my identifiers and re-associate every tradeline to the correct consumer.", ""] : []),

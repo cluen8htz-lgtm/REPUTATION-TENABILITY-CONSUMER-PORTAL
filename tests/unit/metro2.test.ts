@@ -214,6 +214,16 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(defectTable([])).toContain("(no defects found)");
   });
 
+  it("demands proof of every § 1681s-2(a)(7) notice element from the creditor, and says an unproven item cannot be verified", () => {
+    const a = audit(lines, [], consumer, "2026-12-05");
+    const oc = a.letters.find((l) => l.kind === "notice_demand" && l.to === "Dade County FCU")!;
+    for (const cite of ["(A)(i)", "(B)(i)", "(B)(ii)", "(C)(i)", "(C)(ii)", "§ 6809", "§ 1637(a)", "Appendix B", "written policies and procedures"]) expect(oc.text).toContain(cite);
+    expect(oc.text).toMatch(/§ 1681s-2\(b\)\(1\)\(E\)[\s\S]*\(i\) modified, \(ii\) deleted, or \(iii\) permanently blocked/);
+    const buyer = a.letters.find((l) => l.kind === "notice_demand" && l.to === "LVNV Funding")!;
+    expect(buyer.text).not.toMatch(/§ 1637\(a\)|permanently blocked/);
+    expect(a.letters.find((l) => l.kind === "bureau_dispute")!.text).toContain("§ 1681i(a)(5)(A)");
+  });
+
   it("keeps a left-out account in the findings but out of the furnisher letter, every bureau letter and the DOFD schedule", () => {
     const out = lines.map((t) => (t.furnisher === "Dade County FCU" ? { ...t, leftOut: true } : t));
     const a = audit(out, [], consumer, "2026-12-05");
