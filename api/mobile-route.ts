@@ -27,6 +27,8 @@
  *   POST /api/mobile/audit/tradelines         tradeline fields → the audit
  *   PUT  /api/mobile/audit/tradelines/:id     tradeline fields → the audit
  *   DELETE /api/mobile/audit/tradelines/:id   → the audit
+ *   POST /api/mobile/audit/tradelines/:id/leave-out {leftOut} → {updated, audit}; leaves that account (on every
+ *                                     bureau) out of the furnisher and bureau letters, or puts it back
  *   GET  /api/mobile/disputes         → Dispute Center {disputes (rounds, letters, gate, suggestions), fields, playbooks, results, exhibits, service}
  *   POST /api/mobile/disputes                 dispute fields → the Dispute Center (201; creates the three bureau packets)
  *   PUT  /api/mobile/disputes/:id             dispute fields → the Dispute Center
@@ -109,7 +111,7 @@ import { EntryInput, UseInput, attachPrecedent, loadCaselaw, removeEntry, remove
 import { STATUTES, TOPICS } from "@contracts/caselaw";
 import { DisputeInput, RoundPatch, acceptViolation, addRound, loadDisputes, removeDispute, removeRound, saveDispute, updateRound } from "./dispute-router";
 import { EventInput, SheetInput, addEvent, confirmSheet, loadIntake, removeEvent, removeSheet, saveParams, saveSheet } from "./intake-router";
-import { IdentitySchema, LogCertifiedSchema, TradelineSchema, UseReceiptSchema, loadAudit, logCertified, removeTradeline, useReceipt, saveIdentity, saveTradeline } from "./audit-router";
+import { IdentitySchema, LogCertifiedSchema, TradelineSchema, UseReceiptSchema, loadAudit, logCertified, removeTradeline, setLeftOut, useReceipt, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 import { log } from "./lib/logger";
 import { redeemAppCode } from "./auth/app-handoff";
@@ -490,6 +492,21 @@ export function registerMobileRoutes(app: App) {
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Unknown tradeline." }, 400);
     await removeTradeline(user.id, id);
     return c.json(await loadAudit(user.id));
+  });
+  app.post("/api/mobile/audit/tradelines/:id/leave-out", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const id = Number(c.req.param("id"));
+    const parsed = z.object({ leftOut: z.boolean() }).safeParse(await c.req.json().catch(() => ({})));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Unknown tradeline." }, 400);
+    if (!parsed.success) return c.json({ error: "Say whether to leave it out (leftOut: true or false)." }, 400);
+    try {
+      const { updated } = await setLeftOut(user.id, id, parsed.data.leftOut);
+      return c.json({ updated, audit: await loadAudit(user.id) });
+    } catch (error) {
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
   });
   app.post("/api/mobile/audit/certified", async (c) => {
     const user = await requireUser(c);
