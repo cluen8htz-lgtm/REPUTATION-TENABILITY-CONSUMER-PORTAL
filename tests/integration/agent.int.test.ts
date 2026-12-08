@@ -201,4 +201,32 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect(rows.map((x) => x.kind)).toEqual(["note"]);
     expect(rows[0].summary).toMatch(/already read/);
   });
+  it("puts a receipt's certified number on the audit letter it was mailed with, with nothing typed", async () => {
+    const { saveTradeline, loadAudit } = await import("../../api/audit-router");
+    await saveTradeline(USER, null, { bureau: "experian", furnisher: "ADS/ZEPHYR/QUILL CREDIT CARD", accountRoot: "4321", role: "original_creditor", accountStatus: "Charge-off", currentBalance: 500, furnisherAddress: "PO BOX 1\nCOLUMBUS OH 43218" } as never);
+    const letter = (await loadAudit(USER)).letters.find((l) => l.kind === "notice_demand" && l.to.includes("QUILL"))!;
+    expect(letter.certified).toBeNull();
+    const { blob } = await import("../../api/lib/blob");
+    const k = `${key}.receipt`;
+    await blob().put(k, new TextEncoder().encode("PS Form 3800"), "text/plain");
+    await db.insert(schema.documents).values({ userId: USER, fileKey: k, fileName: "receipt-3800.txt", contentType: "text/plain", size: 12, category: "other", folder: "Other" });
+    let prompt = "";
+    const nums = ["9589071052700000001114", "9589071052700000001121"];
+    await agent.readNextDocument(USER, async (o: { prompt: string }) => {
+      prompt = o.prompt;
+      return { ...reading, docType: "mail_receipt", courtCase: null, sheet: [], events: [], tradelines: [], reportIdentity: null, certifiedMail: [
+        // Written differently from the letter's recipient; the agent names the letter.
+        { trackingNumber: nums[0], addressee: "Zephyr Bank", mailedDate: "2026-12-07", letter: null, forLetter: letter.mailLabel },
+        // A second number for the same letter is not put on it.
+        { trackingNumber: nums[1], addressee: "Zephyr Bank", mailedDate: "2026-12-07", letter: null, forLetter: letter.mailLabel },
+      ] };
+    });
+    expect(prompt).toContain(`- ${letter.mailLabel} | ${letter.to} | PO BOX 1, COLUMBUS OH 43218`);
+    const after = (await loadAudit(USER)).letters.find((l) => l.mailLabel === letter.mailLabel)!;
+    expect(after.certified).toBe(nums[0]);
+    expect(after.text).toContain("Certified Mail No. 9589 0710 5270 0000 0011 14");
+    const rows = await db.select().from(schema.serviceRegister).where(eq(schema.serviceRegister.userId, USER));
+    expect(rows.find((r) => r.trackingNumber === nums[0])!.letter).toBe(letter.mailLabel);
+    expect(rows.find((r) => r.trackingNumber === nums[1])!.letter).not.toBe(letter.mailLabel);
+  });
 });
