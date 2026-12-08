@@ -269,4 +269,32 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect((await agent.matchReceipts(USER, matcher)).skipped).toBe(true);
     expect(calls).toBe(asked);
   });
+  it("by mailing order: with as many unmatched numbers as waiting letters, the earliest stamp goes on the first letter", async () => {
+    const { loadAudit, lettersAwaitingNumbers } = await import("../../api/audit-router");
+    const { blob } = await import("../../api/lib/blob");
+    const { inArray } = await import("drizzle-orm");
+    // Start from no unmatched numbers.
+    const stale = (await loadAudit(USER)).receipts.map((r) => r.id);
+    if (stale.length) await db.delete(schema.serviceRegister).where(inArray(schema.serviceRegister.id, stale));
+    const waiting = await lettersAwaitingNumbers(USER);
+    expect(waiting.length).toBeGreaterThan(0);
+    const nums = waiting.map((_, i) => `958907105270097041${String(10 + i).padStart(2, "0")}00`.slice(0, 22));
+    const extra = "9589071052700970419999";
+    const k = `${key}.order`;
+    await blob().put(k, new TextEncoder().encode("USPS retail receipt"), "text/plain");
+    await db.insert(schema.documents).values({ userId: USER, fileKey: k, fileName: "usps-receipt.txt", contentType: "text/plain", size: 19, category: "other", folder: "Other" });
+    await agent.readNextDocument(USER, async () => ({ ...reading, docType: "mail_receipt", courtCase: null, sheet: [], events: [], tradelines: [], reportIdentity: null,
+      certifiedMail: [...nums, extra].map((n) => ({ trackingNumber: n, addressee: null, mailedDate: null, letter: null })) }));
+    // One number too many: nothing is guessed.
+    expect(await agent.matchByMailingOrder(USER)).toBe(0);
+    await db.delete(schema.serviceRegister).where(and(eq(schema.serviceRegister.userId, USER), eq(schema.serviceRegister.trackingNumber, extra)));
+    // Stamps run backwards through the document: the last number was mailed first.
+    const stamps = new Map(nums.map((n, i) => [n, `2026-12-01 ${String(17 - i).padStart(2, "0")}:00`]));
+    expect(await agent.matchByMailingOrder(USER, stamps)).toBe(waiting.length);
+    const letters = (await loadAudit(USER)).letters;
+    expect(letters.find((l) => l.mailLabel === waiting[0].mailLabel)!.certified).toBe(nums[nums.length - 1]);
+    expect(letters.find((l) => l.mailLabel === waiting[waiting.length - 1].mailLabel)!.certified).toBe(nums[0]);
+    const notes = await db.select().from(schema.agentProposals).where(and(eq(schema.agentProposals.userId, USER), eq(schema.agentProposals.kind, "note")));
+    expect(notes.some((n) => n.summary.includes("by mailing order (stamped 2026-12-01"))).toBe(true);
+  });
 });
