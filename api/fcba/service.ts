@@ -17,6 +17,7 @@ import {
   type LetterType, type RegisterRow, type ServiceStatus,
 } from "@contracts/service";
 import { fileFcbaExhibit } from "../fcba-router";
+import { uspsConfigured } from "../lib/usps";
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** "2026-12-05" or "2026-12-05 14:07". */
@@ -122,7 +123,7 @@ export async function listServiceRegister(userId: number) {
   // Untracked = unserved (Doctrine 13): correspondence exhibits that no certified letter in the register points to.
   const untracked = stmts.filter((s) => s.category === "disputes" && !s.parentId && !linked.has(s.id)).map((s) => ({ id: s.id, label: s.label, fileName: s.fileName }));
   const caseInfo = { matter: info?.matter, defendant: info?.defendant };
-  return { entries, untracked, registerText: registerText(caseInfo, registerRows), registerCsv: registerCsv(registerRows) };
+  return { entries, untracked, registerText: registerText(caseInfo, registerRows), registerCsv: registerCsv(registerRows), autoTracking: uspsConfigured() };
 }
 
 export async function addServiceEntry(userId: number, input: z.infer<typeof ServiceInputSchema>) {

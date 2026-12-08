@@ -59,6 +59,11 @@ export const env = {
   anthropicModel: optional("ANTHROPIC_MODEL", "claude-opus-5-5"),
   aiDisabled: optional("AI_DISABLED") === "true",
 
+  // Optional USPS APIs (developers.usps.com): automatic certified-mail tracking in Proof of service.
+  uspsClientId: optional("USPS_CLIENT_ID"),
+  uspsClientSecret: optional("USPS_CLIENT_SECRET"),
+  uspsApiBase: optional("USPS_API_BASE", "https://apis.usps.com"),
+
   // RT Call Recorder (Twilio recording line). Off until all three are set.
   twilioAccountSid: optional("TWILIO_ACCOUNT_SID"),
   twilioAuthToken: optional("TWILIO_AUTH_TOKEN"),

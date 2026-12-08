@@ -173,4 +173,6 @@ if (env.isProduction) {
   serve({ fetch: app.fetch, port }, () => {
     log.info(`Server running on http://localhost:${port}/`);
   });
+  const { startTrackingPoller } = await import("./fcba/tracking");
+  startTrackingPoller();
 }

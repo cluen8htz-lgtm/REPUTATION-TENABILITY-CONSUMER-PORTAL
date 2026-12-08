@@ -134,4 +134,29 @@ describe.skipIf(!run)("proof of service (integration)", () => {
     expect(up.status).toBe(201);
     expect((await up.json()).exhibitLabel).toBe("Exhibit A-2");
   });
+  it("tracks USPS automatically: moves the status, records delivery at the scan time and files the tracking record", async () => {
+    const { checkTracking } = await import("../../api/fcba/tracking");
+    const num = "9589071052700000002227";
+    await api.service.add({ letter: "Tracking test letter", addressee: "Example Bank\nPO Box 1\nAnytown FL 33101", trackingNumber: num, mailedDate: "2026-12-01", letterType: "other" });
+    const entry = (await api.service.register()).entries.find((e) => e.trackingNumber === num)!;
+    const events = [{ at: "2026-12-02 15:41", text: "USPS in possession of item", place: "MIAMI FL", code: "03" }];
+    const r1 = await checkTracking(USER, entry.id, async () => ({ status: "Accepted", summary: "", events }));
+    expect(r1).toMatchObject({ status: "in_possession", changed: true, filed: null });
+    const delivered = [{ at: "2026-12-05 10:23", text: "Delivered, In/At Mailbox", place: "ANYTOWN FL 33101", code: "01" }, ...events];
+    const r2 = await checkTracking(USER, entry.id, async () => ({ status: "Delivered", summary: "Delivered.", events: delivered }));
+    expect(r2.status).toBe("delivered");
+    expect(r2.filed).toBeTruthy();
+    const after = (await api.service.register()).entries.find((e) => e.trackingNumber === num)!;
+    expect(after.status).toBe("delivered");
+    expect(after.served).toBe(true);
+    expect(after.deliveredDate).toBe("2026-12-05");
+    expect(after.deliveryExhibit).toBe(r2.filed);
+    const [file] = await db.select().from(schema.fcbaStatements).where(eq(schema.fcbaStatements.exhibitLabel, r2.filed!));
+    expect(file.fileName).toBe(`USPS_tracking_${num}.pdf`);
+    // Asking again changes nothing and files nothing twice.
+    expect(await checkTracking(USER, entry.id, async () => ({ status: "Delivered", summary: "", events: delivered }))).toMatchObject({ changed: false, filed: null });
+    const { UspsNotFound } = await import("../../api/lib/usps");
+    const other = (await api.service.register()).entries.find((e) => e.trackingNumber !== num);
+    if (other) expect((await checkTracking(USER, other.id, async () => { throw new UspsNotFound("none"); })).note).toMatch(/no record/);
+  });
 });

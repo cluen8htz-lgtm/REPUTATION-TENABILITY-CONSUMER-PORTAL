@@ -154,3 +154,59 @@ export function registerCsv(rows: RegisterRow[]): string {
 }
 
 export const subExhibitLabel = (parentLabel: string, n: number) => `${parentLabel}-${n}`;
+
+/** One scan event from USPS tracking. `at` is "YYYY-MM-DD HH:MM" (local to the scan) when USPS gives a time. */
+export type UspsEvent = { at: string | null; text: string; place: string; code: string | null };
+export type UspsReading = { status: string; summary: string; events: UspsEvent[] };
+
+/** Where each status sits on the ladder; a reading never moves an entry backwards. */
+const LADDER: Record<ServiceStatus, number> = {
+  label_created: 0, in_possession: 1, in_transit: 2, held: 3, notice_left: 3, no_such_number: 0, delivered: 4, returned: 5, return_receipt: 6,
+};
+
+/** The register status a USPS tracking text means (null when it says nothing we track). */
+export function statusFromUsps(text: string, code: string | null = null): ServiceStatus | null {
+  const t = text.toLowerCase();
+  if (/return(ed)? to sender|being returned/.test(t)) return "returned";
+  if (code === "01" || (/\bdelivered\b/.test(t) && !/out for delivery|delivery attempt|undeliverable|not delivered/.test(t))) return "delivered";
+  if (/notice left|delivery attempt|no access to delivery location|no authorized recipient/.test(t)) return "notice_left";
+  if (/available for pickup|held at|holding|reminder to schedule redelivery/.test(t)) return "held";
+  if (/in transit|arrived|departed|out for delivery|processed|moving through|en route/.test(t)) return "in_transit";
+  if (/accepted|usps in possession|picked up|origin post office/.test(t)) return "in_possession";
+  if (/pre-shipment|label created|shipping label|awaiting item/.test(t)) return "label_created";
+  return null;
+}
+
+/**
+ * What a USPS reading changes on a register entry: the new status and when it happened, or null.
+ * Delivered and later statuses never move back, and nothing moves an entry down the ladder,
+ * except an exception (held, notice left) on an undelivered item.
+ */
+export function trackingUpdate(current: ServiceStatus, reading: UspsReading): { status: ServiceStatus; at: string | null } | null {
+  const newestFirst = [...reading.events].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  const delivered = reading.events.find((e) => statusFromUsps(e.text, e.code) === "delivered");
+  const next = statusFromUsps(reading.status) ?? (newestFirst[0] ? statusFromUsps(newestFirst[0].text, newestFirst[0].code) : null) ?? (delivered ? "delivered" : null);
+  if (!next || next === current) return null;
+  if (isServed(current) || current === "returned") return null;
+  const up = LADDER[next] > LADDER[current] || (isException(next) && !isServed(current)) || current === "no_such_number";
+  if (!up) return null;
+  const at = next === "delivered" ? delivered?.at ?? newestFirst[0]?.at ?? null : newestFirst.find((e) => statusFromUsps(e.text, e.code) === next)?.at ?? newestFirst[0]?.at ?? null;
+  return { status: next, at };
+}
+
+/** Plain-text USPS tracking record, filed as the delivery confirmation exhibit. */
+export function trackingRecordText(entry: { trackingNumber: string; letter: string; addressee: string; mailedDate: string | null }, reading: UspsReading, retrievedAt: string) {
+  return [
+    "USPS TRACKING RECORD",
+    `Certified Mail No. ${formatTracking(entry.trackingNumber)}`,
+    `Letter: ${entry.letter}`,
+    `Addressee: ${entry.addressee.replace(/\n/g, ", ")}`,
+    `Mailed: ${entry.mailedDate ?? "not recorded"}`,
+    `USPS status: ${reading.status}${reading.summary ? ` (${reading.summary})` : ""}`,
+    `Retrieved from the USPS Tracking API (apis.usps.com) on ${retrievedAt} UTC.`,
+    `Public tracking page: ${uspsTrackingUrl(entry.trackingNumber)}`,
+    "",
+    "Scan history (newest first):",
+    ...[...reading.events].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map((e) => `${e.at ?? "date not given"}  ${e.text}${e.place ? `, ${e.place}` : ""}`),
+  ];
+}
