@@ -186,3 +186,9 @@
 .audit-tracking { margin-top: 14px; }
 .audit-tracking h3 { margin: 0 0 8px; font-size: 15px; }
 .audit-tracking .pos-card { margin: 0; }
+
+/* Audit letters: pick a certified number already in Proof of service */
+.certified-picks ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.certified-picks li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line, #e3dccd); border-radius: 10px; }
+.certified-picks li span { overflow-wrap: anywhere; min-width: 0; }
+.certified-picks summary { cursor: pointer; font-weight: 600; margin-top: 6px; }
