@@ -24,7 +24,7 @@ import { blob } from "./lib/blob";
 import { log } from "./lib/logger";
 import { AiUnavailable, aiConfigured, extractJson, type Attachment } from "./ai/llm";
 import { EventInput, addEvent, saveSheet } from "./intake-router";
-import { IdentitySchema, TradelineSchema, loadAudit, saveIdentity, saveTradeline } from "./audit-router";
+import { IdentitySchema, TradelineSchema, assignReceipt, lettersAwaitingNumbers, loadAudit, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, addServiceEntry, listServiceRegister } from "./fcba/service";
 import { analyzeFcbaExhibit, fileFcbaExhibit } from "./fcba-router";
 import { assertServiceArea } from "./portal-router";
@@ -70,6 +70,7 @@ export const DocumentReading = z.object({
   certifiedMail: z.array(z.object({
     trackingNumber: z.string().describe("The full certified-mail / USPS tracking number as printed (20-22 digits)."),
     addressee: nullText, mailedDate: nullText, letter: nullText.describe("What was mailed, if printed or written on the label."),
+    forLetter: nullText.optional().describe("The exact label of the audit letter (from the list in the prompt) this number was mailed with, only when the receipt's addressee or address clearly matches that letter's recipient; otherwise null."),
   })).describe("Every certified-mail label, PS Form 3800 receipt or green card shown in the document."),
 });
 export type DocumentReading = z.infer<typeof DocumentReading>;
@@ -96,7 +97,8 @@ Rules:
 - furnisherAddress (SOP § 5C.4.4–5C.5, required for every tradeline whose report prints it): the furnisher's mailing address exactly as printed in that account's Contact Info / creditor contact block, as two lines separated by a newline: "NUMBER STREET NAME" (or "PO BOX 1234") then "CITY STATE ZIP" (e.g. "PO BOX 9786\nCEDAR RAPIDS IA 52409"). Never a phone number, website or a bracketed note; null only if the report prints no address for that account.
 - events: dated facts printed on the document (statement date, letter date, filing date, service date), one line each.
 - reportIdentity only for a credit report: copy the names, addresses (one per line), date of birth and the LAST 4 digits of the SSN as the bureau prints them.
-- certifiedMail: copy every certified-mail number exactly, digit for digit, from labels, PS Form 3800 receipts and green cards. Never invent or complete a number.`;
+- certifiedMail: copy every certified-mail number exactly, digit for digit, from labels, PS Form 3800 receipts and green cards. Never invent or complete a number.
+- certifiedMail forLetter: when the prompt lists audit letters waiting for a certified number, set forLetter to the exact label of the letter whose recipient name or address matches the receipt's "Sent To" / addressee (the same company, even if the name is written differently, e.g. "Comenity Bank" for "ADS/COMENITY/ZALES CREDIT CARD", or the same PO box and ZIP). Use each label for at most one number. Null when no letter clearly matches.`;
 
 function sheetValues(items: DocumentReading["sheet"]) {
   const raw: Record<string, unknown> = {};
@@ -183,7 +185,12 @@ export function proposalsFrom(reading: DocumentReading, fileName: string) {
       letter: text(m.letter, 255) ?? `Letter to ${addressee.split("\n")[0]}`.slice(0, 255), addressee, trackingNumber: digits, mailedDate: date(m.mailedDate),
       letterType: BUREAU_RE.test(addressee) ? "fcra_bureau" : "other", notes: `Read by the AI agent from ${fileName}.`,
     });
-    if (parsed.success) rows.push({ kind: "mail", status: "proposed", summary: `Certified mail ${parsed.data.trackingNumber} to ${addressee.split("\n")[0]}`.slice(0, 600), payload: parsed.data });
+    const forLetter = text(m.forLetter, 255);
+    if (parsed.success) rows.push({
+      kind: "mail", status: "proposed",
+      summary: `Certified mail ${parsed.data.trackingNumber} to ${addressee.split("\n")[0]}${forLetter ? ` (for ${forLetter})` : ""}`.slice(0, 600),
+      payload: forLetter ? { ...parsed.data, forLetter } : parsed.data,
+    });
   }
   return rows;
 }
@@ -250,6 +257,13 @@ export function missingContact(p: Partial<typeof clientProfiles.$inferSelect> | 
   return need.filter(([k]) => !String(p?.[k] ?? "").trim()).map(([, label]) => label);
 }
 
+/** The audit letters still waiting for a certified number, for the agent to match receipts to. */
+async function awaitingList(userId: number) {
+  const open = await lettersAwaitingNumbers(userId).catch(() => []);
+  if (!open.length) return "";
+  return `\nAudit letters waiting for a certified-mail number (label | recipient | address):\n${open.map((l) => `- ${l.mailLabel} | ${l.to} | ${l.address || "address not printed"}`).join("\n")}`;
+}
+
 async function readNext(userId: number, reader: Reader) {
   const db = getDb();
   const queue = await unreadDocuments(userId);
@@ -274,7 +288,7 @@ async function readNext(userId: number, reader: Reader) {
   const prompt = `Client intake: name ${profile?.fullName || "not given"}, state ${profile?.state ?? "not given"}, county ${profile?.county ?? "not given"}, concern "${profile?.serviceInterest ?? "not given"}".
 Client's own account (their words, not evidence): ${(profile?.intakeNotes ?? "none").slice(0, 2000)}
 Document: "${doc.fileName}", uploaded as "${doc.folder}".
-Extraction sheet fields you may fill (key, label, type): ${SHEET_FIELDS.map(describeField).join("; ")}.`;
+Extraction sheet fields you may fill (key, label, type): ${SHEET_FIELDS.map(describeField).join("; ")}.${await awaitingList(userId)}`;
   try {
     const reading = await reader({ prompt, system: AGENT_SYSTEM, attachment: { bytes: await blob().get(doc.fileKey), contentType: type, title: doc.fileName } });
     // The client may have deleted their account while Claude was reading: save nothing then.
@@ -344,10 +358,13 @@ async function apply(userId: number, p: typeof agentProposals.$inferSelect, exhi
     case "identity": await saveIdentity(userId, IdentitySchema.parse(payload)); return {};
     case "mail": {
       const m = ServiceInputSchema.parse(payload);
+      const forLetter = typeof payload.forLetter === "string" ? payload.forLetter : null;
       const [same] = await db.select({ id: serviceRegister.id }).from(serviceRegister).where(and(eq(serviceRegister.userId, userId), eq(serviceRegister.trackingNumber, m.trackingNumber)));
-      if (same) return { skipped: "this number is already in Proof of service" };
-      const r = await addServiceEntry(userId, m);
-      return { warning: r.warning };
+      const r = same ? null : await addServiceEntry(userId, m);
+      // The number goes on the audit letter it was mailed with, so it prints there without anyone typing it.
+      const onLetter = forLetter ? await assignReceipt(userId, m.trackingNumber, forLetter) : false;
+      if (same) return { skipped: onLetter ? "this number was already in Proof of service; now on its letter" : "this number is already in Proof of service" };
+      return { warning: r?.warning ?? null };
     }
     case "event": {
       const e = EventInput.parse(payload);

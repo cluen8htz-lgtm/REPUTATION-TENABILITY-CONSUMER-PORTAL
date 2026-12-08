@@ -26,6 +26,17 @@ describe("agent proposals", () => {
     expect(rows.find((r) => r.kind === "exhibit")!.payload).toMatchObject({ category: "tracking" });
   });
 
+  it("keeps the audit letter the agent matched a receipt to", () => {
+    const rows = proposalsFrom({ ...base, docType: "mail_receipt", certifiedMail: [
+      { trackingNumber: "9589071052701234567890", addressee: "Comenity Bank", mailedDate: null, letter: null, forLetter: "Credit audit: ADS/COMENITY …1234 furnisher dispute" },
+      { trackingNumber: "9589071052701234567906", addressee: "Unknown", mailedDate: null, letter: null, forLetter: null },
+    ] }, "r.jpg");
+    const mail = rows.filter((r) => r.kind === "mail");
+    expect(mail[0].payload).toMatchObject({ forLetter: "Credit audit: ADS/COMENITY …1234 furnisher dispute" });
+    expect(mail[0].summary).toContain("(for Credit audit: ADS/COMENITY …1234 furnisher dispute)");
+    expect(mail[1].payload).not.toHaveProperty("forLetter");
+  });
+
   it("takes a credit report's identity section with the SSN cut to its last 4 digits", () => {
     const rows = proposalsFrom({ ...base, docType: "credit_report", reportIdentity: { bureau: "transunion", names: "JANE DOE\nJANE A DOE", addresses: "1 MAIN ST MIAMI FL", ssnLast4: "XXX-XX-1234", dob: "1980-05-06" } }, "tu.pdf");
     expect(rows.find((r) => r.kind === "identity")!.payload).toMatchObject({ bureau: "transunion", ssnLast4: "1234", dob: "1980-05-06" });

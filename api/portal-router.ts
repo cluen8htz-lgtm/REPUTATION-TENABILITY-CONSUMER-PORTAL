@@ -17,7 +17,8 @@ import {
 } from "@db/schema";
 import { DOCUMENT_CATEGORIES, SERVICE_AREAS } from "@contracts/portal";
 import { blob, decodeUpload, makeKey, sniffContentType } from "./lib/blob";
-import { AiUnavailable, generateDraft } from "./ai/llm";
+import { AiUnavailable, aiConfigured, generateDraft } from "./ai/llm";
+import { log } from "./lib/logger";
 import * as recorder from "./voice/recorder";
 
 /** Recorder errors are user-facing messages; everything else stays generic. */
@@ -163,6 +164,15 @@ export const portalRouter = createRouter({
         category: category.value,
         folder: category.folder,
       }).$returningId();
+      // Staff uploads, and uploads after the client submitted, are read by the AI agent right away (on submit otherwise):
+      // receipts reach Proof of service and their certified numbers print on the letters without anyone typing them.
+      if (aiConfigured()) {
+        const profile = ctx.staff ? null : await getDb().query.clientProfiles.findFirst({ where: eq(clientProfiles.userId, ctx.user.id), columns: { intakeCompleted: true } });
+        if (ctx.staff || profile?.intakeCompleted) {
+          const userId = ctx.user.id;
+          void import("./agent-router").then((m) => m.readAllInBackground(userId)).catch((error) => log.warn("agent: read after upload not started", { userId, error: String(error) }));
+        }
+      }
       return { id, key: saved.key };
     }),
 

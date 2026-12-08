@@ -179,6 +179,32 @@ async function claimReceipt(userId: number, entryId: number, mailLabel: string, 
     .where(and(eq(serviceRegister.id, entryId), eq(serviceRegister.userId, userId)));
 }
 
+/** Audit letters still waiting for a certified number, with the recipient's address lines from the letter (for the agent). */
+export async function lettersAwaitingNumbers(userId: number) {
+  const claimed = new Set((await certifiedRows(userId)).map((m) => m.letter));
+  return (await loadAudit(userId)).letters.filter((l) => !claimed.has(l.mailLabel)).map((l) => {
+    const lines = l.text.split("\n").map((x) => x.trim());
+    const at = lines.findIndex((x) => x.length > 0 && x.toUpperCase().startsWith(l.to.toUpperCase()));
+    const address = at >= 0 ? lines.slice(at + 1, at + 3).filter((x) => x && !/^re:/i.test(x)).join(", ") : "";
+    return { mailLabel: l.mailLabel, to: l.to, address };
+  });
+}
+
+/**
+ * The agent read a receipt and named the audit letter it was mailed with: file that Proof of service entry under the
+ * letter so its number prints there. Does nothing if the letter is gone or already has a number, or the number is
+ * already used by another letter or a dispute round.
+ */
+export async function assignReceipt(userId: number, trackingNumber: string, mailLabel: string) {
+  if (!mailLabel.startsWith(MAIL_PREFIX)) return false;
+  const letter = (await loadAudit(userId)).letters.find((l) => l.mailLabel === mailLabel);
+  if (!letter || (await certifiedRows(userId)).some((m) => m.letter === mailLabel)) return false;
+  const entry = (await openReceipts(userId)).find((m) => m.trackingNumber === trackingNumber.replace(/\D/g, ""));
+  if (!entry) return false;
+  await claimReceipt(userId, entry.id, mailLabel, letter.kind);
+  return true;
+}
+
 export const UseReceiptSchema = z.object({ mailLabel: z.string().max(255).startsWith(MAIL_PREFIX), entryId: z.number().int().positive() });
 
 /** Staff pick a number already in Proof of service (e.g. read from an uploaded receipt) for an audit letter. */
