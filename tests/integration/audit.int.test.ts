@@ -146,6 +146,26 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     }
   });
 
+  it("does not offer a second copy of a number already on a letter, and letters that print a number are not waiting", async () => {
+    const { getDb } = await import("../../api/queries/connection");
+    const { serviceRegister } = await import("../../db/schema");
+    const { and, eq } = await import("drizzle-orm");
+    const { lettersAwaitingNumbers } = await import("../../api/audit-router");
+    const num = "9589071052700000004443";
+    try {
+      const letter = (await api.audit.load()).letters.find((l) => l.certified)!;
+      expect((await lettersAwaitingNumbers(USER)).map((l) => l.mailLabel)).not.toContain(letter.mailLabel);
+      // The same number as the one printed on a letter, filed again from a receipt.
+      await api.service.add({ letter: "Letter to Addressee not printed", addressee: "Addressee not printed", trackingNumber: letter.certified!, letterType: "other" }).catch(() => null);
+      await api.service.add({ letter: "Letter to Addressee not printed", addressee: "Addressee not printed", trackingNumber: num, letterType: "other" });
+      const r = (await api.audit.load()).receipts.map((x) => x.trackingNumber);
+      expect(r).toContain(num);
+      expect(r).not.toContain(letter.certified);
+    } finally {
+      await getDb().delete(serviceRegister).where(and(eq(serviceRegister.userId, USER), eq(serviceRegister.letter, "Letter to Addressee not printed")));
+    }
+  });
+
   it("serves the same audit to the app", async () => {
     const { Hono } = await import("hono");
     const { registerMobileRoutes } = await import("../../api/mobile-route");
