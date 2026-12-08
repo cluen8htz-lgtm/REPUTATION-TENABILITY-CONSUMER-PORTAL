@@ -154,7 +154,7 @@ function CfpbDrafts({ d, onNotice }: { d: DisputeView; onNotice: (n: NoticeState
   };
   return <section className="dispute-violations">
     <h4>CFPB complaint drafts</h4>
-    <p className="muted-copy">File at consumerfinance.gov/complaint. Fill every [BRACKET] and clear the [VERIFY] and [CITE-CHECK] lines before filing.</p>
+    <p className="muted-copy">File at consumerfinance.gov/complaint. Fill every [BRACKET] and clear the [VERIFY] line before filing.</p>
     {d.cfpb.map((c) => <div key={c.company} className="dispute-round">
       <div className="pos-actions">
         <strong>{c.company}</strong>

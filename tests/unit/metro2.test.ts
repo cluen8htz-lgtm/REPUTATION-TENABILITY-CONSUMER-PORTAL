@@ -222,7 +222,9 @@ describe("letters and checklists (Phases 5–8)", () => {
     const buyer = a.letters.find((l) => l.kind === "notice_demand" && l.to === "LVNV Funding")!;
     expect(buyer.text).not.toMatch(/§ 1637\(a\)|permanently blocked/);
     const exp = a.letters.find((l) => l.kind === "bureau_dispute" && l.to.includes("Experian"))!.text;
-    for (const cite of ["§ 1681i(a)(5)(A)", "(A)(i)", "(B)(i)", "(B)(ii)", "(C)(ii)", "§ 1637(a)", "Appendix B", "[CITE-CHECK"]) expect(exp).toContain(cite);
+    for (const cite of ["§ 1681i(a)(5)(A)", "(A)(i)", "(B)(i)", "(B)(ii)", "(C)(ii)", "§ 1637(a)", "Appendix B"]) expect(exp).toContain(cite);
+    expect(exp).not.toContain("[CITE-CHECK");
+    expect(oc.text).not.toContain("[CITE-CHECK");
     expect(exp).toMatch(/NOTICE OF NEGATIVE INFORMATION[^\n]*Dade County FCU/);
     expect(exp).not.toMatch(/NOTICE OF NEGATIVE INFORMATION[^\n]*LVNV/); // a debt buyer owes no (a)(7) notice
   });

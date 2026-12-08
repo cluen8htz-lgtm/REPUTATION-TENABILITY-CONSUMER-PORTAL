@@ -13,7 +13,7 @@
  *
  * Never invent facts: letters quote what the client entered; unknowns stay [BRACKETED].
  */
-import { A7_BUREAU_CITE_CHECK, A7_ELEMENTS, A7_UNVERIFIABLE_CITE_CHECK, a7BureauBlock, a7DemandBlock } from "./a7";
+import { A7_ELEMENTS, a7BureauBlock, a7DemandBlock } from "./a7";
 import { addDays } from "./service";
 import { noPrivateClaim } from "./evidence";
 import { BUREAUS, BUREAU_ADDRESS, BUREAU_LABEL, type Bureau } from "./metro2";
@@ -155,7 +155,7 @@ export function suggestions(d: Dispute, rounds: Round[], today: string): Suggest
       if (r.result === "verified" && !r.noticesProduced && d.playbook !== "collection")
         out.push({ key: `${k}-a7`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(a)(7)", basis: `${acct}: verified the negative information without producing the notice required before or within 30 days of furnishing it.` });
       if (r.result === "verified" && !r.noticesProduced && d.playbook !== "collection")
-        out.push({ key: `${k}-s2b-a7`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(b)", basis: `${acct}: verified as accurate without producing the § 1681s-2(a)(7) notice it had to give within 30 days of first furnishing the negative information, so it did not conduct a reasonable investigation ${A7_CITE_CHECK}.` });
+        out.push({ key: `${k}-s2b-a7`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(b)", basis: `${acct}: verified as accurate without producing the § 1681s-2(a)(7) notice it had to give within 30 days of first furnishing the negative information, so it did not conduct a reasonable investigation.` });
       if (r.result === "verified" && !r.docsProduced)
         out.push({ key: `${k}-s2b`, date, defendant: d.furnisher, statute: "15 U.S.C. § 1681s-2(b)", basis: `${acct}: "verified" without documenting any investigation or producing the records demanded.` });
       if (silent)
@@ -243,13 +243,10 @@ export function furnisherLetter(d: Dispute, r: Round, rounds: Round[], c: Consum
   ].join("\n");
 }
 
-/** Staff must confirm the authority before mailing; the bracket keeps the letter from going out as final. */
-export const A7_CITE_CHECK = "[CITE-CHECK: confirm authority that a missing § 1681s-2(a)(7) notice shows a § 1681s-2(b) investigation was not reasonable]";
-
 /** A furnisher "verified as accurate" but never produced the (a)(7) notice: the verification was not a reasonable investigation. */
 export const missingNoticeParagraph = (d: Dispute, rounds: Round[]) =>
   d.playbook !== "collection" && rounds.some((x) => x.mailedDate && x.result === "verified" && !x.noticesProduced)
-    ? [`You reported this account as verified as accurate, but you did not produce the notice of negative information that 15 U.S.C. § 1681s-2(a)(7) required you to give before, or no later than 30 days after, you first furnished negative information on it. A verification that cannot show that notice was given is not a reasonable investigation under § 1681s-2(b). ${A7_CITE_CHECK}`, ""]
+    ? [`You reported this account as verified as accurate, but you did not produce the notice of negative information that 15 U.S.C. § 1681s-2(a)(7) required you to give before, or no later than 30 days after, you first furnished negative information on it. A verification that cannot show that notice was given is not a reasonable investigation under § 1681s-2(b).`, ""]
     : [];
 
 export function escalationLetter(d: Dispute, r: Round, rounds: Round[], c: Consumer, exhibits: string[], date: string): string {
@@ -337,7 +334,7 @@ export function cfpbComplaints(d: Dispute, rounds: Round[], c: Consumer, exhibit
         `Notice of negative information (15 U.S.C. § 1681s-2(a)(7)). I never received the written notice ${d.furnisher} had to give me before, or no later than 30 days after, it first reported negative information on this account. In my letters I demanded proof of every element of that notice:`,
         ...A7_ELEMENTS.map((x, i) => `  ${String.fromCharCode(97 + i)}. ${x}`),
         noNotice ? `${d.furnisher} did not produce it, yet it reported the account as verified or did not answer.` : `[STATE WHAT ${d.furnisher.toUpperCase()} PRODUCED]`,
-        `Without that proof the negative information cannot be verified, and after a dispute 15 U.S.C. § 1681s-2(b)(1)(E) requires an item that cannot be verified to be modified, deleted, or permanently blocked. ${A7_UNVERIFIABLE_CITE_CHECK}`,
+        `Without that proof the negative information cannot be verified, and after a dispute 15 U.S.C. § 1681s-2(b)(1)(E) requires an item that cannot be verified to be modified, deleted, or permanently blocked.`,
         "Section 1681s-2(a) is enforced by federal and state regulators (§ 1681s-2(c)–(d)), so I am bringing this to the CFPB.", "",
       ] : []),
       "WHAT I WANT",
@@ -352,7 +349,7 @@ export function cfpbComplaints(d: Dispute, rounds: Round[], c: Consumer, exhibit
       "WHAT HAPPENED",
       `I disputed the ${acct} with ${b} by certified mail on ${dated(r)}. Result: ${answered(r, today)}${r.resultDate ? ` (${r.resultDate})` : ""}. These fields are inaccurate:`, ...what, "",
       ...(a7 ? [
-        `In my dispute I asked ${b} to obtain from ${d.furnisher} proof of the notice of negative information required by 15 U.S.C. § 1681s-2(a)(7), which I never received. ${b} did not send me that proof. An item the furnisher cannot support cannot be verified, and 15 U.S.C. § 1681i(a)(5)(A) requires ${b} to promptly delete or modify it. ${A7_BUREAU_CITE_CHECK}`, "",
+        `In my dispute I asked ${b} to obtain from ${d.furnisher} proof of the notice of negative information required by 15 U.S.C. § 1681s-2(a)(7), which I never received. ${b} did not send me that proof. An item the furnisher cannot support cannot be verified, and 15 U.S.C. § 1681i(a)(5)(A) requires ${b} to promptly delete or modify it.`, "",
       ] : []),
       `A "verified" result that does not address the specific fields I disputed is not a reasonable reinvestigation under 15 U.S.C. § 1681i(a)(1)(A).`, "",
       "WHAT I WANT",

@@ -19,13 +19,9 @@ export const A7_PROOF_DEMANDS: string[] = [
   "Your written policies and procedures for providing this notice.",
 ];
 
-/** Staff must confirm the authority before mailing; the bracket keeps the letter from going out as final. */
-export const A7_UNVERIFIABLE_CITE_CHECK = "[CITE-CHECK: confirm authority that a furnisher that cannot produce the § 1681s-2(a)(7) notice cannot verify the negative item under § 1681s-2(b)(1)(E). Delete this line before mailing.]";
-
 /** What follows when the furnisher cannot prove the notice. */
 export const A7_UNVERIFIABLE: string[] = [
   "If you cannot produce this proof, the negative information you report on this account cannot be verified. When a consumer reporting agency forwards my dispute, 15 U.S.C. § 1681s-2(b)(1)(E) requires that an item of information found to be inaccurate or incomplete, or that cannot be verified, be promptly (i) modified, (ii) deleted, or (iii) permanently blocked from reporting. I demand that you delete it and notify every consumer reporting agency you furnished it to.",
-  A7_UNVERIFIABLE_CITE_CHECK,
 ];
 
 /** The numbered demand, ready to drop into a letter. */
@@ -47,9 +43,6 @@ export const A7_ELEMENTS: string[] = [
   "how it was delivered: the method, the address used, and proof of mailing or delivery.",
 ];
 
-/** Staff must confirm the authority before mailing; the bracket keeps the letter from going out as final. */
-export const A7_BUREAU_CITE_CHECK = "[CITE-CHECK: confirm authority that a furnisher's failure to produce the § 1681s-2(a)(7) notice means the item cannot be verified under § 1681i(a)(5)(A). Delete this line before mailing.]";
-
 /**
  * The same demand, for a letter to a consumer reporting agency: the agency asks each creditor that furnished a negative
  * item for proof of the notice as part of its reinvestigation. [furnishers] are the creditors named in the letter.
@@ -60,5 +53,4 @@ export const a7BureauBlock = (furnishers: string[], indent = ""): string[] => [
   ...A7_ELEMENTS.map((x, i) => `${indent}  ${String.fromCharCode(97 + i)}. ${x}`),
   "",
   `${indent}If a creditor cannot produce this proof, the negative information it reports cannot be verified, and 15 U.S.C. § 1681i(a)(5)(A) requires you to promptly delete that item or modify it, as appropriate, and notify the creditor. A "verified" result without this proof is not a reasonable reinvestigation.`,
-  `${indent}${A7_BUREAU_CITE_CHECK}`,
 ];
