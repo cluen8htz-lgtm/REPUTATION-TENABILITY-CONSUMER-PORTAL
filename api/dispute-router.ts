@@ -12,7 +12,7 @@ import { listServiceRegister } from "./fcba/service";
 import { addFcbaViolation } from "./fcba-router";
 import { BUREAUS } from "@contracts/metro2";
 import {
-  DISPUTE_FIELDS, DISPUTE_FOOTER, PLAYBOOKS, PLAYBOOK_LABEL, RESULTS, RESULT_LABEL, ROUND_LABEL, bureauGate, crossCheck1099, isOverdue, letterFor,
+  DISPUTE_FIELDS, DISPUTE_FOOTER, PLAYBOOKS, PLAYBOOK_LABEL, RESULTS, RESULT_LABEL, ROUND_LABEL, bureauGate, cfpbComplaints, crossCheck1099, isOverdue, letterFor,
   nextStep, roundClock, suggestions, vagueItems, type Dispute, type Round,
 } from "@contracts/disputes";
 
@@ -108,6 +108,7 @@ export async function loadDisputes(userId: number) {
       notes1099: crossCheck1099(d).notes,
       suggestions: all.filter((s) => !d.acceptedKeys.includes(s.key)),
       accepted: all.filter((s) => d.acceptedKeys.includes(s.key)),
+      cfpb: cfpbComplaints(d, rounds, consumer, labels, now),
       rounds: rounds.map((r) => ({
         ...r,
         label: r.kind === "bureau" ? `${ROUND_LABEL.bureau} · ${r.bureau ? r.bureau[0].toUpperCase() + r.bureau.slice(1) : ""}`.replace("Transunion", "TransUnion") : ROUND_LABEL[r.kind],
