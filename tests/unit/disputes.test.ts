@@ -91,6 +91,11 @@ describe("letters and next step", () => {
     expect(fl).not.toMatch(/Novak|1681s-2\(a\)\(7\)/); // (a)(7) is a creditor's duty, not a collector's
     expect(fl).toMatch(/original-creditor record you took it from/);
     expect(letterFor(dispute(), f, [...rs, f], c, [], "2026-12-01")).not.toMatch(/Novak/); // staff letter does not establish (a)(7) duties
+    const oc = letterFor(dispute(), f, [...rs, f], c, [], "2026-12-01");
+    for (const cite of ["(A)(i)", "(B)(i)", "(B)(ii)", "(C)(i)", "(C)(ii)", "§ 6809", "§ 1637(a)", "Appendix B", "§ 1681s-2(b)(1)(E)"]) expect(oc).toContain(cite);
+    expect(oc).toMatch(/cannot be verified[\s\S]*\(i\) modified, \(ii\) deleted, or \(iii\) permanently blocked/);
+    expect(oc).toContain("[CITE-CHECK");
+    expect(fl).not.toMatch(/permanently blocked/);
     expect(fl).toMatch(/\[CERTIFIED NUMBER\]/);
     const e = round({ kind: "escalation" });
     expect(letterFor(dispute(), e, [...rs, { ...f, mailedDate: "2026-12-02", result: "verified" }, e], c, [], "2026-12-20")).toMatch(/without the § 1681s-2\(a\)\(7\) notices/);

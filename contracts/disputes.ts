@@ -13,6 +13,7 @@
  *
  * Never invent facts: letters quote what the client entered; unknowns stay [BRACKETED].
  */
+import { a7DemandBlock } from "./a7";
 import { addDays } from "./service";
 import { noPrivateClaim } from "./evidence";
 import { BUREAUS, BUREAU_ADDRESS, BUREAU_LABEL, type Bureau } from "./metro2";
@@ -175,22 +176,24 @@ const header = (c: Consumer, date: string) => [
 ];
 const serviceLine = (r: Round) => `Sent by USPS Certified Mail No. ${r.trackingNumber || "[CERTIFIED NUMBER]"}, Return Receipt Requested${r.mailedDate ? `, on ${r.mailedDate}` : ""}.`;
 const itemLines = (d: Dispute) => d.items.map((it, i) => `${i + 1}. ${it.field || "[FIELD]"}: reported as "${it.reported || "[AS REPORTED]"}"; correct value: "${it.correct || "[CORRECT VALUE]"}". Why it is inaccurate: ${it.why || "[REASON]"}`);
+/** The itemized § 1681s-2(a)(7) proof demand; the duty is the creditor's, so collection disputes leave it out. */
+const a7Block = (d: Dispute) => (d.playbook === "collection" ? [] : [...a7DemandBlock("  "), ""]);
 const enclosures = (labels: string[]) => labels.length ? ["Enclosures:", ...labels.map((l) => `  ${l}`)] : ["Enclosures: [LIST EACH EXHIBIT ENCLOSED, e.g. Exhibit A — credit report dated …]"];
 const sign = (c: Consumer) => ["", "Sincerely,", "", "", c.name || "[YOUR NAME]"];
 export const DISPUTE_FOOTER = "Draft for your review, not legal advice. Fill every [BRACKET], confirm each address, and approve the packet before mailing. Reputation Tenability is not a law firm.";
 
 const PLAYBOOK_DEMANDS: Record<Playbook, string[]> = {
   late_payments: [
-    "The notice required by 15 U.S.C. § 1681s-2(a)(7), if you are a financial institution that extended this credit: the date you gave it, the method and address used, and a copy. One notice covers later negative reports on the same account (§ 1681s-2(a)(7)(A)(ii)).",
+    "Proof of every element of the notice required by 15 U.S.C. § 1681s-2(a)(7), itemized below. One notice covers later negative reports on the same account (§ 1681s-2(a)(7)(A)(ii)), so the first one is the one to produce.",
     "The Metro 2 records underlying each late mark: the Field 18 Payment History Profile bytes, the Field 24 Date of Account Information, and the internal ledger entry proving the delinquency that month.",
   ],
   charge_off: [
-    "The notice required by 15 U.S.C. § 1681s-2(a)(7), if you are a financial institution that extended this credit: the date you gave it before or within 30 days after first reporting negative information, the method and address used, and a copy.",
+    "Proof of every element of the notice required by 15 U.S.C. § 1681s-2(a)(7), itemized below.",
     "The Metro 2 records underlying the payment history and the charge-off status (Fields 17A, 18, 21, 22, 24 and 25).",
     "The IRS Form 1099-C (or 1099-A) for the charge-off, showing its date and amount.",
   ],
   foreclosure: [
-    "The notice required by 15 U.S.C. § 1681s-2(a)(7), if you are a financial institution that extended this credit: the date you gave it before or within 30 days after first reporting negative information, the method and address used, and a copy.",
+    "Proof of every element of the notice required by 15 U.S.C. § 1681s-2(a)(7), itemized below.",
     "The Metro 2 records underlying the payment history and the foreclosure status (Fields 17A, 18, 21, 22, 24, 25 and 38).",
     "The IRS Form 1099-C (or 1099-A) and the foreclosure deed or trustee documents proving the status reported.",
   ],
@@ -233,6 +236,7 @@ export function furnisherLetter(d: Dispute, r: Round, rounds: Round[], c: Consum
     "  c. Send the correction to every consumer reporting agency you furnish to (§ 1681s-2(a)(2), (b)(1)(D)–(E)).", "",
     "Produce the following within 30 days:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
+    ...a7Block(d),
     "A reasonable investigation should account for the records demanded above. If you cannot produce them, tell me so in writing; I will include that answer in any complaint to the CFPB.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");
@@ -260,6 +264,7 @@ export function escalationLetter(d: Dispute, r: Round, rounds: Round[], c: Consu
     "The inaccurate fields remain:", ...itemLines(d), "",
     "Within 30 days, correct or delete the account at every consumer reporting agency, or produce the notices and records already demanded:",
     ...PLAYBOOK_DEMANDS[d.playbook].map((x, i) => `  ${i + 1}. ${x}`), "",
+    ...a7Block(d),
     "I am keeping a record of each response. I reserve all rights and remedies, including under 15 U.S.C. §§ 1681n and 1681o for any failure to investigate under § 1681s-2(b), and I may submit this matter to the CFPB.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");
