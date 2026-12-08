@@ -214,6 +214,15 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     expect((await app.request(`/api/mobile/audit/tradelines/${tu.id}`, { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", furnisher: "LVNV Funding", accountRoot: "4796", role: "debt_buyer", originalCreditor: "Credit One Bank" }) })).status).toBe(200);
     expect((await app.request("/api/mobile/audit/tradelines", { method: "POST", headers: auth, body: JSON.stringify({ bureau: "transunion" }) })).status).toBe(400);
     expect((await app.request("/api/mobile/audit/identity", { method: "PUT", headers: auth, body: JSON.stringify({ bureau: "transunion", ssnLast4: "2468" }) })).status).toBe(200);
+    const out = await app.request(`/api/mobile/audit/tradelines/${tu.id}/leave-out`, { method: "POST", headers: auth, body: JSON.stringify({ leftOut: true }) });
+    expect(out.status).toBe(200);
+    const outBody = (await out.json()) as { updated: number; audit: { tradelines: { id: number; leftOut: boolean }[]; letters: { tradelineIds: number[] }[] } };
+    expect(outBody.updated).toBeGreaterThanOrEqual(1);
+    expect(outBody.audit.tradelines.find((t) => t.id === tu.id)!.leftOut).toBe(true);
+    expect(outBody.audit.letters.some((l) => l.tradelineIds.includes(tu.id))).toBe(false);
+    expect((await app.request(`/api/mobile/audit/tradelines/${tu.id}/leave-out`, { method: "POST", headers: auth, body: JSON.stringify({}) })).status).toBe(400);
+    expect((await app.request("/api/mobile/audit/tradelines/999999999/leave-out", { method: "POST", headers: auth, body: JSON.stringify({ leftOut: true }) })).status).toBe(404);
+    expect((await app.request(`/api/mobile/audit/tradelines/${tu.id}/leave-out`, { method: "POST", headers: auth, body: JSON.stringify({ leftOut: false }) })).status).toBe(200);
     const del = await app.request(`/api/mobile/audit/tradelines/${tu.id}`, { method: "DELETE", headers: auth });
     expect(((await del.json()) as { tradelines: unknown[] }).tradelines).toHaveLength(2);
     const letter = (await api.audit.load()).letters[0];
