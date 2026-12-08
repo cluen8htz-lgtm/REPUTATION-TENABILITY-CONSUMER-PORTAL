@@ -258,6 +258,7 @@ export const ReceiptMatch = z.object({
     trackingNumber: z.string().describe("A certified-mail number from the list, digits only."),
     forLetter: nullText.describe("The exact label of the audit letter this number was mailed with, or null."),
     evidence: nullText.describe("Where the document shows it: e.g. 'page 3: number printed above the Comenity letter's recipient block'."),
+    stampedAt: nullText.describe("The date and time stamped or printed for this number on the receipt, as YYYY-MM-DD HH:MM (24-hour), or null."),
   })),
 });
 export type ReceiptMatcher = (opts: { prompt: string; system: string; attachment: Attachment }) => Promise<z.infer<typeof ReceiptMatch>>;
@@ -270,7 +271,8 @@ Rules:
 - Match a number to a letter only when the document itself ties them together: the number printed or written on that letter's page, a label or envelope addressed to that recipient, a PS Form 3800 "Sent To" or green card "Article Addressed to" naming that recipient or address, or a log that lists both.
 - The same company may be written differently (e.g. "Comenity Bank" for "ADS/COMENITY/ZALES CREDIT CARD"); the same PO box and ZIP also identify it.
 - Never match by order, by count, or by guessing. Never use one letter for two numbers. Leave forLetter null when the document does not show the recipient for that number.
-- Copy the numbers digit for digit; do not invent numbers.`;
+- Copy the numbers digit for digit; do not invent numbers.
+- stampedAt: for every number, copy the date and time the receipt or label stamps for it (postmark, acceptance or print time), as YYYY-MM-DD HH:MM; null if none is shown.`;
 
 /** Proof of service numbers no letter uses yet, with the documents the agent read them from. */
 async function unmatchedByDocument(userId: number) {
@@ -307,6 +309,7 @@ export async function matchReceipts(userId: number, matcher: ReceiptMatcher = de
     if (!byDoc.size || matchedSignature.get(userId) === signature) return { assigned: 0, skipped: true };
     const db = getDb();
     let assigned = 0;
+    const stamps = new Map<string, string>();
     for (const [documentId, numbers] of [...byDoc.entries()].slice(0, 10)) {
       const [doc] = await db.select().from(documents).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
       if (!doc || !READABLE.test(doc.contentType ?? "") || doc.size > MAX_BYTES) continue;
@@ -321,6 +324,8 @@ ${waiting.map((l) => `- ${l.mailLabel} | ${l.to} | ${l.address || "address not p
       const labels = new Set(waiting.map((l) => l.mailLabel));
       const used = new Set<string>();
       for (const m of reply.matches) {
+        const stamped = m.stampedAt?.trim().match(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/)?.[0];
+        if (stamped) stamps.set(normalizeTracking(m.trackingNumber), stamped.replace("T", " "));
         const n = normalizeTracking(m.trackingNumber);
         if (!m.forLetter || !labels.has(m.forLetter) || used.has(m.forLetter) || !numbers.includes(n)) continue;
         if (await assignReceipt(userId, n, m.forLetter)) {
@@ -330,6 +335,7 @@ ${waiting.map((l) => `- ${l.mailLabel} | ${l.to} | ${l.address || "address not p
         }
       }
     }
+    assigned += await matchByMailingOrder(userId, stamps);
     // Remember what was tried, so the same numbers and letters are not sent to the AI again.
     const after = await lettersAwaitingNumbers(userId);
     const left = after.length ? await unmatchedByDocument(userId) : new Map<number, string[]>();
@@ -339,6 +345,47 @@ ${waiting.map((l) => `- ${l.mailLabel} | ${l.to} | ${l.address || "address not p
   } finally {
     matching.delete(userId);
   }
+}
+
+/**
+ * Owner's mailing practice: the letters go out in the order of the Letters page, and the receipt time-stamps each
+ * number. When the numbers still unmatched are exactly as many as the letters still waiting, the earliest-stamped
+ * number goes on the first waiting letter, the next on the second, and so on. Numbers without a stamp keep the order
+ * they appear in the document. If the counts differ, nothing is guessed.
+ */
+export async function matchByMailingOrder(userId: number, stamps: Map<string, string> = new Map()) {
+  const db = getDb();
+  const waiting = await lettersAwaitingNumbers(userId);
+  if (!waiting.length) return 0;
+  const open = new Set((await loadAudit(userId)).receipts.map((r) => r.trackingNumber));
+  const mails = await db.select({ id: agentProposals.id, documentId: agentProposals.documentId, payload: agentProposals.payload }).from(agentProposals)
+    .where(and(eq(agentProposals.userId, userId), eq(agentProposals.kind, "mail"), isNotNull(agentProposals.documentId))).orderBy(asc(agentProposals.id));
+  const seen = new Set<string>();
+  const inDocOrder: Array<{ n: string; documentId: number; pos: number }> = [];
+  for (const m of mails) {
+    const n = String((JSON.parse(m.payload) as { trackingNumber?: string }).trackingNumber ?? "");
+    if (!open.has(n) || seen.has(n)) continue;
+    seen.add(n);
+    inDocOrder.push({ n, documentId: m.documentId!, pos: inDocOrder.length });
+  }
+  if (inDocOrder.length !== waiting.length) {
+    if (inDocOrder.length) log.info("agent: mailing order not applied (counts differ)", { userId, numbers: inDocOrder.length, letters: waiting.length });
+    return 0;
+  }
+  const allStamped = inDocOrder.every((x) => stamps.has(x.n));
+  const ordered = allStamped ? [...inDocOrder].sort((a, b) => stamps.get(a.n)!.localeCompare(stamps.get(b.n)!) || a.pos - b.pos) : inDocOrder;
+  let assigned = 0;
+  for (let i = 0; i < ordered.length; i++) {
+    if (!(await assignReceipt(userId, ordered[i].n, waiting[i].mailLabel))) continue;
+    assigned++;
+    await db.insert(agentProposals).values({
+      userId, documentId: ordered[i].documentId, kind: "note", status: "info",
+      summary: `Certified No. ${ordered[i].n} put on "${waiting[i].mailLabel}" by mailing order (${allStamped ? `stamped ${stamps.get(ordered[i].n)}` : "receipt order"}; letter ${i + 1} of ${waiting.length} waiting on the Letters page).`.slice(0, 600),
+      payload: JSON.stringify({ matched: ordered[i].n, by: "mailing_order" }),
+    });
+  }
+  if (assigned) log.info("agent: receipts matched by mailing order", { userId, assigned });
+  return assigned;
 }
 
 /** Fire-and-forget form used by page loads and the background reader. */
