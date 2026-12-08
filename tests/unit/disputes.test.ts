@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bureauGate, crossCheck1099, letterFor, nextStep, roundClock, suggestions, vagueItems, type Dispute, type Round } from "@contracts/disputes";
+import { bureauGate, cfpbComplaints, crossCheck1099, letterFor, nextStep, roundClock, suggestions, vagueItems, type Dispute, type Round } from "@contracts/disputes";
 
 const dispute = (over: Partial<Dispute> = {}): Dispute => ({
   id: 1, furnisher: "Dade County FCU", accountLast4: "0815", playbook: "late_payments", reportPulledDate: "2026-11-01",
@@ -125,3 +125,31 @@ describe("letters and next step", () => {
     expect(nextStep(dispute(), bureaus({ mailedDate: "2026-11-02", result: "deleted" }), TODAY)).toMatch(/corrected or deleted/);
   });
 });
+
+describe("CFPB complaint drafts", () => {
+  const c = { name: "Jordan Rivers", address: "1 Main St, Tampa, FL 33601" };
+  it("drafts nothing until a letter fails", () => {
+    expect(cfpbComplaints(dispute(), bureaus({ mailedDate: "2026-11-02", deliveredDate: "2026-11-05", result: "deleted" }), c, [], "2026-12-01")).toEqual([]);
+  });
+
+  it("presses the missing (a)(7) notice against the creditor and each bureau that verified", () => {
+    const rs = [...bureaus({ mailedDate: "2026-11-02", deliveredDate: "2026-11-05", result: "verified", resultDate: "2026-11-30" }),
+      round({ kind: "furnisher_direct", mailedDate: "2026-12-02", deliveredDate: "2026-12-04", result: "verified", resultDate: "2026-12-20" })];
+    const out = cfpbComplaints(dispute(), rs, c, ["Exhibit A — Experian report"], "2026-12-21");
+    expect(out.map((x) => x.company)).toEqual([dispute().furnisher, "Experian", "Equifax", "TransUnion"]);
+    const f = out[0].text;
+    for (const cite of ["§ 1681s-2(a)(7)", "(B)(i)", "(B)(ii)", "§ 1637(a)", "Appendix B", "§ 1681s-2(b)(1)(E)", "§ 1681s-2(c)–(d)", "[CITE-CHECK", "[VERIFY", "Exhibit A — Experian report"]) expect(f).toContain(cite);
+    expect(f).toMatch(/did not produce it/);
+    expect(f).toMatch(/Furnisher direct dispute mailed 2026-12-02 \(delivered 2026-12-04\) by certified mail: verified as accurate/);
+    expect(out[1].text).toMatch(/§ 1681s-2\(a\)\(7\)[\s\S]*§ 1681i\(a\)\(5\)\(A\)/);
+  });
+
+  it("counts silence past the deadline, and leaves (a)(7) out for a collector", () => {
+    const rs = [round({ kind: "furnisher_direct", mailedDate: "2026-11-01", deliveredDate: "2026-11-03" })];
+    const out = cfpbComplaints(dispute({ playbook: "collection" }), rs, c, [], "2026-12-20");
+    expect(out).toHaveLength(1);
+    expect(out[0].text).toMatch(/no response by the deadline/);
+    expect(out[0].text).not.toMatch(/1681s-2\(a\)\(7\)/);
+  });
+});
+

@@ -13,7 +13,7 @@
  *
  * Never invent facts: letters quote what the client entered; unknowns stay [BRACKETED].
  */
-import { a7BureauBlock, a7DemandBlock } from "./a7";
+import { A7_BUREAU_CITE_CHECK, A7_ELEMENTS, A7_UNVERIFIABLE_CITE_CHECK, a7BureauBlock, a7DemandBlock } from "./a7";
 import { addDays } from "./service";
 import { noPrivateClaim } from "./evidence";
 import { BUREAUS, BUREAU_ADDRESS, BUREAU_LABEL, type Bureau } from "./metro2";
@@ -299,4 +299,66 @@ export function nextStep(d: Dispute, rounds: Round[], today: string): string {
   const escalated = rounds.some((r) => r.kind === "escalation");
   if (failed && !escalated) return "The furnisher verified without proof or went silent: accept the violation rows and send the escalation letter.";
   return "Accept any suggested violation rows, then review the file with counsel.";
+}
+
+// ── CFPB complaint drafts ─────────────────────────────────────────────────────
+
+/** Staff must confirm the issue wording on the live form; the CFPB changes its menus. */
+export const CFPB_FORM_CHECK = "[VERIFY: pick the closest product and issue on the CFPB form; its menu wording changes. Delete this line before filing.]";
+export type CfpbComplaint = { company: string; text: string };
+
+const dated = (x: Round) => `${x.mailedDate}${x.deliveredDate ? ` (delivered ${x.deliveredDate})` : ""}`;
+const answered = (x: Round, today: string) => (isOverdue(x, today) && x.result === "pending" ? "no response by the deadline" : RESULT_LABEL[x.result].toLowerCase());
+const historyLines = (rounds: Round[], today: string) => rounds.filter((x) => x.mailedDate).map((x) =>
+  `- ${x.kind === "bureau" ? `Dispute to ${BUREAU_LABEL[x.bureau!]}` : ROUND_LABEL[x.kind]} mailed ${dated(x)} by certified mail: ${answered(x, today)}${x.resultDate ? ` (${x.resultDate})` : ""}.`);
+const failed = (x: Round, today: string) => !!x.mailedDate && (x.result === "verified" || x.result === "no_response" || x.result === "frivolous" || isOverdue(x, today));
+
+/**
+ * Drafts to paste into the CFPB's online complaint form: one for the furnisher once a letter to it has failed, and one
+ * per bureau that verified, rejected or ignored the dispute. § 1681s-2(a) (including the (a)(7) notice) is enforced by
+ * regulators, not by private suit (§ 1681s-2(c)–(d)), so the complaint is where a missing notice is pressed.
+ */
+export function cfpbComplaints(d: Dispute, rounds: Round[], c: Consumer, exhibits: string[], today: string): CfpbComplaint[] {
+  const acct = `${d.furnisher} account ending ${d.accountLast4}`;
+  const a7 = d.playbook !== "collection";
+  const history = historyLines(rounds, today);
+  const what = itemLines(d);
+  const attach = ["Attach: each dispute letter, its certified-mail receipt and delivery record, each response, and the report pages.", ...exhibits.map((x) => `  ${x}`)];
+  const out: CfpbComplaint[] = [];
+  const toFurnisher = rounds.filter((x) => x.kind !== "bureau");
+  if (toFurnisher.some((x) => failed(x, today))) {
+    const noNotice = toFurnisher.some((x) => x.mailedDate && !x.noticesProduced);
+    out.push({ company: d.furnisher, text: [
+      `CFPB COMPLAINT — ${d.furnisher}`, "Product: Credit reporting. Issue: problem with a company's investigation into an existing problem (incorrect information on my report).", CFPB_FORM_CHECK, "",
+      "WHAT HAPPENED",
+      `${d.furnisher} furnishes inaccurate information to the credit bureaus on my account ending ${d.accountLast4}:`, ...what, "",
+      "My disputes:", ...(history.length ? history : ["- [DISPUTES, DATES AND RESULTS]"]), "",
+      ...(a7 ? [
+        `Notice of negative information (15 U.S.C. § 1681s-2(a)(7)). I never received the written notice ${d.furnisher} had to give me before, or no later than 30 days after, it first reported negative information on this account. In my letters I demanded proof of every element of that notice:`,
+        ...A7_ELEMENTS.map((x, i) => `  ${String.fromCharCode(97 + i)}. ${x}`),
+        noNotice ? `${d.furnisher} did not produce it, yet it reported the account as verified or did not answer.` : `[STATE WHAT ${d.furnisher.toUpperCase()} PRODUCED]`,
+        `Without that proof the negative information cannot be verified, and after a dispute 15 U.S.C. § 1681s-2(b)(1)(E) requires an item that cannot be verified to be modified, deleted, or permanently blocked. ${A7_UNVERIFIABLE_CITE_CHECK}`,
+        "Section 1681s-2(a) is enforced by federal and state regulators (§ 1681s-2(c)–(d)), so I am bringing this to the CFPB.", "",
+      ] : []),
+      "WHAT I WANT",
+      `Delete this account from my Experian, Equifax and TransUnion reports, or correct every field above, and confirm in writing.${a7 ? ` If ${d.furnisher} says it gave the § 1681s-2(a)(7) notice, produce proof of each element listed above.` : ""} Produce the records I demanded.`, "",
+      ...attach, "", c.name || "[YOUR NAME]",
+    ].join("\n") });
+  }
+  for (const r of rounds.filter((x) => x.kind === "bureau" && x.bureau && failed(x, today))) {
+    const b = BUREAU_LABEL[r.bureau!];
+    out.push({ company: b, text: [
+      `CFPB COMPLAINT — ${b}`, "Product: Credit reporting. Issue: problem with a credit reporting company's investigation into an existing problem.", CFPB_FORM_CHECK, "",
+      "WHAT HAPPENED",
+      `I disputed the ${acct} with ${b} by certified mail on ${dated(r)}. Result: ${answered(r, today)}${r.resultDate ? ` (${r.resultDate})` : ""}. These fields are inaccurate:`, ...what, "",
+      ...(a7 ? [
+        `In my dispute I asked ${b} to obtain from ${d.furnisher} proof of the notice of negative information required by 15 U.S.C. § 1681s-2(a)(7), which I never received. ${b} did not send me that proof. An item the furnisher cannot support cannot be verified, and 15 U.S.C. § 1681i(a)(5)(A) requires ${b} to promptly delete or modify it. ${A7_BUREAU_CITE_CHECK}`, "",
+      ] : []),
+      `A "verified" result that does not address the specific fields I disputed is not a reasonable reinvestigation under 15 U.S.C. § 1681i(a)(1)(A).`, "",
+      "WHAT I WANT",
+      `Delete or correct this account, send me the results and a free copy of my updated report, and describe the procedure used to verify it, with the furnisher's name, address and telephone number (§ 1681i(a)(6)(B)(iii), (a)(7)).`, "",
+      ...attach, "", c.name || "[YOUR NAME]",
+    ].join("\n") });
+  }
+  return out;
 }

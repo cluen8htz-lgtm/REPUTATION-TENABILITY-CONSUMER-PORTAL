@@ -140,8 +140,35 @@ function DisputeCard({ d, data, onEdit, onRemove, onAddRound, onAccept, onNotice
       <ul className="audit-qc">{d.suggestions.map((s) => <li key={s.key} className="todo"><strong>{s.statute}</strong> · {s.defendant} · {s.date}<br />{s.basis}<br />
         <button type="button" className="outline-button" onClick={() => onAccept(s.key)}><Plus />Add to violation log</button></li>)}</ul>
     </section>}
+    <CfpbDrafts d={d} onNotice={onNotice} />
     {d.accepted.length > 0 && <p className="muted-copy">Logged: {d.accepted.map((s) => `${s.statute} (${s.defendant})`).join("; ")}. See <Link to="/portal/billing-error">Billing error → Violation log</Link>.</p>}
   </article>;
+}
+
+/** Drafts to paste into the CFPB's online complaint form; they appear once a letter fails (verified, ignored, or rejected). */
+function CfpbDrafts({ d, onNotice }: { d: DisputeView; onNotice: (n: NoticeState) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (!d.cfpb.length) return null;
+  const copy = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); onNotice({ tone: "success", text: "Complaint copied. Paste it into the CFPB form." }); } catch { onNotice({ tone: "warn", text: "Copy was blocked by the browser. Use Download instead." }); }
+  };
+  return <section className="dispute-violations">
+    <h4>CFPB complaint drafts</h4>
+    <p className="muted-copy">File at consumerfinance.gov/complaint. Fill every [BRACKET] and clear the [VERIFY] and [CITE-CHECK] lines before filing.</p>
+    {d.cfpb.map((c) => <div key={c.company} className="dispute-round">
+      <div className="pos-actions">
+        <strong>{c.company}</strong>
+        <button type="button" className="outline-button" onClick={() => setOpen(open === c.company ? null : c.company)}>{open === c.company ? "Hide complaint" : "Review complaint"}</button>
+      </div>
+      {open === c.company && <>
+        <pre className="evidence-pre">{c.text}</pre>
+        <div className="form-actions">
+          <button type="button" className="outline-button" onClick={() => copy(c.text)}><ClipboardCopy />Copy</button>
+          <button type="button" className="outline-button" onClick={() => download(`CFPB_complaint_${c.company.replace(/[^\w]+/g, "_")}_${d.accountLast4}.txt`, c.text)}><Download />Download .txt</button>
+        </div>
+      </>}
+    </div>)}
+  </section>;
 }
 
 function RoundRow({ r, d, data, onNotice, refresh }: { r: RoundView; d: DisputeView; data: Data; onNotice: (n: NoticeState) => void; refresh: () => Promise<unknown> }) {
