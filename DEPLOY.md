@@ -40,6 +40,19 @@ any pending database migrations automatically (`RUN_MIGRATIONS=false` turns this
 
 A Google sign-in with the same verified email as an existing account signs into that account.
 
+## Automatic USPS tracking (optional)
+
+Proof of service can follow each certified letter on USPS by itself: about every hour the server asks USPS about
+every letter not yet delivered, moves its status, and on delivery records the delivery date (which starts the
+response clocks) and files the USPS tracking record as the delivery confirmation exhibit.
+
+1. Create a free account at **developers.usps.com** and add an app. Its **Consumer Key** and **Consumer Secret**
+   are the credentials. Tracking is included in the default app products.
+2. Set `USPS_CLIENT_ID` (Consumer Key) and `USPS_CLIENT_SECRET` (Consumer Secret) on the app service and redeploy.
+   The log then says `usps: automatic tracking on (hourly)`, and each Proof of service entry gets **Check USPS now**.
+
+Without them, tracking stays manual and nothing else changes.
+
 ## Option B — your own Linux server (VPS)
 
 Requires Docker and a DNS record pointing your domain at the server.

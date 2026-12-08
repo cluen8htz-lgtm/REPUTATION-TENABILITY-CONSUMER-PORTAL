@@ -4,7 +4,7 @@
  * file the delivery confirmation (addendum) and the signed return receipt (sub-exhibit), export the register.
  */
 import { useState } from "react";
-import { ClipboardCopy, Download, ExternalLink, FileCheck2, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ClipboardCopy, Download, ExternalLink, FileCheck2, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { trpc, type RouterOutputs } from "@/providers/trpc";
 import { EmptyState } from "@/components/PortalComponents";
 import { DeadlineChip } from "@/components/ModuleKit";
@@ -94,7 +94,9 @@ export function ProofOfServicePanel({ exhibits, onNotice }: { exhibits: ExhibitO
         <button type="button" className="outline-button" disabled={!register.data} onClick={() => save("Service_of_Process_Register.csv", register.data!.registerCsv, "text/csv")}><Download />Download .csv</button>
       </div>
     </section>
-    <p className="muted-copy">Update each status from USPS tracking; automatic USPS tracking is not connected yet. Response clocks are estimates that start on delivery; mail rules, tolling and state law can change them. Confirm with an attorney. Reputation Tenability is not a law firm.</p>
+    <p className="muted-copy">{register.data?.autoTracking
+      ? "USPS tracking updates each letter automatically about every hour: the status moves on its own, and on delivery the delivery date is recorded and the USPS tracking record is filed as the delivery confirmation."
+      : "Update each status from USPS tracking; automatic USPS tracking is not set up yet."} Response clocks are estimates that start on delivery; mail rules, tolling and state law can change them. Confirm with an attorney. Reputation Tenability is not a law firm.</p>
   </>;
 }
 
@@ -103,9 +105,17 @@ type Entry = RouterOutputs["service"]["register"]["entries"][number];
 /** One certified letter: status, USPS tracking, delivery clocks, and the delivery confirmation and green card filed as evidence. */
 export function ServiceEntryCard({ entry: e, exhibits, onNotice }: { entry: Entry; exhibits: ExhibitOption[]; onNotice: Notify }) {
   const utils = trpc.useUtils();
+  const autoTracking = trpc.service.register.useQuery().data?.autoTracking ?? false;
   const refresh = () => Promise.all([utils.service.register.invalidate(), utils.fcba.listStatements.invalidate(), utils.fcba.listOfExhibits.invalidate(), utils.audit.load.invalidate()]);
   const update = trpc.service.update.useMutation({ onSuccess: refresh, onError: (err) => onNotice({ tone: "warn", text: err.message }) });
   const remove = trpc.service.remove.useMutation({ onSuccess: refresh });
+  const track = trpc.service.track.useMutation({
+    onSuccess: async (r) => {
+      onNotice({ tone: r.note ? "warn" : "success", text: r.note ?? (r.filed ? `USPS: ${SERVICE_STATUS_LABEL[r.status]}. Tracking record filed as ${r.filed}.` : r.changed ? `USPS: ${SERVICE_STATUS_LABEL[r.status]}.` : "No change from USPS.") });
+      await refresh();
+    },
+    onError: (err) => onNotice({ tone: "warn", text: err.message }),
+  });
   const attach = trpc.service.attachProof.useMutation({
     onSuccess: async (r) => { onNotice({ tone: "success", text: r.message }); await refresh(); },
     onError: (err) => onNotice({ tone: "warn", text: err.message }),
@@ -131,6 +141,7 @@ export function ServiceEntryCard({ entry: e, exhibits, onNotice }: { entry: Entr
         <div className="pos-actions">
           <label>Status<select value={e.status} onChange={(ev) => update.mutate({ id: e.id, status: ev.target.value as ServiceStatus, statusAt: nowLocal() })}>{SERVICE_STATUSES.map((s) => <option key={s} value={s}>{SERVICE_STATUS_LABEL[s]}</option>)}</select></label>
           <a className="outline-button" href={e.trackUrl} target="_blank" rel="noreferrer"><ExternalLink />Track on USPS</a>
+          {autoTracking && <button type="button" className="outline-button" disabled={track.isPending} onClick={() => track.mutate({ id: e.id })}><RefreshCw />{track.isPending ? "Checking USPS…" : "Check USPS now"}</button>}
           <label className="outline-button pos-upload"><FileCheck2 />{e.deliveryExhibit ? `Delivery: ${e.deliveryExhibit}` : "File delivery confirmation"}<input type="file" accept="application/pdf,image/*" hidden disabled={attach.isPending} onChange={(ev) => { upload(e.id, "delivery", ev.target.files?.[0]); ev.target.value = ""; }} /></label>
           <label className="outline-button pos-upload"><FileCheck2 />{e.receiptExhibit ? `Green card: ${e.receiptExhibit}` : "File signed return receipt"}<input type="file" accept="application/pdf,image/*" hidden disabled={attach.isPending} onChange={(ev) => { upload(e.id, "receipt", ev.target.files?.[0]); ev.target.value = ""; }} /></label>
           <button type="button" className="icon-button danger" aria-label="Remove from register" onClick={() => { if (confirm("Remove this letter from the register? Its filed exhibits stay.")) remove.mutate({ id: e.id }); }}><Trash2 /></button>

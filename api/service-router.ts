@@ -6,6 +6,8 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { authedQuery, createRouter } from "./middleware";
 import { decodeUpload } from "./lib/blob";
+import { uspsConfigured } from "./lib/usps";
+import { checkTracking } from "./fcba/tracking";
 import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 
 const id = z.number().int().positive();
@@ -18,6 +20,15 @@ export const serviceRouter = createRouter({
     return updateServiceEntry(ctx.user.id, entryId, patch);
   }),
   remove: authedQuery.input(z.object({ id })).mutation(({ ctx, input }) => removeServiceEntry(ctx.user.id, input.id)),
+  /** Ask USPS now instead of waiting for the hourly pass. */
+  track: authedQuery.input(z.object({ id })).mutation(async ({ ctx, input }) => {
+    if (!uspsConfigured()) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Automatic USPS tracking is not set up yet." });
+    try {
+      return await checkTracking(ctx.user.id, input.id);
+    } catch (error) {
+      throw new TRPCError({ code: "BAD_GATEWAY", message: error instanceof Error ? error.message : "USPS did not answer. Try again later." });
+    }
+  }),
   attachProof: authedQuery
     .input(z.object({
       id,
