@@ -177,5 +177,24 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     expect(svc.entries.find((e) => e.letter === letter.mailLabel)?.trackingNumber).toBe("9589071052700000000059");
     expect((await app.request("/api/mobile/audit/certified", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: letter.mailLabel, trackingNumber: "123" }) })).status).toBe(400);
     expect((await app.request("/api/mobile/audit/certified", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: "Credit audit: nobody", trackingNumber: "9589071052700000000059" }) })).status).toBe(404);
+    // A number already in Proof of service (e.g. from an uploaded receipt) is listed, and the app can put it on a letter.
+    const { getDb } = await import("../../api/queries/connection");
+    const { serviceRegister } = await import("../../db/schema");
+    const { and, eq } = await import("drizzle-orm");
+    try {
+      await api.service.add({ letter: "Letter to Sample Payee", addressee: "Sample Payee", trackingNumber: "9589071052700000000097", letterType: "other" });
+      const listed = (await (await app.request("/api/mobile/audit", { headers: auth })).json()) as { receipts: { id: number; trackingNumber: string }[]; receiptFits: Record<string, number[]>; letters: { mailLabel: string; certified: string | null }[] };
+      const r = listed.receipts.find((x) => x.trackingNumber === "9589071052700000000097")!;
+      const target = listed.letters.find((x) => !x.certified)!;
+      expect(listed.receiptFits[target.mailLabel]).toEqual([]);
+      const used = await app.request("/api/mobile/audit/use-receipt", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: target.mailLabel, entryId: r.id }) });
+      expect(used.status).toBe(200);
+      const usedBody = (await used.json()) as { audit: { letters: { mailLabel: string; certified: string | null }[]; receipts: unknown[] } };
+      expect(usedBody.audit.letters.find((x) => x.mailLabel === target.mailLabel)!.certified).toBe("9589071052700000000097");
+      expect((await app.request("/api/mobile/audit/use-receipt", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: target.mailLabel, entryId: r.id }) })).status).toBe(409);
+      expect((await app.request("/api/mobile/audit/use-receipt", { method: "POST", headers: auth, body: JSON.stringify({ mailLabel: target.mailLabel }) })).status).toBe(400);
+    } finally {
+      await getDb().delete(serviceRegister).where(and(eq(serviceRegister.userId, USER), eq(serviceRegister.trackingNumber, "9589071052700000000097")));
+    }
   });
 });

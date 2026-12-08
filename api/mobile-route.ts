@@ -71,6 +71,8 @@
  *   DELETE /api/mobile/intake/events/:id      → the intake
  *   POST /api/mobile/audit/certified          {mailLabel, trackingNumber, mailedDate?} → {warning, audit}; prints the number on that
  *                                     letter and logs it in Proof of service (or corrects the logged number)
+ *   POST /api/mobile/audit/use-receipt        {mailLabel, entryId} → {warning, audit}; a number already in Proof of service
+ *                                     (listed in the audit's receipts) prints on that letter
  *   PUT  /api/mobile/audit/identity           {bureau: consumer|experian|equifax|transunion, names, ssnLast4, dob, addresses} → the audit
  *   GET  /api/mobile/calls            → the client's collection-call log, newest first
  *   POST /api/mobile/calls            {collectorName, phoneNumber?, calledAt, direction, summary, notes?, consentAcknowledged: true}
@@ -107,7 +109,7 @@ import { EntryInput, UseInput, attachPrecedent, loadCaselaw, removeEntry, remove
 import { STATUTES, TOPICS } from "@contracts/caselaw";
 import { DisputeInput, RoundPatch, acceptViolation, addRound, loadDisputes, removeDispute, removeRound, saveDispute, updateRound } from "./dispute-router";
 import { EventInput, SheetInput, addEvent, confirmSheet, loadIntake, removeEvent, removeSheet, saveParams, saveSheet } from "./intake-router";
-import { IdentitySchema, LogCertifiedSchema, TradelineSchema, loadAudit, logCertified, removeTradeline, saveIdentity, saveTradeline } from "./audit-router";
+import { IdentitySchema, LogCertifiedSchema, TradelineSchema, UseReceiptSchema, loadAudit, logCertified, removeTradeline, useReceipt, saveIdentity, saveTradeline } from "./audit-router";
 import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 import { log } from "./lib/logger";
 import { redeemAppCode } from "./auth/app-handoff";
@@ -498,6 +500,19 @@ export function registerMobileRoutes(app: App) {
       return c.json({ warning, audit: await loadAudit(user.id) });
     } catch (error) {
       if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : 400);
+      throw error;
+    }
+  });
+  app.post("/api/mobile/audit/use-receipt", async (c) => {
+    const user = await requireUser(c);
+    if (user instanceof Response) return user;
+    const parsed = UseReceiptSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: "Pick a number and a letter." }, 400);
+    try {
+      const { warning } = await useReceipt(user.id, parsed.data);
+      return c.json({ warning, audit: await loadAudit(user.id) });
+    } catch (error) {
+      if (error instanceof TRPCError) return c.json({ error: error.message }, error.code === "NOT_FOUND" ? 404 : error.code === "CONFLICT" ? 409 : 400);
       throw error;
     }
   });
