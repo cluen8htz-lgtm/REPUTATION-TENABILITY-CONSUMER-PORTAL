@@ -79,6 +79,8 @@ export type Tradeline = {
   reportNumber?: string | null;
   /** SOP § 5C.4.4 the furnisher's address exactly as printed in the tradeline's Contact Info block. */
   furnisherAddress?: string | null;
+  /** Staff left this account out of every letter (furnisher and bureau). It stays in the audit and the defect table. */
+  leftOut?: boolean | null;
 };
 
 /** Identifier block: the client's true identifiers (bureau "consumer") or what a bureau reports. */
@@ -780,13 +782,17 @@ export function qualityChecks(lines: Tradeline[], identities: Identity[]): QcIte
 
 export function audit(lines: Tradeline[], identities: Identity[], consumer: Consumer, date: string, certifiedNos: CertifiedNumbers = {}) {
   const findings = runFlags(lines, identities);
-  const dofd = dofdSchedule(lines);
+  // Accounts staff left out are audited as usual but appear in no letter (and not in the DOFD schedule sent with them).
+  const mailable = lines.filter((t) => !t.leftOut);
+  const kept = new Set(mailable.map((t) => t.id));
+  const mailFindings = findings.filter((f) => !f.tradelineIds.length || f.tradelineIds.some((id) => kept.has(id)));
+  const dofd = dofdSchedule(mailable);
   return {
     findings,
     dofd,
     dofdText: dofdScheduleText(dofd),
     verdicts: lines.map((t) => ({ tradelineId: t.id, negative: isNegative(t), fields: fieldVerdicts(t) })),
-    letters: [...noticeDemandLetters(lines, findings, consumer, date, certifiedNos), ...bureauLetters(lines, findings, consumer, date, certifiedNos)],
+    letters: [...noticeDemandLetters(mailable, mailFindings, consumer, date, certifiedNos), ...bureauLetters(mailable, mailFindings, consumer, date, certifiedNos)],
     qc: qualityChecks(lines, identities),
   };
 }

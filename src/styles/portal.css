@@ -192,3 +192,8 @@
 .certified-picks li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line, #e3dccd); border-radius: 10px; }
 .certified-picks li span { overflow-wrap: anywhere; min-width: 0; }
 .certified-picks summary { cursor: pointer; font-weight: 600; margin-top: 6px; }
+
+/* Audit tradelines: leave an account out of every letter */
+.audit-leave-out { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.audit-leave-out input { width: 18px; height: 18px; margin: 0; }
+.audit-left-out { display: block; color: var(--danger, #9b2c2c); font-size: 0.8rem; }

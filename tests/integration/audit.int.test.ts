@@ -166,6 +166,36 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     }
   });
 
+  it("leaves an account out of the furnisher letter and every bureau letter, and keeps it out after an edit", async () => {
+    await api.audit.saveTradeline({ bureau: "experian", furnisher: "Zephyr Motor Credit", accountRoot: "7301", accountStatus: "60 days past due", dofd: "2024-03-01", currentBalance: 500 });
+    await api.audit.saveTradeline({ bureau: "transunion", furnisher: "ZEPHYR MOTOR CREDIT CORP", accountRoot: "7301", accountStatus: "60 days past due", dofd: "2024-03-01", currentBalance: 500 });
+    const mine = (a: Awaited<ReturnType<typeof api.audit.load>>) => a.tradelines.filter((t) => t.accountRoot === "7301").map((t) => t.id);
+    try {
+      const before = await api.audit.load();
+      const ids = mine(before);
+      expect(ids).toHaveLength(2);
+      expect(before.letters.some((l) => l.tradelineIds.some((id) => ids.includes(id)))).toBe(true);
+
+      const r = await api.audit.setLeftOut({ id: ids[0], leftOut: true });
+      expect(r.updated).toBe(2);
+      const after = await api.audit.load();
+      expect(after.tradelines.filter((t) => ids.includes(t.id)).every((t) => t.leftOut)).toBe(true);
+      expect(after.letters.some((l) => l.tradelineIds.some((id) => ids.includes(id)) || /zephyr/i.test(l.text))).toBe(false);
+
+      const t = after.tradelines.find((x) => x.id === ids[1])!;
+      const { leftOut: _drop, ...rest } = t;
+      void _drop;
+      await api.audit.saveTradeline({ ...rest, id: t.id, excerpt: "edited" } as never);
+      expect((await api.audit.load()).tradelines.find((x) => x.id === t.id)!.leftOut).toBe(true);
+
+      await api.audit.setLeftOut({ id: ids[0], leftOut: false });
+      const back = await api.audit.load();
+      expect(back.letters.some((l) => l.tradelineIds.some((id) => ids.includes(id)))).toBe(true);
+    } finally {
+      for (const id of mine(await api.audit.load())) await api.audit.removeTradeline({ id });
+    }
+  });
+
   it("serves the same audit to the app", async () => {
     const { Hono } = await import("hono");
     const { registerMobileRoutes } = await import("../../api/mobile-route");

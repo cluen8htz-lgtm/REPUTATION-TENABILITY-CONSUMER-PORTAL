@@ -1,0 +1,1 @@
+ALTER TABLE `m2Tradelines` ADD `leftOut` boolean DEFAULT false NOT NULL;
