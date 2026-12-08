@@ -241,6 +241,7 @@ export async function readAllInBackground(userId: number, reader: Reader = defau
     }
     backgroundStops.delete(userId);
     log.info("agent: submitted file read", { userId });
+    await matchReceipts(userId).catch((error) => log.warn("agent: receipt matching stopped", { userId, error: String(error) }));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     backgroundStops.set(userId, message);
@@ -250,6 +251,114 @@ export async function readAllInBackground(userId: number, reader: Reader = defau
   }
 }
 export const backgroundReading = (userId: number) => backgroundRunning.has(userId);
+
+// ── Receipts that reached Proof of service without a recipient ("Addressee not printed") ─────────────────
+export const ReceiptMatch = z.object({
+  matches: z.array(z.object({
+    trackingNumber: z.string().describe("A certified-mail number from the list, digits only."),
+    forLetter: nullText.describe("The exact label of the audit letter this number was mailed with, or null."),
+    evidence: nullText.describe("Where the document shows it: e.g. 'page 3: number printed above the Comenity letter's recipient block'."),
+  })),
+});
+export type ReceiptMatcher = (opts: { prompt: string; system: string; attachment: Attachment }) => Promise<z.infer<typeof ReceiptMatch>>;
+const defaultMatcher: ReceiptMatcher = ({ prompt, system, attachment }) =>
+  extractJson({ schema: ReceiptMatch, system, prompt, attachments: [attachment], effort: "medium" });
+
+export const MATCH_SYSTEM = `You match certified-mail numbers to the letters they were mailed with, for the back office of Reputation Tenability (not a law firm).
+You get one client document and two lists: certified-mail numbers read from it, and audit letters waiting for a number (label | recipient | address).
+Rules:
+- Match a number to a letter only when the document itself ties them together: the number printed or written on that letter's page, a label or envelope addressed to that recipient, a PS Form 3800 "Sent To" or green card "Article Addressed to" naming that recipient or address, or a log that lists both.
+- The same company may be written differently (e.g. "Comenity Bank" for "ADS/COMENITY/ZALES CREDIT CARD"); the same PO box and ZIP also identify it.
+- Never match by order, by count, or by guessing. Never use one letter for two numbers. Leave forLetter null when the document does not show the recipient for that number.
+- Copy the numbers digit for digit; do not invent numbers.`;
+
+/** Proof of service numbers no letter uses yet, with the documents the agent read them from. */
+async function unmatchedByDocument(userId: number) {
+  const db = getDb();
+  const { receipts } = await loadAudit(userId);
+  if (!receipts.length) return new Map<number, string[]>();
+  const open = new Set(receipts.map((r) => r.trackingNumber));
+  const mails = await db.select({ documentId: agentProposals.documentId, payload: agentProposals.payload }).from(agentProposals)
+    .where(and(eq(agentProposals.userId, userId), eq(agentProposals.kind, "mail"), isNotNull(agentProposals.documentId)));
+  const byDoc = new Map<number, string[]>();
+  for (const m of mails) {
+    const n = String((JSON.parse(m.payload) as { trackingNumber?: string }).trackingNumber ?? "");
+    if (!open.has(n)) continue;
+    byDoc.set(m.documentId!, [...new Set([...(byDoc.get(m.documentId!) ?? []), n])]);
+  }
+  return byDoc;
+}
+
+const matchedSignature = new Map<number, string>();
+const matching = new Set<number>();
+
+/**
+ * Has the agent look again at the documents behind unmatched receipts and put each number on the letter the document
+ * ties it to. Runs by itself after documents are read and when the audit opens; it only calls the AI again when the
+ * open numbers or the letters waiting for one have changed.
+ */
+export async function matchReceipts(userId: number, matcher: ReceiptMatcher = defaultMatcher) {
+  if (matching.has(userId)) return { assigned: 0, skipped: true };
+  matching.add(userId);
+  try {
+    const letters = await lettersAwaitingNumbers(userId);
+    const byDoc = letters.length ? await unmatchedByDocument(userId) : new Map<number, string[]>();
+    const signature = JSON.stringify([letters.map((l) => l.mailLabel).sort(), [...byDoc.values()].flat().sort()]);
+    if (!byDoc.size || matchedSignature.get(userId) === signature) return { assigned: 0, skipped: true };
+    const db = getDb();
+    let assigned = 0;
+    for (const [documentId, numbers] of [...byDoc.entries()].slice(0, 10)) {
+      const [doc] = await db.select().from(documents).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
+      if (!doc || !READABLE.test(doc.contentType ?? "") || doc.size > MAX_BYTES) continue;
+      const waiting = await lettersAwaitingNumbers(userId);
+      if (!waiting.length) break;
+      const prompt = `Document: "${doc.fileName}".
+Certified-mail numbers read from it that no letter uses yet:
+${numbers.map((n) => `- ${n}`).join("\n")}
+Audit letters waiting for a certified-mail number (label | recipient | address):
+${waiting.map((l) => `- ${l.mailLabel} | ${l.to} | ${l.address || "address not printed"}`).join("\n")}`;
+      const reply = await matcher({ prompt, system: MATCH_SYSTEM, attachment: { bytes: await blob().get(doc.fileKey), contentType: doc.contentType ?? "application/pdf", title: doc.fileName } });
+      const labels = new Set(waiting.map((l) => l.mailLabel));
+      const used = new Set<string>();
+      for (const m of reply.matches) {
+        const n = normalizeTracking(m.trackingNumber);
+        if (!m.forLetter || !labels.has(m.forLetter) || used.has(m.forLetter) || !numbers.includes(n)) continue;
+        if (await assignReceipt(userId, n, m.forLetter)) {
+          used.add(m.forLetter);
+          assigned++;
+          await db.insert(agentProposals).values({ userId, documentId, kind: "note", status: "info", summary: `Certified No. ${n} put on "${m.forLetter}"${m.evidence ? ` (${m.evidence.slice(0, 200)})` : ""}.`.slice(0, 600), payload: JSON.stringify({ fileName: doc.fileName, matched: n }) });
+        }
+      }
+    }
+    // Remember what was tried, so the same numbers and letters are not sent to the AI again.
+    const after = await lettersAwaitingNumbers(userId);
+    const left = after.length ? await unmatchedByDocument(userId) : new Map<number, string[]>();
+    matchedSignature.set(userId, JSON.stringify([after.map((l) => l.mailLabel).sort(), [...left.values()].flat().sort()]));
+    if (assigned) log.info("agent: receipts matched to letters", { userId, assigned });
+    return { assigned, skipped: false };
+  } finally {
+    matching.delete(userId);
+  }
+}
+
+/** Fire-and-forget form used by page loads and the background reader. */
+const matchFailedAt = new Map<number, number>();
+export function matchReceiptsSoon(userId: number) {
+  if (!aiConfigured() || matching.has(userId) || (matchFailedAt.get(userId) ?? 0) > Date.now() - 30 * 60_000) return;
+  void matchReceipts(userId).catch((error) => {
+    matchFailedAt.set(userId, Date.now()); // e.g. AI out of credit: wait before trying again
+    log.warn("agent: receipt matching stopped", { userId, error: error instanceof Error ? error.message : String(error) });
+  });
+}
+
+/** After a deploy: one pass over every client who has unmatched receipts and letters waiting. */
+export async function matchAllReceipts() {
+  if (!aiConfigured()) return;
+  const users = await getDb().selectDistinct({ userId: agentProposals.userId }).from(agentProposals).where(eq(agentProposals.kind, "mail"));
+  for (const { userId } of users) {
+    try { await matchReceipts(userId); } catch (error) { log.warn("agent: receipt matching stopped", { userId, error: String(error) }); }
+  }
+}
 
 /** What a client still has to fill in before they can submit. */
 export function missingContact(p: Partial<typeof clientProfiles.$inferSelect> | undefined) {

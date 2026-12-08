@@ -244,7 +244,11 @@ export async function saveIdentity(userId: number, input: z.infer<typeof Identit
 const id = z.number().int().positive();
 
 export const auditRouter = createRouter({
-  load: authedQuery.query(({ ctx }) => loadAudit(ctx.user.id)),
+  load: authedQuery.query(({ ctx }) => {
+    // Receipts with no recipient on file: the agent re-checks their documents in the background (only when something changed).
+    void import("./agent-router").then((m) => m.matchReceiptsSoon(ctx.user.id)).catch(() => {});
+    return loadAudit(ctx.user.id);
+  }),
   saveTradeline: authedQuery.input(TradelineSchema.extend({ id: id.nullish() })).mutation(({ ctx, input }) => {
     const { id: rowId, ...fields } = input;
     return saveTradeline(ctx.user.id, rowId ?? null, fields);

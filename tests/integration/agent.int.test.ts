@@ -229,4 +229,44 @@ describe.skipIf(!run)("back-office AI agent (integration)", () => {
     expect(rows.find((r) => r.trackingNumber === nums[0])!.letter).toBe(letter.mailLabel);
     expect(rows.find((r) => r.trackingNumber === nums[1])!.letter).not.toBe(letter.mailLabel);
   });
+  it("re-checks the documents behind receipts filed without a recipient and puts each number on its letter, once", async () => {
+    const { loadAudit, lettersAwaitingNumbers } = await import("../../api/audit-router");
+    const { blob } = await import("../../api/lib/blob");
+    const waiting = await lettersAwaitingNumbers(USER);
+    expect(waiting.length).toBeGreaterThan(0);
+    const target = waiting[0];
+    const k = `${key}.stack`;
+    await blob().put(k, new TextEncoder().encode("letters with certified numbers"), "text/plain");
+    const [{ id }] = await db.insert(schema.documents).values({ userId: USER, fileKey: k, fileName: "mailed-letters.txt", contentType: "text/plain", size: 30, category: "other", folder: "Other" }).$returningId();
+    const nums = ["9589071052700970408339", "9589071052700970408346"];
+    await agent.readNextDocument(USER, async () => ({ ...reading, docType: "mail_receipt", courtCase: null, sheet: [], events: [], tradelines: [], reportIdentity: null,
+      certifiedMail: nums.map((n) => ({ trackingNumber: n, addressee: null, mailedDate: null, letter: null })) }));
+    let a = await loadAudit(USER);
+    expect(a.receipts.filter((r) => nums.includes(r.trackingNumber))).toHaveLength(2);
+    let calls = 0;
+    let seen = "";
+    const matcher = async (o: { prompt: string }) => {
+      calls++;
+      seen = o.prompt;
+      return { matches: [
+        { trackingNumber: "9589 0710 5270 0970 4083 39", forLetter: target.mailLabel, evidence: "page 2: number above the recipient block" },
+        { trackingNumber: nums[1], forLetter: target.mailLabel, evidence: null }, // one letter, one number
+        { trackingNumber: "9589071052709999999999", forLetter: target.mailLabel, evidence: null }, // not a number from this document
+      ] };
+    };
+    const r = await agent.matchReceipts(USER, matcher);
+    expect(r.assigned).toBe(1);
+    expect(seen).toContain(`- ${nums[0]}`);
+    expect(seen).toContain(target.mailLabel);
+    a = await loadAudit(USER);
+    expect(a.letters.find((l) => l.mailLabel === target.mailLabel)!.certified).toBe(nums[0]);
+    expect(a.receipts.map((x) => x.trackingNumber)).toContain(nums[1]);
+    const notes = await db.select().from(schema.agentProposals).where(and(eq(schema.agentProposals.documentId, id), eq(schema.agentProposals.kind, "note")));
+    expect(notes.some((n) => n.summary.includes("page 2: number above the recipient block"))).toBe(true);
+    // Nothing changed since: the AI is not asked again.
+    const asked = calls;
+    expect(asked).toBeGreaterThan(0);
+    expect((await agent.matchReceipts(USER, matcher)).skipped).toBe(true);
+    expect(calls).toBe(asked);
+  });
 });

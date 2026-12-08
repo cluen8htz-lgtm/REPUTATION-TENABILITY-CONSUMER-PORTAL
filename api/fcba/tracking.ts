@@ -10,6 +10,7 @@ import { serviceRegister } from "@db/schema";
 import { trackingRecordText, trackingUpdate, type ServiceStatus, type UspsReading } from "@contracts/service";
 import { UspsNotFound, trackUsps, uspsConfigured } from "../lib/usps";
 import { attachServiceProof, updateServiceEntry } from "./service";
+import { assignReceipt, lettersAwaitingNumbers } from "../audit-router";
 import { log } from "../lib/logger";
 
 /** Letters still worth asking USPS about. */
@@ -47,6 +48,12 @@ async function trackingPdf(lines: string[]) {
   return pdf.save();
 }
 
+/** The ZIP the item was delivered to (or is out for delivery in), from the USPS scans. */
+export function destinationZip(reading: UspsReading) {
+  const e = reading.events.find((x) => /delivered|out for delivery|available for pickup|notice left/i.test(x.text) && !/not delivered|undeliverable/i.test(x.text));
+  return e?.place.match(/\b(\d{5})\b/)?.[1] ?? null;
+}
+
 export type CheckResult = { status: ServiceStatus; changed: boolean; filed: string | null; note: string | null };
 
 /** Asks USPS about one register entry and applies what it says. */
@@ -61,6 +68,15 @@ export async function checkTracking(userId: number, id: number, reader: (n: stri
   } catch (error) {
     if (error instanceof UspsNotFound) return { status: row.status as ServiceStatus, changed: false, filed: null, note: "USPS has no record of this number yet. It usually appears within a day of mailing." };
     throw error;
+  }
+  // A receipt filed without its recipient: USPS shows where it went. If exactly one audit letter waiting for a number
+  // is addressed to that ZIP, the number goes on that letter.
+  if (!row.letter.startsWith("Credit audit: ")) {
+    const zip = destinationZip(reading);
+    if (zip) {
+      const fits = (await lettersAwaitingNumbers(userId)).filter((l) => l.address.match(/\b(\d{5})(?:-\d{4})?\s*$/)?.[1] === zip);
+      if (fits.length === 1) await assignReceipt(userId, row.trackingNumber, fits[0].mailLabel);
+    }
   }
   const current = row.status as ServiceStatus;
   const update = trackingUpdate(current, reading);
