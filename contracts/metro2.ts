@@ -23,7 +23,7 @@
  * report excerpt is marked [REQUIRES PROOF]. Unknowns in letters are [BRACKETED].
  */
 
-import { a7DemandBlock } from "./a7";
+import { a7BureauBlock, a7DemandBlock } from "./a7";
 
 export const BUREAUS = ["experian", "equifax", "transunion"] as const;
 export type Bureau = (typeof BUREAUS)[number];
@@ -722,6 +722,8 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
     const idFindings = findings.filter((f) => f.flag === 12 && f.bureaus.includes(bureau));
     if (!mine.length && !idFindings.length) continue;
     const reportDate = mine.find((t) => t.reportDate)?.reportDate;
+    // The § 1681s-2(a)(7) duty is the creditor's: collectors and debt buyers are left out of the notice demand.
+    const creditors = [...new Set(mine.filter((t) => t.role === "original_creditor").map((t) => `${t.furnisher} …${rootOf(t) || "XXXX"}`))];
     const mailLabel = `Credit audit: ${BUREAU_LABEL[bureau]} dispute`;
     const certified = certifiedNos[mailLabel] ?? null;
     const items = mine.map((t, i) => {
@@ -739,7 +741,7 @@ export function bureauLetters(lines: Tradeline[], findings: Finding[], consumer:
       "I dispute the following items as inaccurate or incomplete. Each is identified by the exact report language, the specific Metro 2 field defect, and the authority it violates.", "",
       ...(items.length ? items : ["(No tradeline disputes in this letter.)"]), "",
       "Method of verification (§ 1681i(a)(7)): if any furnisher certifies these items as verified, disclose the method of verification, including whether the furnisher provided the notice required by § 1681s-2(a)(7).", "",
-      "Ask each furnisher to produce the notice of negative information required by § 1681s-2(a)(7) and the records behind each field disputed. An item the furnisher cannot support with those records cannot be verified, and under § 1681i(a)(5)(A) must be promptly deleted or modified.", "",
+      ...(creditors.length ? [...a7BureauBlock(creditors), ""] : []),
       "Accuracy standard (§ 1681e(b)): reinvestigate against the CDIA Credit Reporting Resource Guide field standards, not merely by forwarding an automated dispute to the furnisher.", "",
       ...bureauDofdExhibit(schedule.filter((r) => mine.some((t) => t.id === r.tradelineId))),
       ...(idFindings.length ? ["Personal identifiers: your file contains " + idFindings.map((f) => f.defect).join("; ") + ". Correct my identifiers and re-associate every tradeline to the correct consumer.", ""] : []),

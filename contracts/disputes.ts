@@ -13,7 +13,7 @@
  *
  * Never invent facts: letters quote what the client entered; unknowns stay [BRACKETED].
  */
-import { a7DemandBlock } from "./a7";
+import { a7BureauBlock, a7DemandBlock } from "./a7";
 import { addDays } from "./service";
 import { noPrivateClaim } from "./evidence";
 import { BUREAUS, BUREAU_ADDRESS, BUREAU_LABEL, type Bureau } from "./metro2";
@@ -215,6 +215,7 @@ export function bureauLetter(d: Dispute, r: Round, c: Consumer, exhibits: string
     ...itemLines(d), "",
     "Please conduct a reasonable reinvestigation under § 1681i(a)(1)(A) and correct or delete each inaccurate field. Under § 1681e(b), reinvestigate against the documents, not by forwarding an automated code: e-OSCAR may not transmit my enclosures, so I ask that you forward them to the furnisher and confirm that you did.", "",
     "Please ask the furnisher for the documents it relied on: the periodic statements, the payment ledger, and how it derived the Date of First Delinquency. I also request, under § 1681i(a)(7), a description of the procedure you used to determine accuracy, including the furnisher's business name, address and telephone number.", "",
+    ...(d.playbook === "collection" ? [] : [...a7BureauBlock([`${d.furnisher} …${d.accountLast4}`]), ""]),
     "Send me the results in writing within 30 days of receiving this letter, with a free copy of my updated report.", "",
     ...enclosures(exhibits), "", serviceLine(r), ...sign(c), "", DISPUTE_FOOTER,
   ].join("\n");

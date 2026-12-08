@@ -96,6 +96,8 @@ describe("letters and next step", () => {
     expect(oc).toMatch(/cannot be verified[\s\S]*\(i\) modified, \(ii\) deleted, or \(iii\) permanently blocked/);
     expect(oc).toContain("[CITE-CHECK");
     expect(fl).not.toMatch(/permanently blocked/);
+    expect(b).toMatch(/NOTICE OF NEGATIVE INFORMATION[\s\S]*§ 1637\(a\)[\s\S]*§ 1681i\(a\)\(5\)\(A\)/);
+    expect(letterFor(dispute({ playbook: "collection" }), rs[0], rs, c, [], "2026-12-01")).not.toMatch(/1681s-2\(a\)\(7\)/);
     expect(fl).toMatch(/\[CERTIFIED NUMBER\]/);
     const e = round({ kind: "escalation" });
     expect(letterFor(dispute(), e, [...rs, { ...f, mailedDate: "2026-12-02", result: "verified" }, e], c, [], "2026-12-20")).toMatch(/without the § 1681s-2\(a\)\(7\) notices/);

@@ -221,7 +221,10 @@ describe("letters and checklists (Phases 5–8)", () => {
     expect(oc.text).toMatch(/§ 1681s-2\(b\)\(1\)\(E\)[\s\S]*\(i\) modified, \(ii\) deleted, or \(iii\) permanently blocked/);
     const buyer = a.letters.find((l) => l.kind === "notice_demand" && l.to === "LVNV Funding")!;
     expect(buyer.text).not.toMatch(/§ 1637\(a\)|permanently blocked/);
-    expect(a.letters.find((l) => l.kind === "bureau_dispute")!.text).toContain("§ 1681i(a)(5)(A)");
+    const exp = a.letters.find((l) => l.kind === "bureau_dispute" && l.to.includes("Experian"))!.text;
+    for (const cite of ["§ 1681i(a)(5)(A)", "(A)(i)", "(B)(i)", "(B)(ii)", "(C)(ii)", "§ 1637(a)", "Appendix B", "[CITE-CHECK"]) expect(exp).toContain(cite);
+    expect(exp).toMatch(/NOTICE OF NEGATIVE INFORMATION[^\n]*Dade County FCU/);
+    expect(exp).not.toMatch(/NOTICE OF NEGATIVE INFORMATION[^\n]*LVNV/); // a debt buyer owes no (a)(7) notice
   });
 
   it("keeps a left-out account in the findings but out of the furnisher letter, every bureau letter and the DOFD schedule", () => {
