@@ -82,13 +82,20 @@ export async function loadAudit(userId: number) {
   let result = audit(tradelines, identities, consumer, today(), certified);
   // A number recorded in Proof of service another way (e.g. read from an uploaded receipt) prints on the audit letter
   // when exactly one unclaimed entry is addressed to that letter's recipient, and that entry fits no other letter.
-  const certifiedFrom = matchProofOfService(result.letters.filter((l) => !l.certified), register, new Set(disputeLinks.map((x) => x.id!)));
+  const disputeEntryIds = new Set(disputeLinks.map((x) => x.id!));
+  const certifiedFrom = matchProofOfService(result.letters.filter((l) => !l.certified), register, disputeEntryIds);
   if (Object.keys(certifiedFrom).length) {
     for (const [label, entry] of Object.entries(certifiedFrom)) certified[label] = entry.trackingNumber;
     result = audit(tradelines, identities, consumer, today(), certified);
   }
   const fromLabels = Object.fromEntries(Object.entries(certifiedFrom).map(([label, entry]) => [label, entry.letter]));
-  return { tradelines, identities, ...result, certifiedFrom: fromLabels, defectTable: defectTable(result.findings) };
+  // Numbers already in Proof of service (e.g. read from an uploaded receipt) that no letter uses yet: staff can pick one
+  // under a letter. `fits` lists, per letter, the entries whose recipient looks like that letter's.
+  const used = new Set(Object.values(certifiedFrom).map((e) => e.id));
+  const open = unclaimed(register, disputeEntryIds).filter((m) => !used.has(m.id));
+  const receipts = open.map((m) => ({ id: m.id, trackingNumber: m.trackingNumber, letter: m.letter, addressee: m.addressee.split("\n")[0] ?? "" }));
+  const receiptFits = Object.fromEntries(result.letters.filter((l) => !l.certified).map((l) => [l.mailLabel, open.filter((m) => fitsRecipient(m, l.to)).map((m) => m.id)]));
+  return { tradelines, identities, ...result, certifiedFrom: fromLabels, receipts, receiptFits, defectTable: defectTable(result.findings) };
 }
 
 const MAIL_PREFIX = "Credit audit: ";
@@ -96,12 +103,31 @@ const squash = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 type RegisterRow = { id: number; letter: string; addressee: string; trackingNumber: string; letterType: string };
 
 /** Unclaimed Proof of service entries whose addressee matches exactly one audit letter's recipient (one entry per letter). */
+const unclaimed = (register: RegisterRow[], disputeEntryIds: Set<number>) =>
+  register.filter((m) => !m.letter.startsWith(MAIL_PREFIX) && !disputeEntryIds.has(m.id) && ["fcra_bureau", "furnisher_direct", "other"].includes(m.letterType));
+
+/** Words too common in creditor and bureau names to identify one. */
+const GENERIC = new Set(("BANK BANKS CREDIT CARD CARDS CARDMEMBER SERVICE SERVICES SOLUTIONS FINANCIAL FINANCE FUNDING NATIONAL ASSOCIATION COMPANY " +
+  "CORP CORPORATION GROUP HOLDINGS AMERICA AMERICAN RECOVERY COLLECTION COLLECTIONS ACCOUNT ACCOUNTS DEPT DEPARTMENT ATTN ATTENTION " +
+  "CONSUMER DISPUTE DISPUTES LETTER CUSTOMER RELATIONS OFFICE CENTER CENTRE MAIL CERTIFIED RECEIPT RETURN REQUESTED NOTICE DIRECT " +
+  "UNITED STATES FIRST PO BOX STREET SUITE ADDRESSEE PRINTED UNKNOWN").split(" "));
+const nameWords = (s: string) => new Set(s.toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !GENERIC.has(w)));
+
+/**
+ * Whether a Proof of service entry looks addressed to this recipient: the names start the same way
+ * ("Comenity" / "Comenity Bank"), or they share a distinctive word ("ADS/COMENITY/ZALES CREDIT CARD" / "Comenity Bank").
+ */
+export function fitsRecipient(m: Pick<RegisterRow, "addressee" | "letter">, to: string) {
+  const first = m.addressee.split("\n")[0] ?? "";
+  const a = squash(first), t = squash(to);
+  if (a.length >= 4 && t.length >= 4 && (a.startsWith(t) || t.startsWith(a))) return true;
+  const target = nameWords(to);
+  return [...nameWords(first), ...nameWords(m.letter)].some((w) => target.has(w));
+}
+
 export function matchProofOfService(letters: Array<{ mailLabel: string; to: string }>, register: RegisterRow[], disputeEntryIds: Set<number>) {
-  const open = register.filter((m) => !m.letter.startsWith(MAIL_PREFIX) && !disputeEntryIds.has(m.id) && ["fcra_bureau", "furnisher_direct", "other"].includes(m.letterType));
-  const fits = (m: RegisterRow, to: string) => {
-    const a = squash(m.addressee.split("\n")[0] ?? ""), t = squash(to);
-    return a.length >= 4 && t.length >= 4 && (a.startsWith(t) || t.startsWith(a));
-  };
+  const open = unclaimed(register, disputeEntryIds);
+  const fits = fitsRecipient;
   const out: Record<string, RegisterRow> = {};
   for (const l of letters) {
     const hits = open.filter((m) => fits(m, l.to));
@@ -124,9 +150,46 @@ export async function logCertified(userId: number, input: { mailLabel: string; t
   const letter = (await loadAudit(userId)).letters.find((l) => l.mailLabel === input.mailLabel);
   if (!letter) throw new TRPCError({ code: "NOT_FOUND", message: "That letter is no longer in the audit. Refresh the page." });
   const [existing] = (await certifiedRows(userId)).filter((m) => m.letter === input.mailLabel);
-  if (existing) await updateServiceEntry(userId, existing.id, { trackingNumber: input.trackingNumber, ...(input.mailedDate ? { mailedDate: input.mailedDate } : {}) });
+  const digits = input.trackingNumber.replace(/\D/g, "");
+  const receipt = (await openReceipts(userId)).find((m) => m.trackingNumber === digits);
+  if (existing && receipt) {
+    // The new number is already in Proof of service (e.g. from a receipt): use that entry, and put the old one back in the list.
+    await getDb().update(serviceRegister).set({ letter: `Letter to ${letter.to}`.slice(0, 255) }).where(and(eq(serviceRegister.id, existing.id), eq(serviceRegister.userId, userId)));
+    await claimReceipt(userId, receipt.id, input.mailLabel, letter.kind);
+  } else if (existing) await updateServiceEntry(userId, existing.id, { trackingNumber: input.trackingNumber, ...(input.mailedDate ? { mailedDate: input.mailedDate } : {}) });
+  else if (receipt) await claimReceipt(userId, receipt.id, input.mailLabel, letter.kind); // already logged (e.g. from a receipt): keep its tracking and evidence
   else await addServiceEntry(userId, ServiceInputSchema.parse({ letter: input.mailLabel, letterType: letter.kind === "bureau_dispute" ? "fcra_bureau" : "furnisher_direct", addressee: letter.to, trackingNumber: input.trackingNumber, mailedDate: input.mailedDate }));
   return { ok: true, warning: trackingCheckDigitOk(input.trackingNumber) ? null : "The last digit of this number doesn't match the USPS check digit. Compare it with your receipt (PS Form 3800)." };
+}
+
+/** Proof of service entries no audit letter or dispute round has claimed. */
+async function openReceipts(userId: number) {
+  const db = getDb();
+  const [register, links] = await Promise.all([
+    db.select({ id: serviceRegister.id, letter: serviceRegister.letter, addressee: serviceRegister.addressee, trackingNumber: serviceRegister.trackingNumber, letterType: serviceRegister.letterType })
+      .from(serviceRegister).where(eq(serviceRegister.userId, userId)),
+    db.select({ id: disputeRounds.serviceEntryId }).from(disputeRounds).where(and(eq(disputeRounds.userId, userId), isNotNull(disputeRounds.serviceEntryId))),
+  ]);
+  return unclaimed(register, new Set(links.map((x) => x.id!)));
+}
+
+/** Files an existing Proof of service entry under an audit letter, so its number prints there; its tracking and evidence stay. */
+async function claimReceipt(userId: number, entryId: number, mailLabel: string, kind: string) {
+  await getDb().update(serviceRegister).set({ letter: mailLabel.slice(0, 255), letterType: kind === "bureau_dispute" ? "fcra_bureau" : "furnisher_direct" })
+    .where(and(eq(serviceRegister.id, entryId), eq(serviceRegister.userId, userId)));
+}
+
+export const UseReceiptSchema = z.object({ mailLabel: z.string().max(255).startsWith(MAIL_PREFIX), entryId: z.number().int().positive() });
+
+/** Staff pick a number already in Proof of service (e.g. read from an uploaded receipt) for an audit letter. */
+export async function useReceipt(userId: number, input: z.infer<typeof UseReceiptSchema>) {
+  const letter = (await loadAudit(userId)).letters.find((l) => l.mailLabel === input.mailLabel);
+  if (!letter) throw new TRPCError({ code: "NOT_FOUND", message: "That letter is no longer in the audit. Refresh the page." });
+  if ((await certifiedRows(userId)).some((m) => m.letter === input.mailLabel)) throw new TRPCError({ code: "CONFLICT", message: "This letter already has a number. Type the new number to change it." });
+  const entry = (await openReceipts(userId)).find((m) => m.id === input.entryId);
+  if (!entry) throw new TRPCError({ code: "NOT_FOUND", message: "That number is already used by another letter. Refresh the page." });
+  await claimReceipt(userId, entry.id, input.mailLabel, letter.kind);
+  return { ok: true, warning: trackingCheckDigitOk(entry.trackingNumber) ? null : "The last digit of this number doesn't match the USPS check digit. Compare it with your receipt (PS Form 3800)." };
 }
 
 export async function saveTradeline(userId: number, id: number | null, input: z.infer<typeof TradelineSchema>) {
@@ -164,4 +227,5 @@ export const auditRouter = createRouter({
   saveIdentity: authedQuery.input(IdentitySchema).mutation(({ ctx, input }) => saveIdentity(ctx.user.id, input)),
   logCertified: authedQuery.input(LogCertifiedSchema)
     .mutation(({ ctx, input }) => logCertified(ctx.user.id, input)),
+  useReceipt: authedQuery.input(UseReceiptSchema).mutation(({ ctx, input }) => useReceipt(ctx.user.id, input)),
 });

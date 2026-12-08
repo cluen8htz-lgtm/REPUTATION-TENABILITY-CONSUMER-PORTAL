@@ -110,6 +110,42 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     }
   });
 
+  it("matches a receipt by a distinctive name word, lists unused numbers, and lets staff use one under a letter", async () => {
+    const { getDb } = await import("../../api/queries/connection");
+    const { serviceRegister } = await import("../../db/schema");
+    const { and, eq, inArray } = await import("drizzle-orm");
+    const nums = ["9589071052700000000066", "9589071052700000000073", "9589071052700000000080"];
+    const rows = () => getDb().select().from(serviceRegister).where(and(eq(serviceRegister.userId, USER), inArray(serviceRegister.trackingNumber, nums)));
+    try {
+      const open = (await api.audit.load()).letters.filter((x) => !x.certified);
+      const eqx = open.find((x) => /equifax/i.test(x.to))!, exp = open.find((x) => /experian/i.test(x.to))!;
+      // Read from a receipt: the addressee doesn't start with the letter's recipient, but shares the word EQUIFAX.
+      await api.service.add({ letter: "Receipt from upload", addressee: "Consumer Dispute Dept, Equifax\nP.O. Box 1\nAnytown GA 30301", trackingNumber: nums[0], letterType: "other" });
+      await api.service.add({ letter: "Letter to Sample Payee", addressee: "Sample Payee", trackingNumber: nums[1], letterType: "other" });
+      await api.service.add({ letter: "Letter to Other Payee", addressee: "Other Payee", trackingNumber: nums[2], letterType: "other" });
+      let a = await api.audit.load();
+      expect(a.letters.find((x) => x.mailLabel === eqx.mailLabel)!.certified).toBe(nums[0]);
+      expect(a.receipts.map((r) => r.trackingNumber).sort()).toEqual([nums[1], nums[2]]);
+      expect(a.receiptFits[exp.mailLabel]).toEqual([]);
+      // Staff pick a listed number for the Experian letter: it prints there and the entry moves under the letter.
+      const pick = a.receipts.find((r) => r.trackingNumber === nums[1])!;
+      await api.audit.useReceipt({ mailLabel: exp.mailLabel, entryId: pick.id });
+      a = await api.audit.load();
+      expect(a.letters.find((x) => x.mailLabel === exp.mailLabel)!.certified).toBe(nums[1]);
+      expect(a.receipts.map((r) => r.trackingNumber)).toEqual([nums[2]]);
+      await expect(api.audit.useReceipt({ mailLabel: exp.mailLabel, entryId: a.receipts[0].id })).rejects.toThrow(/already has a number/);
+      // Typing a number that is already in Proof of service reuses that entry instead of logging it twice.
+      await api.audit.logCertified({ mailLabel: exp.mailLabel, trackingNumber: nums[2] });
+      expect((await api.audit.load()).letters.find((x) => x.mailLabel === exp.mailLabel)!.certified).toBe(nums[2]);
+      const mine = await rows();
+      expect(mine).toHaveLength(3); // no number logged twice
+      expect(mine.filter((r) => r.letter === exp.mailLabel).map((r) => r.trackingNumber)).toEqual([nums[2]]);
+      expect((await api.audit.load()).receipts.map((r) => r.trackingNumber)).toEqual([nums[1]]); // the replaced number is listed again
+    } finally {
+      await getDb().delete(serviceRegister).where(and(eq(serviceRegister.userId, USER), inArray(serviceRegister.trackingNumber, nums)));
+    }
+  });
+
   it("serves the same audit to the app", async () => {
     const { Hono } = await import("hono");
     const { registerMobileRoutes } = await import("../../api/mobile-route");

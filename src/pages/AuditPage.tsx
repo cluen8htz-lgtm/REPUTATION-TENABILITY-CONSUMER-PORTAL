@@ -105,6 +105,10 @@ export default function AuditPage() {
     onSuccess: async (r, v) => { setCertMsg((m) => ({ ...m, [v.mailLabel]: { tone: r.warning ? "warn" : "success", text: r.warning ?? "Saved: printed on the letter and logged in Proof of service." } })); await done(); },
     onError: (e, v) => setCertMsg((m) => ({ ...m, [v.mailLabel]: { tone: "warn", text: e.message } })),
   });
+  const pickReceipt = trpc.audit.useReceipt.useMutation({
+    onSuccess: async (r, v) => { setCertMsg((m) => ({ ...m, [v.mailLabel]: { tone: r.warning ? "warn" : "success", text: r.warning ?? "Saved: the number from Proof of service now prints on the letter." } })); await done(); },
+    onError: (e, v) => setCertMsg((m) => ({ ...m, [v.mailLabel]: { tone: "warn", text: e.message } })),
+  });
   const saveId = trpc.audit.saveIdentity.useMutation({
     onSuccess: async () => { setNotice({ tone: "success", text: "Identifiers saved." }); await done(); },
     onError: (e) => setNotice({ tone: "warn", text: e.message }),
@@ -264,6 +268,18 @@ export default function AuditPage() {
             <button type="submit" className="outline-button" disabled={logCert.isPending || !(certNos[l.mailLabel] ?? "").trim()}><Save />{l.certified ? "Change number" : "Save number"}</button>
             {certMsg[l.mailLabel] && <p className="form-message" role={certMsg[l.mailLabel].tone === "warn" ? "alert" : "status"}>{certMsg[l.mailLabel].text}</p>}
           </form>
+          {!l.certified && (a.receipts?.length ?? 0) > 0 && (() => {
+            const fit = new Set(a.receiptFits?.[l.mailLabel] ?? []);
+            const pick = (r: (typeof a.receipts)[number]) => <li key={r.id}>
+              <span><strong>{r.trackingNumber.replace(/(\d{4})(?=\d)/g, "$1 ")}</strong> · {r.addressee || r.letter}</span>
+              <button type="button" className="outline-button" disabled={pickReceipt.isPending} onClick={() => pickReceipt.mutate({ mailLabel: l.mailLabel, entryId: r.id })}>Use this number</button>
+            </li>;
+            const likely = a.receipts.filter((r) => fit.has(r.id)), other = a.receipts.filter((r) => !fit.has(r.id));
+            return <div className="certified-picks">
+              {likely.length > 0 && <><p className="muted-copy">Certified numbers already in Proof of service (read from your uploaded receipts) that look addressed to {l.to}:</p><ul>{likely.map(pick)}</ul></>}
+              {other.length > 0 && <details open={likely.length === 0}><summary>{likely.length ? "Other numbers in Proof of service" : "Numbers in Proof of service not used by a letter yet"} ({other.length})</summary><ul>{other.map(pick)}</ul></details>}
+            </div>;
+          })()}
           <div className="form-actions">
             <button type="button" className="outline-button" onClick={() => copy(l.text, "Letter")}><ClipboardCopy />Copy</button>
             <a className="outline-button" href={`/api/audit/letters/${i + 1}.pdf`} target="_blank" rel="noopener"><Printer />Open PDF</a>
