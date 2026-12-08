@@ -103,8 +103,11 @@ const squash = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 type RegisterRow = { id: number; letter: string; addressee: string; trackingNumber: string; letterType: string };
 
 /** Unclaimed Proof of service entries whose addressee matches exactly one audit letter's recipient (one entry per letter). */
-const unclaimed = (register: RegisterRow[], disputeEntryIds: Set<number>) =>
-  register.filter((m) => !m.letter.startsWith(MAIL_PREFIX) && !disputeEntryIds.has(m.id) && ["fcra_bureau", "furnisher_direct", "other"].includes(m.letterType));
+const unclaimed = (register: RegisterRow[], disputeEntryIds: Set<number>) => {
+  // A second copy of a number already under a letter or a dispute round (e.g. read from a receipt after it was typed) is not open.
+  const taken = new Set(register.filter((m) => m.letter.startsWith(MAIL_PREFIX) || disputeEntryIds.has(m.id)).map((m) => m.trackingNumber));
+  return register.filter((m) => !m.letter.startsWith(MAIL_PREFIX) && !disputeEntryIds.has(m.id) && !taken.has(m.trackingNumber) && ["fcra_bureau", "furnisher_direct", "other"].includes(m.letterType));
+};
 
 /** Words too common in creditor and bureau names to identify one. */
 const GENERIC = new Set(("BANK BANKS CREDIT CARD CARDS CARDMEMBER SERVICE SERVICES SOLUTIONS FINANCIAL FINANCE FUNDING NATIONAL ASSOCIATION COMPANY " +
@@ -182,7 +185,8 @@ async function claimReceipt(userId: number, entryId: number, mailLabel: string, 
 /** Audit letters still waiting for a certified number, with the recipient's address lines from the letter (for the agent). */
 export async function lettersAwaitingNumbers(userId: number) {
   const claimed = new Set((await certifiedRows(userId)).map((m) => m.letter));
-  return (await loadAudit(userId)).letters.filter((l) => !claimed.has(l.mailLabel)).map((l) => {
+  // Letters that already print a number (logged under them, or matched from Proof of service) are not waiting.
+  return (await loadAudit(userId)).letters.filter((l) => !claimed.has(l.mailLabel) && !l.certified).map((l) => {
     const lines = l.text.split("\n").map((x) => x.trim());
     const at = lines.findIndex((x) => x.length > 0 && x.toUpperCase().startsWith(l.to.toUpperCase()));
     const address = at >= 0 ? lines.slice(at + 1, at + 3).filter((x) => x && !/^re:/i.test(x)).join(", ") : "";
