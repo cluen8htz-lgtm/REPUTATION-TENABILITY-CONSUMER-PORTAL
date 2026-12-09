@@ -1,16 +1,15 @@
 # Vendor / Third-Party Risk Management Policy
 
-**Owner:** {owner}  **Version:** 1.0  **Effective:** {date}
+**Owner:** DeShawn Binah Reilly Jr.  **Version:** 1.0  **Effective:** December 15, 2026
 
-> Template — replace {{placeholders}}, adopt through {{company}} management review,
-> version, and sign. Keep the review cycle stated in each policy; auditors test that
-> reviews actually happen.
+> Policy of Reputation Tenability LLC. Approved and signed by DeShawn Binah Reilly Jr., Owner, on adoption. Keep the review
+> cycle stated below; auditors test that reviews actually happen.
 
 ---
 
 
 ## 1. Purpose
-Ensure third parties that touch {{company}} data or production meet security
+Ensure third parties that touch Reputation Tenability LLC data or production meet security
 expectations.
 
 ## 2. Policy

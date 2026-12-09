@@ -1,10 +1,9 @@
 # Backup & Recovery Policy
 
-**Owner:** {owner}  **Version:** 1.0  **Effective:** {date}
+**Owner:** DeShawn Binah Reilly Jr.  **Version:** 1.0  **Effective:** December 15, 2026
 
-> Template — replace {{placeholders}}, adopt through {{company}} management review,
-> version, and sign. Keep the review cycle stated in each policy; auditors test that
-> reviews actually happen.
+> Policy of Reputation Tenability LLC. Approved and signed by DeShawn Binah Reilly Jr., Owner, on adoption. Keep the review
+> cycle stated below; auditors test that reviews actually happen.
 
 ---
 
@@ -13,10 +12,10 @@
 Ensure data can be restored and the system can recover within defined objectives.
 
 ## 2. Policy
-- Backups automated, encrypted, and retained {{per schedule}}.
-- Recovery Point Objective (RPO): {{e.g., 24 hours}}.
-- Recovery Time Objective (RTO): {{e.g., 4 hours}} for critical services.
-- Restore tests: at least {{quarterly}}; results documented (what was restored,
+- Backups automated, encrypted, and retained for at least 30 days.
+- Recovery Point Objective (RPO): 24 hours.
+- Recovery Time Objective (RTO): 4 hours for critical services.
+- Restore tests: at least quarterly; results documented (what was restored,
   how long it took, verification method).
 
 ## 3. Evidence

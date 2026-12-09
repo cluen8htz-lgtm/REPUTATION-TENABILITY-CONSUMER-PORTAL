@@ -1,10 +1,9 @@
 # Data Classification & Handling Policy
 
-**Owner:** {owner}  **Version:** 1.0  **Effective:** {date}
+**Owner:** DeShawn Binah Reilly Jr.  **Version:** 1.0  **Effective:** December 15, 2026
 
-> Template — replace {{placeholders}}, adopt through {{company}} management review,
-> version, and sign. Keep the review cycle stated in each policy; auditors test that
-> reviews actually happen.
+> Policy of Reputation Tenability LLC. Approved and signed by DeShawn Binah Reilly Jr., Owner, on adoption. Keep the review
+> cycle stated below; auditors test that reviews actually happen.
 
 ---
 
@@ -20,7 +19,7 @@ Classify data to apply proportional protection.
 
 ## 3. Handling
 - Encryption: TLS 1.2+ in transit; AES-256 (or provider-managed equivalent) at rest.
-- Data retention per {{retention schedule}}; secure deletion on expiry.
+- Data retention per the retention schedule [TODO: set retention periods with legal counsel]; secure deletion on expiry.
 - Data flows documented in the system description.
 
 ## 4. Review

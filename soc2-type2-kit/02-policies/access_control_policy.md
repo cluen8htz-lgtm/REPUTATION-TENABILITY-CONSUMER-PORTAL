@@ -1,16 +1,15 @@
 # Access Control Policy
 
-**Owner:** {owner}  **Version:** 1.0  **Effective:** {date}
+**Owner:** DeShawn Binah Reilly Jr.  **Version:** 1.0  **Effective:** December 15, 2026
 
-> Template — replace {{placeholders}}, adopt through {{company}} management review,
-> version, and sign. Keep the review cycle stated in each policy; auditors test that
-> reviews actually happen.
+> Policy of Reputation Tenability LLC. Approved and signed by DeShawn Binah Reilly Jr., Owner, on adoption. Keep the review
+> cycle stated below; auditors test that reviews actually happen.
 
 ---
 
 
 ## 1. Purpose
-Ensure access to {{company}} systems and data is granted on least-privilege,
+Ensure access to Reputation Tenability LLC systems and data is granted on least-privilege,
 need-to-know basis and removed promptly.
 
 ## 2. Policy
@@ -20,11 +19,11 @@ need-to-know basis and removed promptly.
   requires security approval.
 - Access reviews: quarterly for privileged access, semi-annual for general access.
   Reviews are documented (who, what, decision, date).
-- Terminations: access disabled within {{24 hours}} of separation.
+- Terminations: access disabled within 24 hours of separation.
 - Service accounts inventoried, owner-assigned, credentialed via vault.
 
 ## 3. Roles
-- {{security lead}} owns this policy and the review schedule.
+- The Security Lead (DeShawn Binah Reilly Jr.) owns this policy and the review schedule.
 - Managers attest to their team's access in each review.
 
 ## 4. Review

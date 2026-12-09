@@ -1,10 +1,9 @@
 # HR Security Policy
 
-**Owner:** {owner}  **Version:** 1.0  **Effective:** {date}
+**Owner:** DeShawn Binah Reilly Jr.  **Version:** 1.0  **Effective:** December 15, 2026
 
-> Template — replace {{placeholders}}, adopt through {{company}} management review,
-> version, and sign. Keep the review cycle stated in each policy; auditors test that
-> reviews actually happen.
+> Policy of Reputation Tenability LLC. Approved and signed by DeShawn Binah Reilly Jr., Owner, on adoption. Keep the review
+> cycle stated below; auditors test that reviews actually happen.
 
 ---
 
@@ -17,7 +16,7 @@ Security obligations across the employment lifecycle.
 - Security training at onboarding and annually; phishing simulations at least
   annually.
 - Role-based access granted per job function.
-- Departures: access revoked within {{24 hours}}; equipment returned; exit checklist.
+- Departures: access revoked within 24 hours; equipment returned; exit checklist.
 - Contractors bound by equivalent terms.
 
 ## 3. Evidence
