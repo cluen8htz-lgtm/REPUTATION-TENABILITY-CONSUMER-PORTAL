@@ -18,7 +18,7 @@ each month to update `manifest.csv`.
 ## Before the period starts (December 2026 – March 2027)
 | Due | Item | Control | Save as |
 |---|---|---|---|
-| Dec 15, 2026 | Sign policies (all 12) and the risk assessment review | CC5.3, CC3.1 | `CC5.3/2026-12-15_signed-policies.pdf`, `CC3.1/2026-12-15_risk-assessment-review.md` |
+| Dec 15, 2026 | Sign policies (all 12) and the risk assessment review | CC5.3, CC3.1 | `CC5.3/2026-12-09_signed-policies.pdf` (filed Dec 9), `CC3.1/2026-12-15_risk-assessment-review.md` |
 | Jan 14, 2027 | Security key or passkey on GitHub, Railway, Google and email (R-001) | CC6.1 | `CC6.1/2027-01-14_mfa-settings-screenshots.pdf` |
 | Mar 15, 2027 | High-risk fixes from the risk register, each closed in the gap tracker with evidence | CC3.2, CC4.3 | per gap tracker row |
 | Mar 15, 2027 | Turn on Dependabot alerts, secret scanning and push protection in GitHub | CC6.7, CC6.1 | `CC6.7/2027-03-15_github-security-settings.pdf` |
