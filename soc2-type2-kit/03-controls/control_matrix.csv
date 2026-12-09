@@ -8,12 +8,12 @@ CC2.1,CC2.1,Security communication to personnel,Policies distributed and changes
 CC2.2,CC2.2,Security communication to external parties,"Security commitments communicated to customers/vendors (contracts, website)",On change,05-evidence/CC2.2/external-comms/,Legal,planned
 CC2.3,CC2.3,Incident communication procedures,Incident communication plan incl. regulator/customer notification analysis,Annual test,05-evidence/CC2.3/comms-test/,Security lead,planned
 CC3.1,CC3.1,Risk assessment performed,Formal risk assessment on the system at least annually,Annual,04-risk-assessment/risk_register.csv + report,Security lead,planned
-CC3.2,CC3.2,Risk treatment plans,Risk responses (mitigate/accept/transfer/avoid) documented with owners and dates,Quarterly review,gap_tracker.csv,Security lead,planned
+CC3.2,CC3.2,Risk treatment plans,Risk responses (mitigate/accept/transfer/avoid) documented with owners and dates,Quarterly review,03-controls/gap_tracker.csv,Security lead,planned
 CC3.3,CC3.3,Vendor risk assessed,Third parties handling data assessed before engagement and annually,Annual,05-evidence/CC3.3/vendor-reviews/,Procurement,planned
 CC3.4,CC3.4,Fraud and misconduct risk considered,Fraud risk factors considered in risk assessment,Annual,risk register fraud entries,Security lead,planned
 CC4.1,CC4.1,Quality assurance over control design,Controls reviewed for design suitability before reliance,Annual,05-evidence/CC4.1/design-review/,Security lead,planned
 CC4.2,CC4.2,Monitoring of control effectiveness,Ongoing monitoring + separate evaluation (internal audit) of controls,Semi-annual,05-evidence/CC4.2/monitoring-reports/,Security lead,planned
-CC4.3,CC4.3,Deficiency remediation,Identified control deficiencies remediated and tracked to closure,Quarterly,gap_tracker.csv,Security lead,planned
+CC4.3,CC4.3,Deficiency remediation,Identified control deficiencies remediated and tracked to closure,Quarterly,03-controls/gap_tracker.csv,Security lead,planned
 CC5.1,CC5.1,Control selection and deployment,Control activities selected and deployed per risk assessment and TSC,On change,control_matrix.csv,Security lead,planned
 CC5.2,CC5.2,Technology general controls,"MFA, SSO, least privilege, and logging enforced platform-wide",Continuous,05-evidence/CC5.2/idp-config-export/,IT,planned
 CC5.3,CC5.3,Policy establishment,"Security policies established, approved, and current (this kit)",Annual,policy versions + review minutes,Security lead,planned
@@ -27,6 +27,6 @@ CC6.7,CC6.7,Malware detection & vulnerability remediation,EDR deployed; critical
 CC7.1,CC7.1,Security event detection & monitoring,Centralized logging and alerting on security events,Continuous,SIEM/audit-log config + alert samples,IT,planned
 CC7.2,CC7.2,Incident response execution,Incidents handled per IR policy; log of incidents and timelines,Per event,05-evidence/CC7.2/incident-log/,Security lead,planned
 CC7.3,CC7.3,Recovery from incidents,Restore/recovery capability tested; lessons learned tracked,Per event + quarterly restore tests,restore-test records,IT,planned
-CC7.4,CC7.4,Incident root cause and corrective action,Post-incident reviews with corrective actions tracked to closure,Per event,PIR reports + gap tracker,Security lead,planned
+CC7.4,CC7.4,Incident root cause and corrective action,Post-incident reviews with corrective actions tracked to closure,Per event,PIR reports + 03-controls/gap_tracker.csv,Security lead,planned
 CC8.1,CC8.1,Change authorization & testing,"Changes authorized, tested, and logged via PR + CI with independent review",Per change,PR/deploy logs,Engineering,planned
 CC9.1,CC9.1,Risk mitigation through vendors/BA,Vendor contracts include security and breach notification obligations,Per engagement,contract clauses inventory,Legal,planned

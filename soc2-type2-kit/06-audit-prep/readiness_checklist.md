@@ -10,5 +10,5 @@
 - [ ] Restore test completed and documented
 - [ ] Incident response tabletop completed and documented
 - [ ] Vendor inventory current; reviews done for in-scope vendors
-- [ ] No open Critical/High gaps (or compensating controls documented)
+- [ ] No open Critical/High gaps in 03-controls/gap_tracker.csv (or compensating controls documented)
 - [ ] PBC list (pbc_list.md) pre-staged in a shared drive for the auditor

@@ -1,0 +1,2 @@
+gap_id,control_id,source,description,severity,identified_date,owner,remediation_plan,due_date,status,closed_date,evidence_path,notes
+G-001,CC6.3,Example: readiness assessment,Example: privileged access review not yet performed for the current quarter,High,,Security lead,"Run quarterly privileged access review; file sign-offs under 05-evidence/CC6.3/",,open,,05-evidence/CC6.3/access-review-signoffs/,Example row - replace or delete
