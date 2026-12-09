@@ -1,10 +1,9 @@
 # Risk Management Policy
 
-**Owner:** {owner}  **Version:** 1.0  **Effective:** {date}
+**Owner:** DeShawn Binah Reilly Jr.  **Version:** 1.0  **Effective:** December 15, 2026
 
-> Template — replace {{placeholders}}, adopt through {{company}} management review,
-> version, and sign. Keep the review cycle stated in each policy; auditors test that
-> reviews actually happen.
+> Policy of Reputation Tenability LLC. Approved and signed by DeShawn Binah Reilly Jr., Owner, on adoption. Keep the review
+> cycle stated below; auditors test that reviews actually happen.
 
 ---
 
@@ -17,7 +16,7 @@ confidentiality of the system.
 - Formal risk assessment at least annually and upon major change.
 - Methodology: see ../04-risk-assessment/methodology.md (likelihood x impact 5x5).
 - Risk owner assigned to every accepted risk; treatment plan with due date.
-- Risk register reviewed quarterly by {{leadership}}.
+- Risk register reviewed quarterly by the Owner (DeShawn Binah Reilly Jr.).
 
 ## 3. Review
 Reviewed annually.

@@ -1,22 +1,21 @@
 # Information Security Policy
 
-**Owner:** {owner}  **Version:** 1.0  **Effective:** {date}
+**Owner:** DeShawn Binah Reilly Jr.  **Version:** 1.0  **Effective:** December 15, 2026
 
-> Template — replace {{placeholders}}, adopt through {{company}} management review,
-> version, and sign. Keep the review cycle stated in each policy; auditors test that
-> reviews actually happen.
+> Policy of Reputation Tenability LLC. Approved and signed by DeShawn Binah Reilly Jr., Owner, on adoption. Keep the review
+> cycle stated below; auditors test that reviews actually happen.
 
 ---
 
 
 ## 1. Purpose
-Establish {{company}}'s information security program: management's commitment, who is
+Establish Reputation Tenability LLC's information security program: management's commitment, who is
 responsible for what, and the set of policies through which the program operates. This
 is the top-level policy; every other policy in this folder sits beneath it.
 
 ## 2. Scope
-All {{company}} personnel (employees, contractors, interns), systems, data and
-third parties that access {{company}} data or production, including the system
+All Reputation Tenability LLC personnel (employees, contractors, interns), systems, data and
+third parties that access Reputation Tenability LLC data or production, including the system
 described in `01-scope/system_description_template.md`.
 
 ## 3. Management commitment
@@ -25,19 +24,19 @@ described in `01-scope/system_description_template.md`.
 - Leadership reviews the security program at least annually, covering risks,
   incidents, control status and open gaps. Minutes are kept as CC1.2 evidence.
 - Security objectives: protect the confidentiality, integrity and availability of
-  customer and company data, and meet {{company}}'s commitments to customers and
+  customer and company data, and meet Reputation Tenability LLC's commitments to customers and
   applicable legal and contractual requirements.
 
 ## 4. Roles and responsibilities
-- **{{CEO / leadership}}**: approves this policy; accountable for the program;
+- **Owner (DeShawn Binah Reilly Jr.)**: approves this policy; accountable for the program;
   signs off on accepted Critical risks.
-- **{{security lead}}**: runs the program day to day; owns the policy set, control
+- **Security Lead (DeShawn Binah Reilly Jr.)**: runs the program day to day; owns the policy set, control
   matrix, risk register, gap tracker and evidence calendar.
 - **Control owners** (named in `03-controls/control_matrix.csv`): operate their
   controls on schedule and file the evidence.
 - **Managers**: make sure their teams complete training and attest to access reviews.
 - **All personnel**: follow these policies and report suspected incidents to
-  {{security@company}}.
+  [TODO: security contact email].
 
 ## 5. Policy framework
 The program is carried out through the following policies:
@@ -56,7 +55,7 @@ The program is carried out through the following policies:
 | Risk management | risk_management_policy.md |
 | Vendor management | vendor_management_policy.md |
 
-Policies are approved by {{leadership}}, versioned, published to all personnel, and
+Policies are approved by the Owner, versioned, published to all personnel, and
 acknowledged at hire and annually (see the acceptable use policy).
 
 ## 6. Risk, controls and monitoring
@@ -67,8 +66,8 @@ acknowledged at hire and annually (see the acceptable use policy).
 
 ## 7. Exceptions
 Exceptions to any policy require a written request stating the reason, the risk,
-compensating controls and an expiry date. They must be approved by the {{security lead}}
-(and by {{leadership}} for Critical or High risk), logged in the gap tracker as
+compensating controls and an expiry date. They must be approved by the Security Lead
+(and by the Owner for Critical or High risk), logged in the gap tracker as
 `accepted`, and reviewed at least annually.
 
 ## 8. Enforcement
@@ -76,9 +75,9 @@ Violations may result in disciplinary action up to and including termination of
 employment or contract, and may be reported to authorities where required by law.
 
 ## 9. Review
-Reviewed at least annually by {{leadership}}, and upon major system, organizational or
+Reviewed at least annually by the Owner, and upon major system, organizational or
 regulatory change. Review history:
 
 | Version | Date | Approved by | Changes |
 |---|---|---|---|
-| 1.0 | {{date}} | {{name}} | Initial adoption |
+| 1.0 | December 15, 2026 | DeShawn Binah Reilly Jr. | Initial adoption |
