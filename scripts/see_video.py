@@ -115,20 +115,27 @@ def load_font(size=22):
             return ImageFont.truetype(f, size)
         except OSError:
             pass
-    return ImageFont.load_default()
+    try:
+        return ImageFont.load_default(size)  # Pillow >= 10.1 can size it
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def sheets(files, out, cols, rows):
     """Tile into contact sheets, each frame labelled with its timestamp."""
     os.makedirs(out, exist_ok=True)
-    font = load_font()
     per = cols * rows
     made = []
     for s in range(0, len(files), per):
         chunk = files[s:s + per]
         with Image.open(chunk[0][1]) as im:
             w, h = im.size
-        bar = 30
+        # label sized to the frame: 22px on the default 480px frame, so it
+        # takes the same share of each frame at any --width
+        size = max(10, round(w * 22 / 480))
+        font = load_font(size)
+        bar = size + max(4, round(size * 8 / 22))
+        pad = max(2, round(size * 4 / 22))
         # only as many ROWS as this chunk actually fills. A part-full sheet used
         # to pad out with dead black, and an agent pays for those pixels.
         used = -(-len(chunk) // cols)
@@ -138,7 +145,7 @@ def sheets(files, out, cols, rows):
             x, y = (i % cols) * w, (i // cols) * (h + bar)
             with Image.open(f) as im:
                 sheet.paste(im, (x, y))
-            draw.text((x + 8, y + h + 4), f'{int(t)//60:02d}:{int(t)%60:02d}',
+            draw.text((x + pad * 2, y + h + pad), f'{int(t)//60:02d}:{int(t)%60:02d}',
                       fill=(255, 182, 142), font=font)
         p = os.path.join(out, f'sheet{s//per:03d}.png')
         sheet.save(p, optimize=True)
