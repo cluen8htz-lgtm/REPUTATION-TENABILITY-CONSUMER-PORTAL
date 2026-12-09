@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound, Trash2 } from "lucide-react";
+import { KeyRound, ShieldCheck, Trash2 } from "lucide-react";
+import QRCode from "qrcode";
 import { trpc } from "@/providers/trpc";
 import { useAuth } from "@/hooks/useAuth";
 import { PageTitle } from "@/components/PortalComponents";
@@ -46,6 +47,7 @@ export default function AccountPage() {
         {message && <p className={message.ok ? "form-message" : "form-error"} role="status">{message.text}</p>}
         <div className="form-actions"><button className="gold-button" disabled={change.isPending}><KeyRound />{change.isPending ? "Saving…" : "Change password"}</button></div>
       </form>}
+    <TwoFactor localAccount={!!localAccount} />
     {user?.role !== "admin" && <DeleteAccount localAccount={!!localAccount} />}
   </>;
 }
@@ -61,7 +63,7 @@ function DeleteAccount({ localAccount }: { localAccount: boolean }) {
     onError: (e) => setError(e.message),
   });
   return <form className="form-layout inset-form danger-zone" onSubmit={(e) => { e.preventDefault(); setError(null); remove.mutate(localAccount ? { password } : { typed }); }}>
-    <section className="form-section"><div><span>03</span><h2>Delete my account</h2></div><div className="field-grid">
+    <section className="form-section"><div><span>04</span><h2>Delete my account</h2></div><div className="field-grid">
       <p className="field-wide hint">This permanently deletes your account, every record in every module (exhibits, logs, letters, disputes, intake, case-law bank) and every uploaded file and call recording. It can't be undone. If you want a copy of your records, ask us for one before you delete.</p>
       {!open ? <div className="field-wide"><button type="button" className="outline-button danger" onClick={() => setOpen(true)}><Trash2 />I want to delete my account</button></div> : localAccount
         ? <label className="field-wide">Enter your password to confirm<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
@@ -71,6 +73,87 @@ function DeleteAccount({ localAccount }: { localAccount: boolean }) {
     {open && <div className="form-actions">
       <button className="gold-button danger" disabled={remove.isPending || (localAccount ? !password : typed.trim() !== "DELETE")}><Trash2 />{remove.isPending ? "Deleting…" : "Delete everything permanently"}</button>
       <button type="button" className="outline-button" onClick={() => { setOpen(false); setPassword(""); setTyped(""); setError(null); }}>Cancel</button>
+    </div>}
+  </form>;
+}
+
+/** Two-factor sign-in with an authenticator app (TOTP), plus one-time recovery codes. */
+function TwoFactor({ localAccount }: { localAccount: boolean }) {
+  const utils = trpc.useUtils();
+  const status = trpc.auth.twoFactorStatus.useQuery();
+  const [pending, setPending] = useState<{ secret: string; uri: string } | null>(null);
+  const [qr, setQr] = useState("");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [turningOff, setTurningOff] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const refresh = async () => { await utils.auth.twoFactorStatus.invalidate(); await utils.auth.me.invalidate(); };
+  const fail = (e: { message: string }) => setMsg({ ok: false, text: e.message });
+  const setup = trpc.auth.twoFactorSetup.useMutation({ onSuccess: (d) => { setPending(d); setQr(""); setCode(""); setMsg(null); QRCode.toDataURL(d.uri, { margin: 1, width: 200 }).then(setQr).catch(() => setQr("")); }, onError: fail });
+  const enable = trpc.auth.twoFactorEnable.useMutation({
+    onSuccess: async (d) => { setCodes(d.recoveryCodes); setPending(null); setCode(""); setMsg({ ok: true, text: "Two-factor sign-in is on." }); await refresh(); },
+    onError: fail,
+  });
+  const disable = trpc.auth.twoFactorDisable.useMutation({
+    onSuccess: async () => { setTurningOff(false); setCode(""); setPassword(""); setCodes(null); setMsg({ ok: true, text: "Two-factor sign-in is off." }); await refresh(); },
+    onError: fail,
+  });
+  const newCodes = trpc.auth.twoFactorNewRecoveryCodes.useMutation({
+    onSuccess: async (d) => { setCodes(d.recoveryCodes); setCode(""); setMsg({ ok: true, text: "New recovery codes made. The old ones no longer work." }); await refresh(); },
+    onError: fail,
+  });
+  const on = status.data?.enabled;
+  const busy = setup.isPending || enable.isPending || disable.isPending || newCodes.isPending;
+  const codeInput = <label>Code from your app{" "}<input autoComplete="one-time-code" inputMode="text" required minLength={6} maxLength={20} spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} /></label>;
+
+  return <form className="form-layout inset-form" onSubmit={(e) => {
+    e.preventDefault(); setMsg(null);
+    if (pending) enable.mutate({ code });
+    else if (turningOff) disable.mutate({ code, password: localAccount ? password : null });
+    else newCodes.mutate({ code });
+  }}>
+    <section className="form-section"><div><span>03</span><h2>Two-factor sign-in</h2></div><div className="field-grid">
+      <p className="field-wide hint">{on
+        ? <>On since {status.data?.enabledAt ? new Date(status.data.enabledAt).toLocaleDateString() : "—"}. Signing in asks for a code from your authenticator app. {status.data?.recoveryCodesLeft ?? 0} recovery codes left.</>
+        : <>Off. Turn it on so a stolen password alone can't open your file: signing in will also ask for a 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others).</>}</p>
+
+      {codes && <div className="field-wide">
+        <p><strong>Save these recovery codes now.</strong> Each one works once if you lose your phone. They won't be shown again.</p>
+        <pre className="recovery-codes">{codes.join("\n")}</pre>
+        <button type="button" className="outline-button" onClick={() => void navigator.clipboard?.writeText(codes.join("\n"))}>Copy codes</button>{" "}
+        <button type="button" className="outline-button" onClick={() => setCodes(null)}>I've saved them</button>
+      </div>}
+
+      {!on && !pending && <div className="field-wide"><button type="button" className="gold-button" disabled={busy} onClick={() => setup.mutate()}><ShieldCheck />{setup.isPending ? "Preparing…" : "Turn on two-factor sign-in"}</button></div>}
+
+      {pending && <>
+        <div className="field-wide">
+          <p>1. In your authenticator app, add an account by scanning this code{qr ? "" : " (or entering the key below)"}.</p>
+          {qr && <img src={qr} width={200} height={200} alt="QR code to add Reputation Tenability to your authenticator app" />}
+          <p>On this phone? <a href={pending.uri}>Open in authenticator app</a>. Or type this key: <code>{pending.secret.match(/.{1,4}/g)?.join(" ")}</code></p>
+          <p>2. Enter the 6-digit code the app shows.</p>
+        </div>
+        {codeInput}
+      </>}
+
+      {on && turningOff && <>
+        {codeInput}
+        {localAccount && <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
+      </>}
+      {on && !turningOff && !codes && codeInput}
+    </div></section>
+    {msg && <p className={msg.ok ? "form-message" : "form-error"} role="status">{msg.text}</p>}
+    {pending && <div className="form-actions">
+      <button className="gold-button" disabled={busy || code.trim().length < 6}><ShieldCheck />{enable.isPending ? "Checking…" : "Confirm and turn on"}</button>
+      <button type="button" className="outline-button" onClick={() => { setPending(null); setCode(""); }}>Cancel</button>
+    </div>}
+    {on && !codes && <div className="form-actions">
+      {turningOff
+        ? <><button className="gold-button danger" disabled={busy || code.trim().length < 6}>{disable.isPending ? "Turning off…" : "Turn off two-factor sign-in"}</button>
+            <button type="button" className="outline-button" onClick={() => { setTurningOff(false); setCode(""); setPassword(""); }}>Cancel</button></>
+        : <><button className="outline-button" disabled={busy || code.trim().length < 6}>{newCodes.isPending ? "Making…" : "Make new recovery codes"}</button>
+            <button type="button" className="outline-button danger" onClick={() => { setTurningOff(true); setCode(""); setMsg(null); }}>Turn off…</button></>}
     </div>}
   </form>;
 }

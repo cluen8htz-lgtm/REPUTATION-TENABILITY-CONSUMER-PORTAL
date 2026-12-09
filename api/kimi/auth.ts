@@ -10,6 +10,7 @@ import { signSessionToken, verifySessionToken } from "./session";
 import { users as kimiUsers } from "./platform";
 import { findUserByUnionId, upsertUser } from "../queries/users";
 import type { TokenResponse } from "./types";
+import { challengeCookie, issueChallenge, twoFactorOn } from "../auth/two-factor";
 
 async function exchangeAuthCode(
   code: string,
@@ -115,6 +116,12 @@ export function createOAuthCallbackHandler() {
         avatar: userProfile.avatar_url,
         lastSignInAt: new Date(),
       });
+
+      const signedIn = await findUserByUnionId(userId);
+      if (signedIn && twoFactorOn(signedIn)) {
+        c.header("Set-Cookie", challengeCookie(c.req.raw.headers, await issueChallenge(signedIn)), { append: true });
+        return c.redirect("/login?twofactor=1", 302);
+      }
 
       const token = await signSessionToken({
         unionId: userId,
