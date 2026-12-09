@@ -27,6 +27,14 @@ any pending database migrations automatically (`RUN_MIGRATIONS=false` turns this
    `https://<your domain>/login?setup=1` and create the first staff account with an `OWNER_EMAIL` address.
 7. Invite clients from **Staff review → Clients → Create account**. Each gets a one-time temporary
    password to share by phone or in person; they change it under **Account**.
+8. Turn on **two-factor sign-in** for every staff account under **Account → Two-factor sign-in**
+   (authenticator app + recovery codes), and encourage clients to do the same. Staff can turn it off
+   for someone who lost their phone from **Staff review → Clients → Turn off 2FA**, after confirming
+   who they are by phone.
+
+   > **`APP_SECRET` also protects two-factor keys and recovery codes.** Changing it signs everyone out
+   > *and* breaks two-factor for every account that has it on: those people can't sign in until staff
+   > turn their two-factor off and they set it up again. Only rotate it if it may have leaked.
 
 ## Google sign-in (optional)
 

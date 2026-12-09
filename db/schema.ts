@@ -24,6 +24,14 @@ export const users = mysqlTable("users", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
   lastSignInAt: timestamp("lastSignInAt").defaultNow().notNull(),
+  /** Two-factor sign-in: authenticator secret, AES-GCM encrypted (api/lib/totp.ts). Set but not enabled while setting up. */
+  totpSecret: varchar("totpSecret", { length: 255 }),
+  /** When two-factor was turned on; null means off. */
+  totpEnabledAt: timestamp("totpEnabledAt"),
+  /** Last accepted time step, so a code can't be used twice. */
+  totpLastStep: bigint("totpLastStep", { mode: "number" }),
+  /** JSON array of HMAC hashes of the unused one-time recovery codes. */
+  totpRecoveryCodes: text("totpRecoveryCodes"),
 });
 
 export const clientProfiles = mysqlTable("clientProfiles", {

@@ -4,6 +4,9 @@
  *   POST /api/mobile/login            {identifier, password} → {token, user}
  *   POST /api/mobile/google/exchange  {code, verifier} → {token, user}
  *                                     (finishes "Continue with Google"; see auth/app-handoff.ts)
+ *     Either one answers 401 {error, twoFactorRequired: true, challenge} for an account with
+ *     two-factor sign-in on; the app then sends:
+ *   POST /api/mobile/login/2fa        {challenge, code} → {token, user}
  *   GET  /api/mobile/me               → {user}
  *   GET  /api/mobile/categories       → exhibit categories for the billing-error file
  *   POST /api/mobile/fcba/exhibits    multipart: file, category, cycle?, isFirstStatement?
@@ -86,6 +89,7 @@
  * token the website uses in its cookie, so every portal ownership check applies.
  */
 import type { Context, Hono } from "hono";
+import { checkSecondFactor, codeError, issueChallenge, readChallenge, twoFactorOn } from "./auth/two-factor";
 import type { HttpBindings } from "@hono/node-server";
 import { bodyLimit } from "hono/body-limit";
 import { TRPCError } from "@trpc/server";
@@ -147,6 +151,14 @@ const CallCreate = z.object({ ...CallFields, consentAcknowledged: z.literal(true
 const CallPatch = z.object(CallFields).partial().refine((v) => Object.keys(v).length > 0, "Nothing to update.");
 const callError = (error: z.ZodError) => error.issues[0]?.message ?? "Check the call details.";
 
+const TwoFactorBody = z.object({ challenge: z.string().min(20).max(2000), code: z.string().trim().min(6).max(20) });
+/** Password (or Google) was right but the account needs its authenticator code too. */
+const needSecondFactor = async (user: { id: number; unionId: string }) => ({
+  error: "Enter the 6-digit code from your authenticator app.",
+  twoFactorRequired: true,
+  challenge: await issueChallenge(user),
+});
+
 const ExchangeBody = z.object({ code: z.string().min(20).max(2000), verifier: z.string().min(43).max(128) });
 
 export function registerMobileRoutes(app: App) {
@@ -161,6 +173,7 @@ export function registerMobileRoutes(app: App) {
       : (await getDb().select().from(users).where(eq(users.username, identifier)).limit(1))[0];
     const valid = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !valid) return c.json({ error: "Username/email or password is incorrect." }, 401);
+    if (twoFactorOn(user)) return c.json(await needSecondFactor(user), 401);
     await getDb().update(users).set({ lastSignInAt: new Date() }).where(eq(users.id, user.id));
     const token = await signSessionToken({ unionId: user.unionId, clientId: env.appId });
     return c.json({ token, user: publicUser(user) });
@@ -174,6 +187,22 @@ export function registerMobileRoutes(app: App) {
     const unionId = await redeemAppCode(parsed.data.code, parsed.data.verifier);
     const user = unionId ? await findUserByUnionId(unionId) : undefined;
     if (!user) return c.json({ error: "Google sign-in expired. Try again." }, 401);
+    if (twoFactorOn(user)) return c.json(await needSecondFactor(user), 401);
+    const token = await signSessionToken({ unionId: user.unionId, clientId: env.appId });
+    return c.json({ token, user: publicUser(user) });
+  });
+
+  app.post("/api/mobile/login/2fa", async (c) => {
+    const limit = rateLimit(`mobile-2fa:${clientIp(c.req.raw.headers)}`, 20, 15 * 60 * 1000);
+    if (!limit.ok) return c.json({ error: `Too many attempts. Try again in ${Math.ceil(limit.retryAfterSec / 60)} minute(s).` }, 429);
+    const parsed = TwoFactorBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "Enter the 6-digit code from your authenticator app." }, 400);
+    const unionId = await readChallenge(parsed.data.challenge);
+    const user = unionId ? await findUserByUnionId(unionId) : undefined;
+    if (!user || !twoFactorOn(user)) return c.json({ error: "Your sign-in timed out. Sign in again." }, 401);
+    const check = await checkSecondFactor(user, parsed.data.code, c.req.raw.headers);
+    if (!check.ok) return c.json({ error: codeError(check) }, check.reason === "throttled" ? 429 : 401);
+    await getDb().update(users).set({ lastSignInAt: new Date() }).where(eq(users.id, user.id));
     const token = await signSessionToken({ unionId: user.unionId, clientId: env.appId });
     return c.json({ token, user: publicUser(user) });
   });

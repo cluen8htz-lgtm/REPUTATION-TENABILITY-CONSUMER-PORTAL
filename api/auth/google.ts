@@ -27,6 +27,7 @@ import { getDb } from "../queries/connection";
 import { findUserByUnionId } from "../queries/users";
 import { sessionSetCookie } from "./session-cookie";
 import { appReturnPage, isAppChallenge, issueAppCode } from "./app-handoff";
+import { challengeCookie, issueChallenge, twoFactorOn } from "./two-factor";
 
 type App = Hono<{ Bindings: HttpBindings }>;
 
@@ -175,6 +176,13 @@ export function registerGoogleRoutes(app: App) {
       if (!unionId) return fail(c, "invite_only", forApp);
       c.header("Set-Cookie", flowCookie(c, "", 0), { append: true });
       if (forApp) return c.html(appReturnPage({ code: await issueAppCode(unionId, flow.app!) }));
+      // Two-factor accounts finish on the login page with their authenticator code.
+      // (App sign-ins are checked when the app exchanges its code: /api/mobile/google/exchange.)
+      const user = await findUserByUnionId(unionId);
+      if (user && twoFactorOn(user)) {
+        c.header("Set-Cookie", challengeCookie(c.req.raw.headers, await issueChallenge(user)), { append: true });
+        return c.redirect("/login?twofactor=1", 302);
+      }
       c.header("Set-Cookie", await sessionSetCookie(c.req.raw.headers, unionId), { append: true });
       return c.redirect("/portal", 302);
     } catch (error) {
