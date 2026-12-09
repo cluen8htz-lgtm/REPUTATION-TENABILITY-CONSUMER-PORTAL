@@ -1,0 +1,3 @@
+risk_id,title,description,asset,affected_tsc,likelihood,impact,score,rating,treatment,treatment_plan,owner,due_date,status
+R-001,Example: credential phishing leads to account takeover,Staff creds stolen via phishing; attacker accesses customer data,Identity / IdP,CC6.1,3,5,15,Critical,mitigate,"Enforce phishing-resistant MFA; annual phishing training; conditional access policies",Security lead,,open
+R-002,Example: vendor breach exposes data,Subprocessor compromised; data shared in their system,Third parties,CC9.1,2,4,8,High,mitigate,"Annual vendor reviews; DPA with breach notice; minimize data shared",Procurement,,open
