@@ -14,7 +14,11 @@ import { env, recorderEnabled } from "../lib/env";
 import { log } from "../lib/logger";
 import { createTwilioClient, toE164, transcriptsConfigured, type TwilioClient } from "./twilio";
 
-export class RecorderError extends Error {}
+/** A refusal to show the person. `status` 404 means the record isn't theirs or doesn't exist. */
+export class RecorderError extends Error {
+  readonly status: 400 | 404;
+  constructor(message: string, status: 400 | 404 = 400) { super(message); this.status = status; }
+}
 
 let clientOverride: TwilioClient | null = null;
 /** Tests inject a fake Twilio client here. */
@@ -74,7 +78,7 @@ export async function removePhone(userId: number, id: number) {
 async function ownRecording(userId: number, id: number, staff = false) {
   const [r] = await getDb().select().from(callRecordings)
     .where(staff ? eq(callRecordings.id, id) : and(eq(callRecordings.id, id), eq(callRecordings.userId, userId)));
-  if (!r) throw new RecorderError("Recording not found.");
+  if (!r) throw new RecorderError("Recording not found.", 404);
   return r;
 }
 
@@ -82,7 +86,7 @@ export async function updateRecording(userId: number, id: number, patch: { title
   await ownRecording(userId, id);
   if (patch.callLogId) {
     const [call] = await getDb().select({ id: callLogs.id }).from(callLogs).where(and(eq(callLogs.id, patch.callLogId), eq(callLogs.userId, userId)));
-    if (!call) throw new RecorderError("That call log entry was not found.");
+    if (!call) throw new RecorderError("That call log entry was not found.", 404);
   }
   const set: Partial<CallRecording> = {};
   if (patch.title !== undefined) set.title = patch.title?.trim().slice(0, 255) || null;
