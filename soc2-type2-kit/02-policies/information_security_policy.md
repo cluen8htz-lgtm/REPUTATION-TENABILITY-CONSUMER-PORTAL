@@ -36,7 +36,7 @@ described in `01-scope/system_description_template.md`.
   controls on schedule and file the evidence.
 - **Managers**: make sure their teams complete training and attest to access reviews.
 - **All personnel**: follow these policies and report suspected incidents to
-  [TODO: security contact email].
+  security@reputation-tenability.com.
 
 ## 5. Policy framework
 The program is carried out through the following policies:

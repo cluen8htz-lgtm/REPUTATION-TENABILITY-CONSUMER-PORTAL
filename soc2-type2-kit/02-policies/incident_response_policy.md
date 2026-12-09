@@ -12,7 +12,7 @@
 Detect, contain, eradicate, recover, and document security incidents.
 
 ## 2. Policy
-- Incidents reported to [TODO: security contact email]; triage within 24 hours.
+- Incidents reported to security@reputation-tenability.com; triage within 24 hours.
 - Severity levels SEV1–SEV4 defined in Appendix A with response SLAs.
 - Incident commander assigned per incident; comms plan includes
   legal counsel, affected clients and regulators notification analysis.
