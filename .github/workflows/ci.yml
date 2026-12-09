@@ -19,7 +19,7 @@ jobs:
       DATABASE_URL: mysql://root:root@127.0.0.1:3306/rt_ci
       APP_SECRET: ci-only-secret-0123456789abcdef0123456789
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
