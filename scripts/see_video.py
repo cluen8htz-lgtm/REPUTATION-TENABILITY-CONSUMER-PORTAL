@@ -61,9 +61,14 @@ def fetch(url, out):
     """Download the video AND its subtitles if any exist."""
     if not YTDLP:
         sys.exit('yt-dlp not found. pip install -U yt-dlp')
-    sh([YTDLP, '-f', 'bv*[height<=720]+ba/b[height<=720]/b',
-        '--write-auto-subs', '--write-subs', '--sub-langs', 'en.*',
-        '--convert-subs', 'srt', '-o', os.path.join(out, 'video.%(ext)s'), url])
+    try:
+        sh([YTDLP, '-f', 'bv*[height<=720]+ba/b[height<=720]/b',
+            '--write-auto-subs', '--write-subs', '--sub-langs', 'en.*',
+            '--convert-subs', 'srt', '-o', os.path.join(out, 'video.%(ext)s'), url])
+    except subprocess.CalledProcessError as e:
+        # show yt-dlp's own reason instead of a bare traceback
+        tail = '\n'.join((e.stderr or '').strip().splitlines()[-5:])
+        sys.exit(f'yt-dlp failed:\n{tail}')
     vids = [f for f in glob.glob(os.path.join(out, 'video.*'))
             if not f.endswith(('.srt', '.vtt'))]
     if not vids:
