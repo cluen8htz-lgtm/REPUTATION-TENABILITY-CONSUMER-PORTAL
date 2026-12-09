@@ -2,7 +2,7 @@
 """
 SEE A VIDEO: turn any video into something Claude can actually look at.
 
-    python3 see_video.py <youtube-url-or-local-file> [--every 5] [--cols 4]
+    python3 see_video.py <youtube-url-or-local-file> [--every 5] [--cols 6] [--width 320]
 
 Claude reads a transcript and misses everything the transcript does not say: what
 is on screen, which button was clicked, what the chart showed, whether the person
@@ -11,9 +11,10 @@ timestamp burned under each one, so Claude can flip through the whole video and
 still quote the exact second something happened.
 
 WHY CONTACT SHEETS AND NOT FRAMES. A 30 minute video at one frame a second is
-1,800 images. No agent can hold that. Tiled 16-to-a-sheet it is 113 images, and
-at one frame every 5 seconds it is 23. That is the whole trick: the sheet is what
-makes a long video fit.
+1,800 images. No agent can hold that. Tiled 24-to-a-sheet (6 x 4, 320px frames,
+1920px wide) it is 75 images, and at one frame every 5 seconds it is 15. That is
+the whole trick: the sheet is what makes a long video fit. For screen recordings
+with small text, use --cols 4 --width 480 so each frame keeps more detail.
 
 DEPENDENCIES, deliberately minimal:
     yt-dlp   only if you pass a URL
@@ -157,9 +158,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('target')
     ap.add_argument('--every', type=float, default=5, help='seconds between frames')
-    ap.add_argument('--cols', type=int, default=4)
+    ap.add_argument('--cols', type=int, default=6)
     ap.add_argument('--rows', type=int, default=4)
-    ap.add_argument('--width', type=int, default=480, help='px per frame')
+    ap.add_argument('--width', type=int, default=320, help='px per frame')
     ap.add_argument('--out', default='eyes_out')
     a = ap.parse_args()
 
