@@ -14,7 +14,7 @@ Define permissible use of Reputation Tenability LLC systems.
 ## 2. Policy
 - Company systems for business purposes; no illegal content, no unauthorized
   scanning or crypto-mining.
-- Phishing-resistant MFA on email; report suspicious messages to [TODO: security contact email].
+- Phishing-resistant MFA on email; report suspicious messages to security@reputation-tenability.com.
 - Company data stays in company accounts (no personal Dropbox/Gmail).
 - Devices must run supported OS with disk encryption and screen lock.
 

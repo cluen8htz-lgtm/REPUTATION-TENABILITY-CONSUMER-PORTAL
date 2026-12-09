@@ -15,7 +15,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "test:integration": "tsx --tsconfig tsconfig.server.json tests/portal-integration.ts",
+    "test:integration": "tsx --tsconfig tsconfig.server.json tests/portal-integration.ts && tsx --tsconfig tsconfig.server.json tests/cross-client-integration.ts",
     "db:seed": "tsx db/seed.ts"
   },
   "dependencies": {
