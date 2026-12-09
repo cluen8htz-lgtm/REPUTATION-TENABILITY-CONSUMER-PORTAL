@@ -1,32 +1,32 @@
 control_id,tsc_criterion,control_title,control_description,frequency,evidence_example,owner,status
-CC1.1,CC1.1,Code of conduct acknowledged,All personnel sign acceptable use and code of conduct at hire and annually,Annual + hire,05-evidence/CC1.1/signed-acknowledgments/,HR,planned
-CC1.2,CC1.2,Board/mgmt oversight of security,Security program reviewed by leadership at least annually,Annual,05-evidence/CC1.2/mgmt-review-minutes/,CEO,planned
-CC1.3,CC1.3,Org structure and responsibility assignment,Security roles and responsibilities documented and assigned,On change,02-policies/ + org chart,CEO,planned
-CC1.4,CC1.4,Competency and training,Security onboarding + annual training completed by all staff,Annual,05-evidence/CC1.4/training-roster/,HR,planned
-CC1.5,CC1.5,Accountability for security duties,Security responsibilities embedded in job descriptions,On hire,05-evidence/CC1.5/job-descriptions/,HR,planned
-CC2.1,CC2.1,Security communication to personnel,Policies distributed and changes communicated to all personnel,On change,05-evidence/CC2.1/policy-comms/,Security lead,planned
-CC2.2,CC2.2,Security communication to external parties,"Security commitments communicated to customers/vendors (contracts, website)",On change,05-evidence/CC2.2/external-comms/,Legal,planned
-CC2.3,CC2.3,Incident communication procedures,Incident communication plan incl. regulator/customer notification analysis,Annual test,05-evidence/CC2.3/comms-test/,Security lead,planned
-CC3.1,CC3.1,Risk assessment performed,Formal risk assessment on the system at least annually,Annual,04-risk-assessment/risk_register.csv + report,Security lead,planned
-CC3.2,CC3.2,Risk treatment plans,Risk responses (mitigate/accept/transfer/avoid) documented with owners and dates,Quarterly review,03-controls/gap_tracker.csv,Security lead,planned
-CC3.3,CC3.3,Vendor risk assessed,Third parties handling data assessed before engagement and annually,Annual,05-evidence/CC3.3/vendor-reviews/,Procurement,planned
-CC3.4,CC3.4,Fraud and misconduct risk considered,Fraud risk factors considered in risk assessment,Annual,risk register fraud entries,Security lead,planned
-CC4.1,CC4.1,Quality assurance over control design,Controls reviewed for design suitability before reliance,Annual,05-evidence/CC4.1/design-review/,Security lead,planned
-CC4.2,CC4.2,Monitoring of control effectiveness,Ongoing monitoring + separate evaluation (internal audit) of controls,Semi-annual,05-evidence/CC4.2/monitoring-reports/,Security lead,planned
-CC4.3,CC4.3,Deficiency remediation,Identified control deficiencies remediated and tracked to closure,Quarterly,03-controls/gap_tracker.csv,Security lead,planned
-CC5.1,CC5.1,Control selection and deployment,Control activities selected and deployed per risk assessment and TSC,On change,control_matrix.csv,Security lead,planned
-CC5.2,CC5.2,Technology general controls,"MFA, SSO, least privilege, and logging enforced platform-wide",Continuous,05-evidence/CC5.2/idp-config-export/,IT,planned
-CC5.3,CC5.3,Policy establishment,"Security policies established, approved, and current (this kit)",Annual,policy versions + review minutes,Security lead,planned
-CC6.1,CC6.1,Logical access identification & authentication,Unique IDs + MFA for all users and privileged access,Continuous,IdP reports + access logs,IT,planned
-CC6.2,CC6.2,Access removal on termination,Access disabled within 24h of separation,Per event,05-evidence/CC6.2/termination-tickets/,HR+IT,planned
-CC6.3,CC6.3,Access reviews,"Quarterly privileged / semi-annual general access reviews documented (who, what, decision, date)",Quarterly,05-evidence/CC6.3/access-review-signoffs/,Managers,planned
-CC6.4,CC6.4,Physical access controls,Physical access to facilities/servers restricted and logged,Continuous,05-evidence/CC6.4/physical-logs/,Facilities,planned
-CC6.5,CC6.5,Data transmission & movement protection,Encryption in transit (TLS1.2+) and at rest (AES-256/KMS),Continuous,config exports + scanner results,IT,planned
-CC6.6,CC6.6,Boundary protection,"Network segmentation, firewalls/WAF, and ingress restricted",Continuous,05-evidence/CC6.6/network-rules/,IT,planned
-CC6.7,CC6.7,Malware detection & vulnerability remediation,EDR deployed; critical vulns remediated within SLA; scans monthly,Monthly,scan reports + remediation tickets,IT,planned
-CC7.1,CC7.1,Security event detection & monitoring,Centralized logging and alerting on security events,Continuous,SIEM/audit-log config + alert samples,IT,planned
-CC7.2,CC7.2,Incident response execution,Incidents handled per IR policy; log of incidents and timelines,Per event,05-evidence/CC7.2/incident-log/,Security lead,planned
-CC7.3,CC7.3,Recovery from incidents,Restore/recovery capability tested; lessons learned tracked,Per event + quarterly restore tests,restore-test records,IT,planned
-CC7.4,CC7.4,Incident root cause and corrective action,Post-incident reviews with corrective actions tracked to closure,Per event,PIR reports + 03-controls/gap_tracker.csv,Security lead,planned
-CC8.1,CC8.1,Change authorization & testing,"Changes authorized, tested, and logged via PR + CI with independent review",Per change,PR/deploy logs,Engineering,planned
-CC9.1,CC9.1,Risk mitigation through vendors/BA,Vendor contracts include security and breach notification obligations,Per engagement,contract clauses inventory,Legal,planned
+CC1.1,CC1.1,Code of conduct acknowledged,All personnel sign acceptable use and code of conduct at hire and annually,Annual + hire,05-evidence/CC1.1/signed-acknowledgments/,DeShawn Binah Reilly Jr.,planned
+CC1.2,CC1.2,Board/mgmt oversight of security,Security program reviewed by leadership at least annually,Annual,05-evidence/CC1.2/mgmt-review-minutes/,DeShawn Binah Reilly Jr.,planned
+CC1.3,CC1.3,Org structure and responsibility assignment,Security roles and responsibilities documented and assigned,On change,02-policies/ + org chart,DeShawn Binah Reilly Jr.,planned
+CC1.4,CC1.4,Competency and training,Security onboarding + annual training completed by all staff,Annual,05-evidence/CC1.4/training-roster/,DeShawn Binah Reilly Jr.,planned
+CC1.5,CC1.5,Accountability for security duties,Security responsibilities embedded in job descriptions,On hire,05-evidence/CC1.5/job-descriptions/,DeShawn Binah Reilly Jr.,planned
+CC2.1,CC2.1,Security communication to personnel,Policies distributed and changes communicated to all personnel,On change,05-evidence/CC2.1/policy-comms/,DeShawn Binah Reilly Jr.,planned
+CC2.2,CC2.2,Security communication to external parties,"Security commitments communicated to customers/vendors (contracts, website)",On change,05-evidence/CC2.2/external-comms/,DeShawn Binah Reilly Jr.,planned
+CC2.3,CC2.3,Incident communication procedures,Incident communication plan incl. regulator/customer notification analysis,Annual test,05-evidence/CC2.3/comms-test/,DeShawn Binah Reilly Jr.,planned
+CC3.1,CC3.1,Risk assessment performed,Formal risk assessment on the system at least annually,Annual,04-risk-assessment/risk_register.csv + report,DeShawn Binah Reilly Jr.,planned
+CC3.2,CC3.2,Risk treatment plans,Risk responses (mitigate/accept/transfer/avoid) documented with owners and dates,Quarterly review,03-controls/gap_tracker.csv,DeShawn Binah Reilly Jr.,planned
+CC3.3,CC3.3,Vendor risk assessed,Third parties handling data assessed before engagement and annually,Annual,05-evidence/CC3.3/vendor-reviews/,DeShawn Binah Reilly Jr.,planned
+CC3.4,CC3.4,Fraud and misconduct risk considered,Fraud risk factors considered in risk assessment,Annual,risk register fraud entries,DeShawn Binah Reilly Jr.,planned
+CC4.1,CC4.1,Quality assurance over control design,Controls reviewed for design suitability before reliance,Annual,05-evidence/CC4.1/design-review/,DeShawn Binah Reilly Jr.,planned
+CC4.2,CC4.2,Monitoring of control effectiveness,Ongoing monitoring + separate evaluation (internal audit) of controls,Semi-annual,05-evidence/CC4.2/monitoring-reports/,DeShawn Binah Reilly Jr.,planned
+CC4.3,CC4.3,Deficiency remediation,Identified control deficiencies remediated and tracked to closure,Quarterly,03-controls/gap_tracker.csv,DeShawn Binah Reilly Jr.,planned
+CC5.1,CC5.1,Control selection and deployment,Control activities selected and deployed per risk assessment and TSC,On change,control_matrix.csv,DeShawn Binah Reilly Jr.,planned
+CC5.2,CC5.2,Technology general controls,"MFA, SSO, least privilege, and logging enforced platform-wide",Continuous,05-evidence/CC5.2/idp-config-export/,DeShawn Binah Reilly Jr.,planned
+CC5.3,CC5.3,Policy establishment,"Security policies established, approved, and current (this kit)",Annual,policy versions + review minutes,DeShawn Binah Reilly Jr.,planned
+CC6.1,CC6.1,Logical access identification & authentication,Unique IDs + MFA for all users and privileged access,Continuous,IdP reports + access logs,DeShawn Binah Reilly Jr.,planned
+CC6.2,CC6.2,Access removal on termination,Access disabled within 24h of separation,Per event,05-evidence/CC6.2/termination-tickets/,DeShawn Binah Reilly Jr.,planned
+CC6.3,CC6.3,Access reviews,"Quarterly privileged / semi-annual general access reviews documented (who, what, decision, date)",Quarterly,05-evidence/CC6.3/access-review-signoffs/,DeShawn Binah Reilly Jr.,planned
+CC6.4,CC6.4,Physical access controls,Physical access to facilities/servers restricted and logged,Continuous,05-evidence/CC6.4/physical-logs/,DeShawn Binah Reilly Jr.,planned
+CC6.5,CC6.5,Data transmission & movement protection,Encryption in transit (TLS1.2+) and at rest (AES-256/KMS),Continuous,config exports + scanner results,DeShawn Binah Reilly Jr.,planned
+CC6.6,CC6.6,Boundary protection,"Network segmentation, firewalls/WAF, and ingress restricted",Continuous,05-evidence/CC6.6/network-rules/,DeShawn Binah Reilly Jr.,planned
+CC6.7,CC6.7,Malware detection & vulnerability remediation,EDR deployed; critical vulns remediated within SLA; scans monthly,Monthly,scan reports + remediation tickets,DeShawn Binah Reilly Jr.,planned
+CC7.1,CC7.1,Security event detection & monitoring,Centralized logging and alerting on security events,Continuous,SIEM/audit-log config + alert samples,DeShawn Binah Reilly Jr.,planned
+CC7.2,CC7.2,Incident response execution,Incidents handled per IR policy; log of incidents and timelines,Per event,05-evidence/CC7.2/incident-log/,DeShawn Binah Reilly Jr.,planned
+CC7.3,CC7.3,Recovery from incidents,Restore/recovery capability tested; lessons learned tracked,Per event + quarterly restore tests,restore-test records,DeShawn Binah Reilly Jr.,planned
+CC7.4,CC7.4,Incident root cause and corrective action,Post-incident reviews with corrective actions tracked to closure,Per event,PIR reports + 03-controls/gap_tracker.csv,DeShawn Binah Reilly Jr.,planned
+CC8.1,CC8.1,Change authorization & testing,"Changes authorized, tested, and logged via PR + CI with independent review",Per change,PR/deploy logs,DeShawn Binah Reilly Jr.,planned
+CC9.1,CC9.1,Risk mitigation through vendors/BA,Vendor contracts include security and breach notification obligations,Per engagement,contract clauses inventory,DeShawn Binah Reilly Jr.,planned
