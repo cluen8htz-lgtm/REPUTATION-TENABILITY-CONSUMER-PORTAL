@@ -53,7 +53,7 @@ async function requireUser(c: Context): Promise<User | Response> {
 }
 
 const errorJson = (c: Context, e: unknown) => {
-  if (e instanceof RecorderError) return c.json({ error: e.message }, 400);
+  if (e instanceof RecorderError) return c.json({ error: e.message }, e.status);
   log.error("recorder request failed", { error: e instanceof Error ? e.message : String(e) });
   return c.json({ error: "Something went wrong. Please try again." }, 500);
 };

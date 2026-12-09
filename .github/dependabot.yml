@@ -1,0 +1,36 @@
+# Dependabot: opens pull requests to update dependencies (SOC 2 CC6.7 vulnerability remediation,
+# CC8.1 change management). Every update goes through a pull request and CI like any other change.
+# Security fixes are raised as soon as an advisory is published (turn on "Dependabot security
+# updates" in the repository's Settings → Code security); routine updates come weekly, grouped
+# so they arrive as a few pull requests rather than dozens.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    commit-message:
+      prefix: "deps"
+    groups:
+      # Minor and patch updates of development tools in one pull request.
+      dev-tools:
+        dependency-type: development
+        update-types: [minor, patch]
+      # Minor and patch updates of runtime packages in another, reviewed separately.
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+    # Major versions arrive one per pull request so each can be read and tested on its own.
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependencies]
+    commit-message:
+      prefix: "ci"

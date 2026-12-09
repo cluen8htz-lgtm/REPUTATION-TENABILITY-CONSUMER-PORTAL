@@ -26,7 +26,7 @@ async function recorderCall<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof recorder.RecorderError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+    if (e instanceof recorder.RecorderError) throw new TRPCError({ code: e.status === 404 ? "NOT_FOUND" : "BAD_REQUEST", message: e.message });
     throw e;
   }
 }
