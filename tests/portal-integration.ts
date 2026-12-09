@@ -76,8 +76,8 @@ try {
     const signed = (await db.select().from(schema.users).where(eq(schema.users.username, uname)))[0];
     created.push(signed.id);
     await assert.rejects(anon().auth.register({ name: "Dup", username: uname, email: `x${signupEmail}`, password: "Sign-Up-Pass-9" }), /username is taken/i);
-    assert.deepEqual(await anon().auth.login({ identifier: uname.toUpperCase(), password: "Sign-Up-Pass-9" }), { ok: true });
-    assert.deepEqual(await anon().auth.login({ identifier: signupEmail, password: "Sign-Up-Pass-9" }), { ok: true });
+    assert.deepEqual(await anon().auth.login({ identifier: uname.toUpperCase(), password: "Sign-Up-Pass-9" }), { ok: true, twoFactor: false });
+    assert.deepEqual(await anon().auth.login({ identifier: signupEmail, password: "Sign-Up-Pass-9" }), { ok: true, twoFactor: false });
     await assert.rejects(anon().auth.login({ identifier: uname, password: "wrong-Pass-99" }), /incorrect/i);
     const { resolveGoogleUser } = await import("../api/auth/google");
     assert.equal(await resolveGoogleUser({ sub: `g${stamp}`, email: signupEmail, name: "Sign Up", picture: null }), `local:${signupEmail}`);
@@ -159,8 +159,54 @@ try {
   assert.equal((await exchange({ code: appCode, verifier: appVerifier })).status, 401); // single use
   assert.equal((await httpApp.request("/api/oauth/google/start?app_challenge=bad")).status, 400);
 
+  // Two-factor sign-in: set up, password alone no longer signs in, code finishes it (web + app),
+  // codes can't be replayed, recovery codes work once, secrets never reach the browser.
+  const { codeForStep, stepAt } = await import("../api/lib/totp");
+  const fresh = async () => (await db.select().from(schema.users).where(eq(schema.users.id, mobileUser.id)))[0];
+  const tfHeaders = { "x-forwarded-for": "10.7.7.7" };
+  const tf = async () => appRouter.createCaller({ req: new Request("http://localhost/api/trpc", { headers: tfHeaders }), resHeaders: new Headers(), user: await fresh() });
+  const { secret } = await (await tf()).auth.twoFactorSetup();
+  const nowStep = stepAt(Date.now());
+  await assert.rejects((await tf()).auth.twoFactorEnable({ code: "000000" === codeForStep(secret, nowStep) ? "111111" : "000000" }), /doesn't match/i);
+  const { recoveryCodes } = await (await tf()).auth.twoFactorEnable({ code: codeForStep(secret, nowStep) });
+  assert.equal(recoveryCodes.length, 10);
+  const meTf = await (await tf()).auth.me();
+  assert.equal(meTf?.twoFactor, true);
+  assert.ok(meTf && !("totpSecret" in meTf) && !("totpRecoveryCodes" in meTf));
+  // Website: password → challenge cookie only, no session cookie.
+  const loginHeaders = new Headers();
+  const webLogin = await appRouter.createCaller({ req: new Request("http://localhost/api/trpc", { headers: tfHeaders }), resHeaders: loginHeaders }).auth.login({ identifier: `mob_${stamp % 100000}`, password: "Mobile-Pass-77" });
+  assert.deepEqual(webLogin, { ok: true, twoFactor: true });
+  const loginCookies = loginHeaders.getSetCookie().join("\n");
+  assert.match(loginCookies, /rt_2fa=/);
+  assert.doesNotMatch(loginCookies, /rt_sid=/);
+  const challenge = /rt_2fa=([^;]+)/.exec(loginCookies)![1];
+  const verifyWith = (code: string, resHeaders = new Headers(), cookieValue = challenge) =>
+    appRouter.createCaller({ req: new Request("http://localhost/api/trpc", { headers: { ...tfHeaders, cookie: `rt_2fa=${cookieValue}` } }), resHeaders }).auth.verifyTwoFactor({ code });
+  await assert.rejects(verifyWith(codeForStep(secret, nowStep)), /incorrect or has already been used/i); // replay of the enabling code
+  await assert.rejects(verifyWith(codeForStep(secret, nowStep + 1), new Headers(), "forged"), /timed out/i);
+  const verifiedHeaders = new Headers();
+  const verified = await verifyWith(codeForStep(secret, nowStep + 1), verifiedHeaders);
+  assert.equal(verified.via, "app");
+  assert.match(verifiedHeaders.getSetCookie().join("\n"), /rt_sid=/);
+  // App: password → 401 with a challenge; recovery code → token; same recovery code again → refused.
+  const mobileTf = (path: string, body: unknown) => httpApp.request(path, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.7.7.8" }, body: JSON.stringify(body) });
+  const appLogin = await mobileTf("/api/mobile/login", { identifier: mobileEmail, password: "Mobile-Pass-77" });
+  assert.equal(appLogin.status, 401);
+  const appLoginBody = (await appLogin.json()) as { twoFactorRequired?: boolean; challenge?: string; token?: string };
+  assert.equal(appLoginBody.twoFactorRequired, true);
+  assert.equal(appLoginBody.token, undefined);
+  const appDone = await mobileTf("/api/mobile/login/2fa", { challenge: appLoginBody.challenge, code: recoveryCodes[0] });
+  assert.equal(appDone.status, 200);
+  assert.ok(((await appDone.json()) as { token?: string }).token);
+  assert.equal((await mobileTf("/api/mobile/login/2fa", { challenge: appLoginBody.challenge, code: recoveryCodes[0] })).status, 401);
+  // Staff reset turns it off.
+  await caller(admin).auth.resetClientTwoFactor({ userId: mobileUser.id });
+  assert.equal((await fresh()).totpSecret, null);
+  assert.deepEqual(await appRouter.createCaller({ req: new Request("http://localhost/api/trpc", { headers: tfHeaders }), resHeaders: new Headers() }).auth.login({ identifier: mobileEmail, password: "Mobile-Pass-77" }), { ok: true, twoFactor: false });
+
   passed = true;
-  console.log(JSON.stringify({ status: "passed", checks: ["intake", "case + cross-account rejection", "private upload", "admin boundary", "FCBA engine + annotation + template letter", "repo screening + draft", "username sign-up + sign-in, Google account linking", "mobile API: login, scan upload as Exhibit A/B, website sees them, isolation", "app Google handoff exchange", "app call log CRUD + isolation", "web call log edit/delete + isolation"] }, null, 2));
+  console.log(JSON.stringify({ status: "passed", checks: ["intake", "case + cross-account rejection", "private upload", "admin boundary", "FCBA engine + annotation + template letter", "repo screening + draft", "username sign-up + sign-in, Google account linking", "mobile API: login, scan upload as Exhibit A/B, website sees them, isolation", "app Google handoff exchange", "app call log CRUD + isolation", "web call log edit/delete + isolation", "two-factor: setup, web + app code step, replay, recovery code, staff reset"] }, null, 2));
 } catch (error) {
   console.error("Integration test failed:", error);
 } finally {
