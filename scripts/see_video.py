@@ -13,13 +13,32 @@ still quote the exact second something happened.
 WHY CONTACT SHEETS AND NOT FRAMES. A 30 minute video at one frame a second is
 1,800 images. No agent can hold that. Tiled 24-to-a-sheet (6 x 4, 320px frames,
 1920px wide) it is 75 images, and at one frame every 5 seconds it is 15. That is
-the whole trick: the sheet is what makes a long video fit. For screen recordings
-with small text, use --cols 4 --width 480 so each frame keeps more detail.
+the whole trick: the sheet is what makes a long video fit.
+
+PICKING A LAYOUT. Every layout below keeps sheets 1920px wide, which viewers show
+without shrinking. Smaller frames give fewer, shorter sheets that cost less to
+look at, but less detail. Sheets are for a 30 minute video at --every 1; divide
+by N for --every N.
+
+    --cols  --width  sheet size   sheets  good for
+     4       480     1920 x 1200   113    small text: code, menus, subtitles
+     6       320     1920 x  800    75    default; most on-screen text readable
+     8       240     1920 x  604    57    following what happens; large text only
+    12       160     1920 x  416    38    finding scene changes; text unreadable
+    16       120     1920 x  328    29    quick overview; can't tell similar
+                                          screens apart
+
+Going below 120px is not worth it: the timestamp labels stop shrinking at 10px,
+so their bar takes a growing share of each frame.
+
+--every sets how short a moment can be and still get caught: 5 (the default)
+suits most videos, 2 catches scene changes within 2 seconds, and 1 catches
+something that is on screen for only a second, like a click or a popup.
 
 DEPENDENCIES, deliberately minimal:
     yt-dlp   only if you pass a URL
-    ffmpeg   only `-r` and `scale`, no fps/tile/select/drawtext filters, so it
-             works with cut-down builds that lack them
+    ffmpeg   only seeking (`-ss`) and `scale`, no fps/tile/select/drawtext
+             filters, so it works with cut-down builds that lack them
     pillow   the tiling and the timestamps
 """
 import argparse
