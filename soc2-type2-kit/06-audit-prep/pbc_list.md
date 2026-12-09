@@ -12,7 +12,7 @@ relative to `soc2-type2-kit/`.
 
 | # | Item | Where it lives | Status | What's needed before handing over | Ready by |
 |---|---|---|---|---|---|
-| 1 | System description | `01-scope/system_description_template.md` | Drafted | Answer the 11 TODOs (gap G-018) and finalize | Mar 31, 2027 |
+| 1 | System description | `01-scope/system_description_template.md` | Drafted | Confirm the 7 assumptions and answer the 3 TODOs (gap G-018), then finalize | Mar 31, 2027 |
 | 2 | All policies, signed versions | `02-policies/` (12 policies); signed copies in `05-evidence/CC5.3/` | Drafted | Add the security email and retention periods; sign all 12 (G-002, G-003); include any later versions with their approvals | Dec 15, 2026 |
 | 3 | Control matrix | `03-controls/control_matrix.csv` (31 controls) | Drafted | Every control at status `operating` or `evidenced`; CC6.4 decided (G-019) | Mar 31, 2027 |
 | 4 | Risk assessment: register, methodology, report, review minutes | `04-risk-assessment/risk_register.csv`, `methodology.md`, `risk_assessment_report_2026.md`; minutes in `05-evidence/CC3.1/` | Drafted | Signed December 15 review note and R-016 acceptance; quarterly register reviews (June, September) in `05-evidence/CC3.2/` | Sep 15, 2027 |
