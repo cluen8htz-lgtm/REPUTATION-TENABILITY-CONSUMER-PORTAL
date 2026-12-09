@@ -12,7 +12,7 @@ audit period does).
 
 | # | Item | Status | Where it stands | What's left | Target |
 |---|---|---|---|---|---|
-| 1 | [ ] System description (01-scope) final and accurate | In progress | Drafted from the codebase | Answer 11 TODOs: headcount, storage driver, which optional services are on, Kimi, scanner-app scope, retention, TSC categories | Mar 31, 2027 |
+| 1 | [ ] System description (01-scope) final and accurate | In progress | Drafted from the codebase; assumptions marked | Confirm 7 assumptions (headcount, storage, optional services) and answer 3 TODOs (retention, TSC categories, scanner-app scope) | Mar 31, 2027 |
 | 2 | [ ] TSC categories in scope confirmed with the CPA firm | Not started | Security only, as a placeholder | Choose a CPA firm; decide on Confidentiality; confirm the audit period | Mar 31, 2027 |
 | 3 | [ ] All 12 policies adopted, versioned, signed | In progress | All 12 filled in, version 1.0, effective Dec 15, 2026 | Add security contact email (3 policies) and retention periods (1); sign all 12; file in `05-evidence/CC5.3/` | Dec 15, 2026 |
 | 4 | [ ] Control matrix complete; every control has owner + status = operating | In progress | 31 controls, all owned; all `planned` | Implement each control and move it to `operating`; decide CC6.4 (physical, likely Railway) and document compensating controls for CC6.3 and CC8.1 | Mar 31, 2027 |

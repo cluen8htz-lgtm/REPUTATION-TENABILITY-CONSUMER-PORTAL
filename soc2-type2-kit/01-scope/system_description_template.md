@@ -3,7 +3,7 @@
 **Prepared by:** DeShawn Binah Reilly Jr., Owner  **As of:** December 15, 2026
 
 Auditors test the system as described here, so keep it accurate and bounded tightly to
-what is in scope for the report. Items marked `[TODO: …]` must be confirmed before this
+what is in scope for the report. Items marked `[TODO: …]` or `[ASSUMED: …]` must be confirmed before this
 is given to the CPA firm.
 
 ## 1. Company overview
@@ -21,9 +21,10 @@ is given to the CPA firm.
   - Application: a single Docker container hosted on **Railway** (PaaS), deployed from
     the `main` branch of the GitHub repository, with health checks at `/api/health`.
   - Database: **MySQL 8** on Railway.
-  - File storage: client documents, exhibits and call recordings in private storage,
-    either a Railway persistent volume (`/data`) or S3-compatible object storage.
-    `[TODO: confirm which storage driver production uses]`
+  - File storage: client documents, exhibits and call recordings in private storage
+    on a Railway persistent volume mounted at `/data` (the default and the setup
+    DEPLOY.md recommends). `[ASSUMED: Railway volume, not S3 — confirm in Railway's
+    Variables tab that S3_BUCKET is not set]`
   - HTTPS: TLS certificates issued and terminated by Railway.
 - **Software:** TypeScript throughout. Front end: React 19, Vite 7, Tailwind,
   TanStack Query. API: Hono with tRPC 11. Data: Drizzle ORM with versioned SQL
@@ -31,7 +32,8 @@ is given to the CPA firm.
   annotated PDFs, `fflate` for ZIP bundles. Rule engines (FCBA, repossession, Metro 2)
   are deterministic, unit-tested code. AI is used only to extract facts and polish
   drafts.
-- **People:** `[TODO: headcount and roles]`. DeShawn Binah Reilly Jr. is the Owner and
+- **People:** one person. `[ASSUMED: no staff or contractors with access — confirm]`
+  DeShawn Binah Reilly Jr. is the Owner and
   Security Lead, and the sole administrator of production, the GitHub repository and
   the Railway project. Clients use the portal through invitation-only accounts.
 - **Procedures:**
@@ -78,13 +80,14 @@ policy, for example by reviewing each provider's SOC 2 report each year.
 |---|---|---|
 | Railway | Application hosting, MySQL database, persistent volume, TLS | Yes |
 | GitHub | Source code, pull requests, CI (GitHub Actions) | Yes |
-| Anthropic (Claude API) | Reading uploaded statements and notices; polishing drafts | `[TODO: confirm]` |
-| Twilio | Recording line for collection calls; optional transcription | `[TODO: confirm]` |
-| Google (OAuth) | Optional "Continue with Google" sign-in | `[TODO: confirm]` |
-| USPS APIs | Optional certified-mail tracking | `[TODO: confirm]` |
-| S3-compatible storage (AWS S3, Cloudflare R2, etc.) | File storage, if used instead of the Railway volume | `[TODO: confirm]` |
+| Anthropic (Claude API) | Reading uploaded statements and notices; polishing drafts | `[ASSUMED: in use — confirm]` |
+| Twilio | Recording line for collection calls; optional transcription | `[ASSUMED: in use — confirm]` |
+| Google (OAuth) | Optional "Continue with Google" sign-in | `[ASSUMED: in use — confirm]` |
+| USPS APIs | Optional certified-mail tracking | `[ASSUMED: in use — confirm]` |
+| S3-compatible storage (AWS S3, Cloudflare R2, etc.) | File storage, if used instead of the Railway volume | No `[ASSUMED — confirm; delete this row if not used]` |
 
-Remove any row for a service that is not turned on in production. The code also
+Rows marked `[ASSUMED: in use]` are listed to be safe: delete any that are not turned on in
+production (check Railway's Variables tab for each service's keys). The code also
 contains an optional legacy Kimi sign-in and storage integration. If it is not used in
 production, say so here and turn it off.
 
