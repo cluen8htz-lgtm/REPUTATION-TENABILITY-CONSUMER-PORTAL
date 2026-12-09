@@ -42,3 +42,6 @@ coverage/
 # Local file storage
 .data
 public/ocr/
+
+# see_video.py output
+eyes_out/
