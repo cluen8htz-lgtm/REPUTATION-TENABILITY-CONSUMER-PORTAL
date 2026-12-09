@@ -36,7 +36,7 @@ python3 07-scripts/control_matrix_check.py 03-controls/control_matrix.csv
 | Folder | Contents |
 |---|---|
 | 01-scope | System description, trust-services scope, audit-period plan |
-| 02-policies | 11 policy templates — edit, adopt, sign |
+| 02-policies | 12 policy templates (start with information_security_policy.md) — edit, adopt, sign |
 | 03-controls | Control matrix mapped to TSC CC-series + gap tracker |
 | 04-risk-assessment | Methodology, risk register template, report template |
 | 05-evidence | Evidence calendar + collection log + manifest output |

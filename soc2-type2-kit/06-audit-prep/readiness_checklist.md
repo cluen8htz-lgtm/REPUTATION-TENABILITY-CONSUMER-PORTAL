@@ -2,7 +2,7 @@
 
 - [ ] System description (01-scope) final and accurate
 - [ ] TSC categories in scope confirmed with the CPA firm
-- [ ] All 11 policies adopted, versioned, signed
+- [ ] All 12 policies adopted, versioned, signed
 - [ ] Control matrix complete; every control has owner + status = operating
 - [ ] Risk assessment completed, leadership-reviewed, evidence filed
 - [ ] Evidence calendar running for the **full audit period** with no gaps
