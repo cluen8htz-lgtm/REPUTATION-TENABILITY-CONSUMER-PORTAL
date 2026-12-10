@@ -37,6 +37,7 @@ each month to update `manifest.csv`.
 | Backup job success for the month | Backup policy, CC7.3 | Railway database backups | `CC7.3/<date>_backup-report.pdf` |
 | Admin access log review (GitHub, Railway, Google, portal staff accounts) | CC6.1 | GitHub audit log, Railway activity, portal | `CC6.1/<date>_privileged-access-log-review.md` |
 | Changes shipped: list of merged PRs with CI result and post-deploy self-review | CC8.1 | GitHub pull requests and Actions | `CC8.1/<date>_change-log.md` |
+| Retention review: files closed, files deleted by the retention job, legal holds in place, and any closed client whose file should have been closed | CC6.5, data classification policy | Back office: client list (File column) and Staff activity ("Deleted a closed file") | `CC6.5/<date>_retention-review.md` |
 
 ## Quarterly (two cycles in the period: by June 15 and September 15, 2027)
 | Item | Control | Save as |

@@ -1,7 +1,9 @@
 # Deploying the portal
 
 The app is one Docker container plus a MySQL 8 database. On startup it applies
-any pending database migrations automatically (`RUN_MIGRATIONS=false` turns this off).
+any pending database migrations automatically (`RUN_MIGRATIONS=false` turns this off). It also starts the daily
+retention job, which deletes client files closed in the back office more than 90 days ago, except those on legal hold
+(`RETENTION_JOB=off` turns it off).
 
 ## Option A — Railway (recommended)
 
