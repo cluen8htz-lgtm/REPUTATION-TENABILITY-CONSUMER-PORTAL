@@ -23,8 +23,8 @@ is given to the CPA firm.
   - Database: **MySQL 8** on Railway.
   - File storage: client documents, exhibits and call recordings in private storage
     on a Railway persistent volume mounted at `/data` (the default and the setup
-    DEPLOY.md recommends). `[ASSUMED: Railway volume, not S3 — confirm in Railway's
-    Variables tab that S3_BUCKET is not set]`
+    DEPLOY.md recommends).Confirmed by the Owner on December 10, 2026: Railway volume,
+    no S3 storage.
   - HTTPS: TLS certificates issued and terminated by Railway.
 - **Software:** TypeScript throughout. Front end: React 19, Vite 7, Tailwind,
   TanStack Query. API: Hono with tRPC 11. Data: Drizzle ORM with versioned SQL
@@ -32,7 +32,8 @@ is given to the CPA firm.
   annotated PDFs, `fflate` for ZIP bundles. Rule engines (FCBA, repossession, Metro 2)
   are deterministic, unit-tested code. AI is used only to extract facts and polish
   drafts.
-- **People:** one person. `[ASSUMED: no staff or contractors with access — confirm]`
+- **People:** one person, with no staff or contractors with access (confirmed by the
+  Owner on December 10, 2026).
   DeShawn Binah Reilly Jr. is the Owner and
   Security Lead, and the sole administrator of production, the GitHub repository and
   the Railway project. Clients use the portal through invitation-only accounts.
@@ -57,8 +58,9 @@ is given to the CPA firm.
     recordings), both in the production environment above. Downloads stream through
     `/api/files/*` and re-check the session and record ownership on every request.
     There are no public or presigned links.
-  - *Retention:* `[TODO: retention periods, set with legal counsel per the data
-    classification policy]`. Clients can delete their account from the portal.
+  - *Retention:* kept while the client's file is open; securely deleted 3 to 6 months
+    after the file closes (data classification policy v1.1, section 3). Clients can
+    delete their account from the portal.
 
 ## 2. Trust Services Criteria categories in scope
 - [x] Security (Common Criteria — mandatory)
@@ -80,14 +82,13 @@ policy, for example by reviewing each provider's SOC 2 report each year.
 |---|---|---|
 | Railway | Application hosting, MySQL database, persistent volume, TLS | Yes |
 | GitHub | Source code, pull requests, CI (GitHub Actions) | Yes |
-| Anthropic (Claude API) | Reading uploaded statements and notices; polishing drafts | `[ASSUMED: in use — confirm]` |
-| Twilio | Recording line for collection calls; optional transcription | `[ASSUMED: in use — confirm]` |
-| Google (OAuth) | Optional "Continue with Google" sign-in | `[ASSUMED: in use — confirm]` |
-| USPS APIs | Optional certified-mail tracking | `[ASSUMED: in use — confirm]` |
-| S3-compatible storage (AWS S3, Cloudflare R2, etc.) | File storage, if used instead of the Railway volume | No `[ASSUMED — confirm; delete this row if not used]` |
+| Anthropic (Claude API) | Reading uploaded statements and notices; polishing drafts | Yes |
+| Twilio | Recording line for collection calls; optional transcription | Yes |
+| Google (OAuth) | Optional "Continue with Google" sign-in | Yes |
+| USPS APIs | Optional certified-mail tracking | Yes |
 
-Rows marked `[ASSUMED: in use]` are listed to be safe: delete any that are not turned on in
-production (check Railway's Variables tab for each service's keys). The code also
+The Owner confirmed this list against the Railway settings on December 10, 2026; no
+S3-compatible storage is used. The code also
 contains an optional legacy Kimi sign-in and storage integration. If it is not used in
 production, say so here and turn it off.
 

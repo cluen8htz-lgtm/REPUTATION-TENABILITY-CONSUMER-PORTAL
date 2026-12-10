@@ -6,7 +6,8 @@
 ## Executive summary
 This is Reputation Tenability LLC's first formal risk assessment of the client portal.
 It identified **17 risks: 1 Critical, 13 High, 3 Medium and 0 Low**. Sixteen are being
-mitigated and one (R-016) is accepted.
+mitigated. The seventeenth (R-016) was first proposed for acceptance and was then fixed on
+December 10, 2026, before this review, so no risks are accepted.
 
 Most of the risk comes from two facts: one person runs the whole system, and the portal
 holds sensitive client financial and legal records. The top five:
@@ -52,14 +53,14 @@ Sorted by rating, then score. Accepted risks are listed in the next section.
 | R-017 | Insider misuse of client data (fraud risk) | 5 (1×5) | Medium | Log staff access to client records; access limited to OWNER_EMAIL accounts; annual acceptable-use acknowledgment; background check for any new staff | DeShawn Binah Reilly Jr. | 2027-06-13 |
 
 ## Accepted risks (leadership sign-off)
-| ID | Risk | Why accepted | Approved by | Date |
-|---|---|---|---|---|
-| R-016 | Rate limiter resets on restart (Medium, 4) | The portal runs as a single instance, so an in-memory sign-in limiter is effective between deploys; resets only happen on redeploy. Revisit before running more than one instance. | DeShawn Binah Reilly Jr., Owner | December 15, 2026 |
-
-Signature: ______________________________  DeShawn Binah Reilly Jr., Owner
+None. R-016 (Rate limiter resets on restart, Medium, 4) was drafted here as an accepted
+risk while the portal runs as a single instance. On December 10, 2026 sign-in limits were
+moved into the database, so they survive restarts and are shared across instances. R-016
+is closed, and the acceptance is no longer needed.
 
 ## Changes since last assessment
-None. This is the initial assessment, so all 17 risks are new and none are closed. The
+This is the initial assessment, so all 17 risks are new. One is already closed: R-016,
+fixed on December 10, 2026 (see Accepted risks above). The
 next full assessment is due by December 15, 2027, with quarterly register reviews in
 between (March, June and September 2027).
 

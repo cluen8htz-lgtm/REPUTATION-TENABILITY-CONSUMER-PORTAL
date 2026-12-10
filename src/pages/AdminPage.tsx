@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { BookPlus, Check, Download, FileCheck2, FolderOpen, KeyRound, ShieldOff, Trash2, UserPlus, Users } from "lucide-react";
+import { BookPlus, Check, Download, FileCheck2, FolderOpen, History, KeyRound, ShieldOff, Trash2, UserPlus, Users } from "lucide-react";
 import { useSelectClient } from "@/hooks/useSelectClient";
 import { useAuth } from "@/hooks/useAuth";
 import { trpc } from "@/providers/trpc";
 import { EmptyState, LoadingPanel, PageTitle, StatusBadge } from "@/components/PortalComponents";
 import { formatDate } from "@/lib/format";
 
-type AdminTab = "documents" | "cases" | "clients";
+type AdminTab = "documents" | "cases" | "clients" | "activity";
 
 export default function AdminPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -36,6 +36,7 @@ export default function AdminPage() {
     onSuccess: async (result) => { setIssued(result); setInvite({ name: "", email: "", role: "user" }); await utils.portal.adminOverview.invalidate(); },
     onError: (error) => setMessage(error.message),
   });
+  const auditLog = trpc.office.auditLog.useQuery({ limit: 200 }, { enabled: user?.role === "admin" && tab === "activity" });
   const orphans = trpc.office.orphans.useQuery(undefined, { enabled: user?.role === "admin" && tab === "clients" });
   const removeOrphans = trpc.office.removeOrphans.useMutation({
     onSuccess: async (r) => { setConfirmLeftovers(false); await orphans.refetch(); setCleanup(`Deleted ${r.total} leftover record${r.total === 1 ? "" : "s"} and ${r.files} file${r.files === 1 ? "" : "s"}.`); },
@@ -88,6 +89,7 @@ export default function AdminPage() {
       <button role="tab" aria-selected={tab === "clients"} className={tab === "clients" ? "active" : ""} onClick={() => setTab("clients")}><Users />Clients</button>
       <button role="tab" aria-selected={tab === "documents"} className={tab === "documents" ? "active" : ""} onClick={() => setTab("documents")}><FileCheck2 />Documents</button>
       <button role="tab" aria-selected={tab === "cases"} className={tab === "cases" ? "active" : ""} onClick={() => setTab("cases")}><BookPlus />Cases</button>
+      <button role="tab" aria-selected={tab === "activity"} className={tab === "activity" ? "active" : ""} onClick={() => setTab("activity")}><History />Staff activity</button>
     </div>
 
     {tab === "documents" && <section className="admin-section">
@@ -101,6 +103,10 @@ export default function AdminPage() {
 
 
     {tab === "cases" && <section className="admin-section"><div className="admin-section-heading"><div><h2>Client-entered case records</h2><p>Dates and allegations are client-supplied until independently reviewed.</p></div></div>{data.cases.length === 0 ? <EmptyState title="No case records" text="Client-entered court records will appear here." /> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Client</th><th>Case</th><th>Court / number</th><th>Date to verify</th><th>Status</th></tr></thead><tbody>{data.cases.map((item) => <tr key={item.id}><td>{clientsById.get(item.userId)?.name || `Client #${item.userId}`}</td><td><strong>{item.title}</strong><small>{item.plaintiff} v. {item.defendant}</small></td><td>{item.court || "Not entered"}<small>{item.caseNumber || "No case number"}</small></td><td>{formatDate(item.nextDeadline)}<small>{item.deadlineLabel || "Unverified entry"}</small></td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></table></div>}</section>}
+
+    {tab === "activity" && <section className="admin-section"><div className="admin-section-heading"><div><h2>Staff activity</h2><p>Every change staff make and every file staff open, newest first (last 200). Entries can't be edited or deleted.</p></div></div>
+      {auditLog.isLoading ? <p>Loading…</p> : !auditLog.data?.length ? <EmptyState title="No staff activity yet" text="Opening a client's file, resetting a password or downloading a document will appear here." /> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>When</th><th>Staff</th><th>Action</th><th>Client</th><th>Details</th></tr></thead><tbody>{auditLog.data.map((entry) => <tr key={entry.id}><td>{new Date(entry.createdAt).toLocaleString()}</td><td>{entry.staffName}</td><td><strong>{entry.label}</strong>{entry.label !== entry.action && <small>{entry.action}</small>}</td><td>{entry.clientName ?? "—"}</td><td>{[entry.detail, entry.targetType && entry.targetId ? `${entry.targetType} #${entry.targetId}` : null, entry.ip].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table></div>}
+    </section>}
 
     {tab === "clients" && <section className="admin-section"><div className="admin-section-heading"><div><h2>Client accounts</h2><p>Authorized staff access only. Do not export or reuse client information for unsolicited marketing.</p></div><Link className="gold-button" to="/office/new"><UserPlus />New client</Link></div><form className="invite-form" onSubmit={(event) => { event.preventDefault(); inviteClient.mutate(invite); }}>
         <label>Client name<input required minLength={2} value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} /></label>

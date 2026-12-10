@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
-import { clientProfiles, users } from "@db/schema";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { clientProfiles, staffAuditLog, users } from "@db/schema";
 import { SERVICE_INTERESTS } from "@contracts/portal";
 import { getDb } from "./queries/connection";
 import { createRouter, adminQuery } from "./middleware";
@@ -13,6 +13,7 @@ import { ACTING_COOKIE } from "./lib/acting";
 import { generateTemporaryPassword, hashPassword } from "./lib/password";
 import { findUserByUnionId } from "./queries/users";
 import { assertServiceArea } from "./portal-router";
+import { ACTION_LABELS } from "./lib/staff-audit";
 
 /** Back office: staff pick the client whose file they are working on. */
 export const officeRouter = createRouter({
@@ -31,6 +32,25 @@ export const officeRouter = createRouter({
       }
       ctx.resHeaders.append("set-cookie", actingCookie(ctx.req.headers, input.clientId));
       return { clientId: input.clientId };
+    }),
+
+  /** Staff audit log (CC7.1): newest first, optionally for one client. Read-only; there is no way to edit or delete entries. */
+  auditLog: adminQuery
+    .input(z.object({ clientId: z.number().int().positive().nullish(), limit: z.number().int().min(1).max(500).default(200) }).optional())
+    .query(async ({ input }) => {
+      const db = getDb();
+      const rows = await db.select().from(staffAuditLog)
+        .where(input?.clientId ? eq(staffAuditLog.clientId, input.clientId) : undefined)
+        .orderBy(desc(staffAuditLog.id)).limit(input?.limit ?? 200);
+      const ids = [...new Set(rows.flatMap((r) => [r.staffId, r.clientId]).filter((v): v is number => typeof v === "number"))];
+      const people = ids.length ? await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(inArray(users.id, ids)) : [];
+      const nameOf = new Map(people.map((p) => [p.id, p.name || p.email || `Account #${p.id}`]));
+      return rows.map((r) => ({
+        ...r,
+        label: ACTION_LABELS[r.action] ?? r.action,
+        staffName: nameOf.get(r.staffId) ?? `Account #${r.staffId} (deleted)`,
+        clientName: r.clientId ? nameOf.get(r.clientId) ?? `Client #${r.clientId} (deleted)` : null,
+      }));
     }),
 
   /** Maintenance: records left behind by deleted accounts (counts only). */

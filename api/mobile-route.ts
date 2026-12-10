@@ -163,7 +163,7 @@ const ExchangeBody = z.object({ code: z.string().min(20).max(2000), verifier: z.
 
 export function registerMobileRoutes(app: App) {
   app.post("/api/mobile/login", async (c) => {
-    const limit = rateLimit(`mobile-login:${clientIp(c.req.raw.headers)}`, 10, 15 * 60 * 1000);
+    const limit = await rateLimit(`mobile-login:${clientIp(c.req.raw.headers)}`, 10, 15 * 60 * 1000);
     if (!limit.ok) return c.json({ error: `Too many attempts. Try again in ${Math.ceil(limit.retryAfterSec / 60)} minute(s).` }, 429);
     const parsed = LoginBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Enter your username or email and password." }, 400);
@@ -180,7 +180,7 @@ export function registerMobileRoutes(app: App) {
   });
 
   app.post("/api/mobile/google/exchange", async (c) => {
-    const limit = rateLimit(`mobile-google:${clientIp(c.req.raw.headers)}`, 20, 15 * 60 * 1000);
+    const limit = await rateLimit(`mobile-google:${clientIp(c.req.raw.headers)}`, 20, 15 * 60 * 1000);
     if (!limit.ok) return c.json({ error: "Too many attempts. Try again shortly." }, 429);
     const parsed = ExchangeBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Google sign-in didn't finish. Try again." }, 400);
@@ -193,7 +193,7 @@ export function registerMobileRoutes(app: App) {
   });
 
   app.post("/api/mobile/login/2fa", async (c) => {
-    const limit = rateLimit(`mobile-2fa:${clientIp(c.req.raw.headers)}`, 20, 15 * 60 * 1000);
+    const limit = await rateLimit(`mobile-2fa:${clientIp(c.req.raw.headers)}`, 20, 15 * 60 * 1000);
     if (!limit.ok) return c.json({ error: `Too many attempts. Try again in ${Math.ceil(limit.retryAfterSec / 60)} minute(s).` }, 429);
     const parsed = TwoFactorBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Enter the 6-digit code from your authenticator app." }, 400);

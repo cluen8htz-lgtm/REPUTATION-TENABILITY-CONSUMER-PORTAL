@@ -3,6 +3,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import { log } from "./lib/logger";
+import { recordStaffAction, subjectFromInput } from "./lib/staff-audit";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -28,7 +29,30 @@ const t = initTRPC.context<TrpcContext>().create({
 });
 
 export const createRouter = t.router;
-export const publicQuery = t.procedure;
+
+/**
+ * Staff audit log (CC7.1): every mutation that succeeds while a staff account is signed in is
+ * recorded with who, what, which client and when. In the back office `ctx.user` is the client
+ * whose file is open; otherwise the client comes from the input's clientId or userId.
+ */
+const auditStaff = t.middleware(async (opts) => {
+  const result = await opts.next();
+  const { ctx } = opts;
+  const actor = ctx.staff ?? ctx.user;
+  if (opts.type === "mutation" && result.ok && actor?.role === "admin") {
+    const subject = subjectFromInput(await opts.getRawInput().catch(() => undefined));
+    await recordStaffAction({
+      staffId: actor.id,
+      action: opts.path,
+      clientId: subject.clientId ?? (ctx.staff ? ctx.user?.id ?? null : null),
+      detail: subject.detail,
+      headers: ctx.req.headers,
+    });
+  }
+  return result;
+});
+
+export const publicQuery = t.procedure.use(auditStaff);
 
 const requireAuth = t.middleware(async (opts) => {
   const { ctx, next } = opts;
@@ -60,7 +84,7 @@ function requireRole(role: string) {
   });
 }
 
-export const authedQuery = t.procedure.use(requireAuth);
+export const authedQuery = publicQuery.use(requireAuth);
 /** The signed-in person themselves (staff stay staff even with a client picked): account settings, sign-out. */
 export const selfQuery = authedQuery.use(t.middleware(({ ctx, next }) => next({ ctx: { ...ctx, user: ctx.staff ?? ctx.user! } })));
 export const adminQuery = authedQuery.use(requireRole("admin"));

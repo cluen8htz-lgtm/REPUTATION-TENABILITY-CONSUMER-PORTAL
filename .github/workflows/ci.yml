@@ -31,4 +31,9 @@ jobs:
       - run: npm test
       - run: npx drizzle-kit migrate
       - run: npm run test:integration
+      - name: Vitest integration suite
+        run: |
+          RT_TEST_USER=$(npx tsx --tsconfig tsconfig.server.json tests/integration/seed-test-user.ts)
+          echo "Test account id: $RT_TEST_USER"
+          RT_INTEGRATION_DB=1 RT_TEST_USER=$RT_TEST_USER npx vitest run --config vitest.integration.config.ts
       - run: npm run build

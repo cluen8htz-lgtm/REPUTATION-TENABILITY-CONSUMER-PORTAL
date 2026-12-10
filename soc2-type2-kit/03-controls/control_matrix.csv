@@ -24,7 +24,7 @@ CC6.4,CC6.4,Physical access controls,Physical access to facilities/servers restr
 CC6.5,CC6.5,Data transmission & movement protection,Encryption in transit (TLS1.2+) and at rest (AES-256/KMS),Continuous,config exports + scanner results,DeShawn Binah Reilly Jr.,planned
 CC6.6,CC6.6,Boundary protection,"Network segmentation, firewalls/WAF, and ingress restricted",Continuous,05-evidence/CC6.6/network-rules/,DeShawn Binah Reilly Jr.,planned
 CC6.7,CC6.7,Malware detection & vulnerability remediation,EDR deployed; critical vulns remediated within SLA; scans monthly,Monthly,scan reports + remediation tickets,DeShawn Binah Reilly Jr.,planned
-CC7.1,CC7.1,Security event detection & monitoring,Centralized logging and alerting on security events,Continuous,SIEM/audit-log config + alert samples,DeShawn Binah Reilly Jr.,planned
+CC7.1,CC7.1,Security event detection & monitoring,"Centralized logging and alerting on security events; the portal records every staff change and staff file download (who, client, IP, time) in an append-only audit log",Continuous,Portal staff audit log (back office > Staff activity; staffAuditLog table) + SIEM/audit-log config + alert samples,DeShawn Binah Reilly Jr.,implemented
 CC7.2,CC7.2,Incident response execution,Incidents handled per IR policy; log of incidents and timelines,Per event,05-evidence/CC7.2/incident-log/,DeShawn Binah Reilly Jr.,planned
 CC7.3,CC7.3,Recovery from incidents,Restore/recovery capability tested; lessons learned tracked,Per event + quarterly restore tests,restore-test records,DeShawn Binah Reilly Jr.,planned
 CC7.4,CC7.4,Incident root cause and corrective action,Post-incident reviews with corrective actions tracked to closure,Per event,PIR reports + 03-controls/gap_tracker.csv,DeShawn Binah Reilly Jr.,planned
