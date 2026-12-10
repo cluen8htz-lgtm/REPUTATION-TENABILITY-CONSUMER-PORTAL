@@ -49,6 +49,10 @@ export const ACTION_LABELS: Record<string, string> = {
   "auth.resetClientPassword": "Reset a password",
   "auth.resetClientTwoFactor": "Turned off two-factor",
   "file.download": "Viewed or downloaded a file",
+  "office.closeFile": "Closed a client's file",
+  "office.reopenFile": "Reopened a client's file",
+  "office.setLegalHold": "Changed a legal hold",
+  "retention.delete": "Deleted a closed file (retention)",
 };
 
 /** Picks the id of the account an action was about from a procedure's input, without logging the input itself. */

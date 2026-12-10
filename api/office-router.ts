@@ -14,6 +14,7 @@ import { generateTemporaryPassword, hashPassword } from "./lib/password";
 import { findUserByUnionId } from "./queries/users";
 import { assertServiceArea } from "./portal-router";
 import { ACTION_LABELS } from "./lib/staff-audit";
+import { RETENTION_DAYS, RETENTION_SYSTEM_ID, deletionDue } from "./lib/retention";
 
 /** Back office: staff pick the client whose file they are working on. */
 export const officeRouter = createRouter({
@@ -48,9 +49,43 @@ export const officeRouter = createRouter({
       return rows.map((r) => ({
         ...r,
         label: ACTION_LABELS[r.action] ?? r.action,
-        staffName: nameOf.get(r.staffId) ?? `Account #${r.staffId} (deleted)`,
+        staffName: r.staffId === RETENTION_SYSTEM_ID ? "Automatic retention" : nameOf.get(r.staffId) ?? `Account #${r.staffId} (deleted)`,
         clientName: r.clientId ? nameOf.get(r.clientId) ?? `Client #${r.clientId} (deleted)` : null,
       }));
+    }),
+
+  /**
+   * Retention (data classification policy v1.1): closing a client's file starts the clock; the file and
+   * everything in it is deleted automatically RETENTION_DAYS later unless it is reopened or on legal hold.
+   */
+  closeFile: adminQuery
+    .input(z.object({ clientId: z.number().int().positive() }))
+    .mutation(async ({ input }) => {
+      const client = await getDb().query.users.findFirst({ where: and(eq(users.id, input.clientId), eq(users.role, "user")) });
+      if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "That client account was not found." });
+      if (client.fileClosedAt) throw new TRPCError({ code: "CONFLICT", message: "That file is already closed." });
+      const closedAt = new Date();
+      await getDb().update(users).set({ fileClosedAt: closedAt }).where(eq(users.id, client.id));
+      return { clientId: client.id, closedAt, deletionDue: deletionDue(closedAt), legalHold: client.legalHold, retentionDays: RETENTION_DAYS };
+    }),
+
+  reopenFile: adminQuery
+    .input(z.object({ clientId: z.number().int().positive() }))
+    .mutation(async ({ input }) => {
+      const client = await getDb().query.users.findFirst({ where: and(eq(users.id, input.clientId), eq(users.role, "user")) });
+      if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "That client account was not found." });
+      await getDb().update(users).set({ fileClosedAt: null }).where(eq(users.id, client.id));
+      return { clientId: client.id };
+    }),
+
+  /** Legal hold: a held file is never deleted automatically, closed or not. */
+  setLegalHold: adminQuery
+    .input(z.object({ clientId: z.number().int().positive(), on: z.boolean() }))
+    .mutation(async ({ input }) => {
+      const client = await getDb().query.users.findFirst({ where: and(eq(users.id, input.clientId), eq(users.role, "user")) });
+      if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "That client account was not found." });
+      await getDb().update(users).set({ legalHold: input.on }).where(eq(users.id, client.id));
+      return { clientId: client.id, legalHold: input.on };
     }),
 
   /** Maintenance: records left behind by deleted accounts (counts only). */

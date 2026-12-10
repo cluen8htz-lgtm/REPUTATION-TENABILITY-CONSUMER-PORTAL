@@ -33,6 +33,13 @@ export const users = mysqlTable("users", {
   totpLastStep: bigint("totpLastStep", { mode: "number" }),
   /** JSON array of HMAC hashes of the unused one-time recovery codes. */
   totpRecoveryCodes: text("totpRecoveryCodes"),
+  /**
+   * When staff closed this client's file. Data classification policy v1.1: client data is deleted 3 to 6
+   * months after a file closes; api/lib/retention.ts deletes it 90 days after this date. Null means open.
+   */
+  fileClosedAt: timestamp("fileClosedAt"),
+  /** Legal hold: while set, the file is never deleted automatically, even if closed. */
+  legalHold: boolean("legalHold").default(false).notNull(),
 });
 
 export const clientProfiles = mysqlTable("clientProfiles", {

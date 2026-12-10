@@ -305,7 +305,7 @@ export const portalRouter = createRouter({
   adminOverview: adminQuery.query(async () => {
     const db = getDb();
     const [clients, cases, docs, videos] = await Promise.all([
-      db.select({ id: users.id, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignInAt: users.lastSignInAt, twoFactorSince: users.totpEnabledAt, submittedAt: clientProfiles.submittedAt })
+      db.select({ id: users.id, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignInAt: users.lastSignInAt, twoFactorSince: users.totpEnabledAt, submittedAt: clientProfiles.submittedAt, fileClosedAt: users.fileClosedAt, legalHold: users.legalHold })
         .from(users).leftJoin(clientProfiles, eq(clientProfiles.userId, users.id)).orderBy(desc(users.createdAt)),
       db.select().from(courtCases).orderBy(desc(courtCases.createdAt)),
       db.select().from(documents).orderBy(desc(documents.createdAt)),

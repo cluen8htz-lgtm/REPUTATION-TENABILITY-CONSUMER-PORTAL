@@ -175,6 +175,8 @@ if (env.isProduction) {
   });
   const { startTrackingPoller } = await import("./fcba/tracking");
   startTrackingPoller();
+  const { startRetentionJob } = await import("./lib/retention");
+  startRetentionJob();
   // Receipts filed before letters could be matched: one background pass after each deploy.
   setTimeout(() => void import("./agent-router").then((m) => m.matchAllReceipts()).catch((error) => log.warn("agent: receipt matching pass failed", { error: String(error) })), 90_000);
 }
