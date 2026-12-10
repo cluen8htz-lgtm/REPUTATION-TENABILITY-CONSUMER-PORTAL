@@ -63,7 +63,7 @@ export type CodeCheck = { ok: true; via: "app" | "recovery"; recoveryLeft: numbe
  */
 export async function checkSecondFactor(user: User, code: string, requestHeaders: Headers): Promise<CodeCheck> {
   for (const [bucket, limit] of [[`2fa-user:${user.id}`, 5], [`2fa-ip:${clientIp(requestHeaders)}`, 10]] as const) {
-    const r = rateLimit(bucket, limit, 15 * 60 * 1000);
+    const r = await rateLimit(bucket, limit, 15 * 60 * 1000);
     if (!r.ok) return { ok: false, reason: "throttled", retryAfterSec: r.retryAfterSec };
   }
   const secret = user.totpSecret ? decryptSecret(user.totpSecret, env.appSecret) : null;

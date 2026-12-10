@@ -10,6 +10,7 @@ import {
   boolean,
   int,
   uniqueIndex,
+  index,
 } from "drizzle-orm/mysql-core";
 
 export const users = mysqlTable("users", {
@@ -588,3 +589,35 @@ export const agentProposals = mysqlTable("agentProposals", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type AgentProposal = typeof agentProposals.$inferSelect;
+
+/**
+ * Sign-in and two-factor attempt counters (api/lib/ratelimit.ts). Kept in the database so
+ * limits survive restarts and deploys and are shared by every app instance (gap G-023).
+ * One fixed window per bucket; resetAt is epoch milliseconds.
+ */
+export const rateLimits = mysqlTable("rateLimits", {
+  bucket: varchar("bucket", { length: 191 }).primaryKey(),
+  count: int("count").notNull(),
+  resetAt: bigint("resetAt", { mode: "number" }).notNull(),
+});
+
+/**
+ * Who on staff did what, to which client, and when (SOC 2 CC7.1). Written by
+ * api/lib/staff-audit.ts; append-only from the app (nothing updates or deletes rows).
+ */
+export const staffAuditLog = mysqlTable(
+  "staffAuditLog",
+  {
+    id: serial("id").primaryKey(),
+    staffId: bigint("staffId", { mode: "number", unsigned: true }).notNull(),
+    action: varchar("action", { length: 60 }).notNull(),
+    clientId: bigint("clientId", { mode: "number", unsigned: true }),
+    targetType: varchar("targetType", { length: 40 }),
+    targetId: bigint("targetId", { mode: "number", unsigned: true }),
+    detail: varchar("detail", { length: 500 }),
+    ip: varchar("ip", { length: 64 }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => [index("staffAuditLog_createdAt_idx").on(t.createdAt), index("staffAuditLog_clientId_idx").on(t.clientId)],
+);
+export type StaffAuditEntry = typeof staffAuditLog.$inferSelect;

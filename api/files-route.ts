@@ -21,6 +21,7 @@ import { letterToPdf, lettersToPdf, textToPdf } from "./fcba/annotate";
 const letterRef = (title: string) => title.split(" — ")[0];
 import { deadlineStatus } from "@contracts/fcba-engine";
 import { log } from "./lib/logger";
+import { recordStaffAction } from "./lib/staff-audit";
 import { loadAudit } from "./audit-router";
 import { listServiceRegister } from "./fcba/service";
 import { formatTracking } from "@contracts/service";
@@ -69,6 +70,31 @@ export function buildIcs(events: Array<{ uid: string; date: string; summary: str
 }
 
 export function registerFileRoutes(app: App) {
+  // Staff audit log (CC7.1): record every file, bundle or letter a staff account downloads.
+  for (const prefix of ["/api/files/*", "/api/audit/*", "/api/bundles/*"]) {
+    app.use(prefix, async (c, next) => {
+      await next();
+      if (c.res.status !== 200) return;
+      try {
+        const signedIn = await authenticateRequest(c.req.raw.headers);
+        if (signedIn?.role !== "admin") return;
+        const { user, staff } = await resolveActing(signedIn, c.req.raw.headers);
+        const m = /^\/api\/files\/([^/]+)\/(\d+)/.exec(c.req.path);
+        await recordStaffAction({
+          staffId: signedIn.id,
+          action: "file.download",
+          clientId: staff ? user.id : null,
+          targetType: m?.[1] ?? null,
+          targetId: m ? Number(m[2]) : null,
+          detail: c.req.path,
+          headers: c.req.raw.headers,
+        });
+      } catch {
+        // Never fail a download over the audit entry; recordStaffAction logs its own failures.
+      }
+    });
+  }
+
   app.get("/api/files/:kind/:id", async (c) => {
     const user = await currentUser(c);
     if (!user) return c.json({ error: "Authentication required" }, 401);

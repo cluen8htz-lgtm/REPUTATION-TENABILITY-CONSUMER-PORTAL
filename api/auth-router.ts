@@ -46,8 +46,8 @@ async function findByUsername(name: string) {
   return (await getDb().select().from(users).where(eq(users.username, name)).limit(1))[0];
 }
 
-function throttle(headers: Headers, bucket: string) {
-  const result = rateLimit(`${bucket}:${clientIp(headers)}`, 10, 15 * 60 * 1000);
+async function throttle(headers: Headers, bucket: string) {
+  const result = await rateLimit(`${bucket}:${clientIp(headers)}`, 10, 15 * 60 * 1000);
   if (!result.ok) {
     throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Too many attempts. Try again in ${Math.ceil(result.retryAfterSec / 60)} minute(s).` });
   }
@@ -81,7 +81,7 @@ export const authRouter = createRouter({
       if (!env.allowRegistration && !env.ownerEmails.includes(input.email)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Accounts are by invitation only. Contact Reputation Tenability staff for access." });
       }
-      throttle(ctx.req.headers, "register");
+      await throttle(ctx.req.headers, "register");
       const problem = passwordProblem(input.password);
       if (problem) throw new TRPCError({ code: "BAD_REQUEST", message: problem });
       const unionId = `local:${input.email}`;
@@ -108,7 +108,7 @@ export const authRouter = createRouter({
   login: publicQuery
     .input(z.object({ identifier: z.string().trim().toLowerCase().min(1).max(320), password: z.string().max(200) }))
     .mutation(async ({ ctx, input }) => {
-      throttle(ctx.req.headers, "login");
+      await throttle(ctx.req.headers, "login");
       const user = input.identifier.includes("@")
         ? await findUserByUnionId(`local:${input.identifier}`)
         : await findByUsername(input.identifier);
@@ -128,7 +128,7 @@ export const authRouter = createRouter({
   verifyTwoFactor: publicQuery
     .input(z.object({ code: twoFactorCode }))
     .mutation(async ({ ctx, input }) => {
-      throttle(ctx.req.headers, "two-factor");
+      await throttle(ctx.req.headers, "two-factor");
       const unionId = await readChallenge(challengeFromCookie(ctx.req.headers));
       const user = unionId ? await findUserByUnionId(unionId) : undefined;
       if (!user || !twoFactorOn(user)) {
@@ -161,7 +161,7 @@ export const authRouter = createRouter({
   twoFactorEnable: selfQuery
     .input(z.object({ code: twoFactorCode }))
     .mutation(async ({ ctx, input }) => {
-      throttle(ctx.req.headers, "two-factor");
+      await throttle(ctx.req.headers, "two-factor");
       if (twoFactorOn(ctx.user)) throw new TRPCError({ code: "CONFLICT", message: "Two-factor sign-in is already on." });
       const secret = ctx.user.totpSecret ? decryptSecret(ctx.user.totpSecret, env.appSecret) : null;
       if (!secret) throw new TRPCError({ code: "BAD_REQUEST", message: "Start setup again: no authenticator key is waiting to be confirmed." });
@@ -179,7 +179,7 @@ export const authRouter = createRouter({
   twoFactorDisable: selfQuery
     .input(z.object({ code: twoFactorCode, password: z.string().max(200).nullish() }))
     .mutation(async ({ ctx, input }) => {
-      throttle(ctx.req.headers, "two-factor");
+      await throttle(ctx.req.headers, "two-factor");
       if (!twoFactorOn(ctx.user)) throw new TRPCError({ code: "BAD_REQUEST", message: "Two-factor sign-in is already off." });
       if (ctx.user.unionId.startsWith("local:") && !(await verifyPassword(input.password ?? "", ctx.user.passwordHash))) {
         throw new TRPCError({ code: "UNAUTHORIZED", message: "Your password is incorrect." });
@@ -194,7 +194,7 @@ export const authRouter = createRouter({
   twoFactorNewRecoveryCodes: selfQuery
     .input(z.object({ code: twoFactorCode }))
     .mutation(async ({ ctx, input }) => {
-      throttle(ctx.req.headers, "two-factor");
+      await throttle(ctx.req.headers, "two-factor");
       if (!twoFactorOn(ctx.user)) throw new TRPCError({ code: "BAD_REQUEST", message: "Turn on two-factor sign-in first." });
       const check = await checkSecondFactor(ctx.user, input.code, ctx.req.headers);
       if (!check.ok) throw new TRPCError({ code: check.reason === "throttled" ? "TOO_MANY_REQUESTS" : "UNAUTHORIZED", message: codeError(check) });
@@ -269,7 +269,7 @@ export const authRouter = createRouter({
   deleteAccount: selfQuery
     .input(z.object({ password: z.string().max(200).nullish(), typed: z.string().max(20).nullish() }))
     .mutation(async ({ ctx, input }) => {
-      throttle(ctx.req.headers, "login");
+      await throttle(ctx.req.headers, "login");
       const result = await deleteOwnAccount(ctx.user, input);
       const opts = getSessionCookieOptions(ctx.req.headers);
       ctx.resHeaders.append("set-cookie", cookie.serialize(Session.cookieName, "", {
