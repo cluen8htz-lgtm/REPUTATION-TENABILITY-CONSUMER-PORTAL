@@ -8,6 +8,7 @@ import { useSelectClient } from "@/hooks/useSelectClient";
 import { AuthLayoutSkeleton } from "./AuthLayoutSkeleton";
 import { CommandPalette, type PaletteLink } from "./CommandPalette";
 import { EmptyState } from "./PortalComponents";
+import { CopyrightNotice } from "./SiteSections";
 
 type NavItem = PaletteLink & { end?: boolean };
 
@@ -138,7 +139,7 @@ function Shell({ label, nav, auth, picker, light = false, client = false, childr
       </div>
 
       <CommandPalette pages={nav} />
-      <main className="workspace-main" id="main">{children}</main>
+      <main className="workspace-main" id="main">{children}<footer className="workspace-footer"><p><CopyrightNotice /></p></footer></main>
     </div>
   );
 }
