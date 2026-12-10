@@ -26,7 +26,8 @@ export function SiteFooter() {
         </nav>)}
       </div>
       <div className="site-footer-bottom">
-        <p>© {new Date().getFullYear()} {BRAND.name} · <Link to="/login">Log in</Link> · <Link to="/signup">Sign up</Link> · <a href={`https://${BRAND.website}`}>{BRAND.website}</a></p>
+        <p>© 2026{new Date().getFullYear() > 2026 ? `–${new Date().getFullYear()}` : ""} {BRAND.name}. All rights reserved. Website, portal and app software are proprietary and protected by copyright.</p>
+        <p><Link to="/login">Log in</Link> · <Link to="/signup">Sign up</Link> · <a href={`https://${BRAND.website}`}>{BRAND.website}</a></p>
         <p className="legal-note">Reputation Tenability is a credit-repair and financial-consulting business, not a law firm. Information is general education, not legal advice. No credit-report deletion, score improvement, debt elimination, or lawsuit outcome is guaranteed.</p>
       </div>
     </footer>
