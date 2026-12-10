@@ -46,7 +46,7 @@ each month to update `manifest.csv`.
 | Restore test: restore the database and a sample of files to a scratch environment, record time taken and how it was checked | CC7.3 | `CC7.3/<date>_restore-test.md` |
 | Risk register review, with notes | CC3.2 | `CC3.2/<date>_risk-register-review.md` |
 | Gap tracker review: every open gap has a current status | CC4.3 | `CC4.3/<date>_gap-tracker-review.md` |
-| Vendor check for any new or changed provider | CC3.3 | `CC3.3/<date>_vendor-review.md` |
+| Vendor check for any new or changed provider | CC9.2 | `CC9.2/<date>_vendor-review.md` |
 
 ## Semi-annual (once in the period: by June 15, 2027)
 | Item | Control | Save as |
@@ -59,7 +59,7 @@ each month to update `manifest.csv`.
 |---|---|---|---|
 | Apr 30, 2027 | Security awareness training completed, incl. phishing | CC1.4 | `CC1.4/<date>_training-record.pdf` |
 | Apr 30, 2027 | Signed acceptable-use acknowledgment | CC1.1 | `CC1.1/<date>_aup-acknowledgment.pdf` |
-| May 31, 2027 | Vendor reviews: each provider's SOC 2 report or questionnaire (Railway, GitHub, Anthropic, Twilio, Google, USPS, storage) | CC3.3, CC9.1 | `CC3.3/<date>_vendor-reviews.pdf` |
+| May 31, 2027 | Vendor reviews: each provider's SOC 2 report or questionnaire (Railway, GitHub, Anthropic, Twilio, Google, USPS, storage) | CC9.1, CC9.2 | `CC9.2/<date>_vendor-reviews.pdf` |
 | Jun 30, 2027 | Incident response tabletop exercise, with notes and follow-ups | CC2.3, CC7.2 | `CC7.2/<date>_ir-tabletop.md` |
 | Jul 31, 2027 | Business continuity / disaster recovery exercise | BC policy, CC7.3 | `CC7.3/<date>_bcdr-exercise.md` |
 | Aug 31, 2027 | Secrets rotation (APP_SECRET, API keys, Twilio token) | CC6.1 | `CC6.1/<date>_secrets-rotation.md` |
@@ -73,6 +73,6 @@ The full risk assessment is due again by December 15, 2027 (after the period).
 | Security incident | Incident log entry; post-incident review for SEV1–SEV2 | CC7.2, CC7.4 | Review within 10 business days |
 | Someone loses access (staff, contractor, ex-client) | Access-removal ticket or note with time removed | CC6.2 | Within 24 hours |
 | New staff or contractor | Background check, training, signed acknowledgment | CC1.1, CC1.4 | Before access is granted |
-| New vendor | Vendor review before data is shared | CC3.3 | Before use |
+| New vendor | Vendor review before data is shared | CC9.2 | Before use |
 | Emergency change | Retrospective review | CC8.1 | Within 5 business days |
 | Policy change | New version, approval and notice to staff | CC2.1, CC5.3 | On change |

@@ -5,9 +5,10 @@
 
 ## Executive summary
 This is Reputation Tenability LLC's first formal risk assessment of the client portal.
-It identified **17 risks: 1 Critical, 13 High, 3 Medium and 0 Low**. Sixteen are being
-mitigated. The seventeenth (R-016) was first proposed for acceptance and was then fixed on
-December 10, 2026, before this review, so no risks are accepted.
+It identified **18 risks: 1 Critical, 13 High, 3 Medium and 1 Low**. Sixteen are being
+mitigated. R-016 was first proposed for acceptance and was then fixed on December 10, 2026,
+before this review, and is closed. One risk is accepted: R-018 (Low), dependency findings in
+development tooling, which the Owner accepted as an exception on December 10, 2026.
 
 Most of the risk comes from two facts: one person runs the whole system, and the portal
 holds sensitive client financial and legal records. The top five:
@@ -44,7 +45,7 @@ Sorted by rating, then score. Accepted risks are listed in the next section.
 | R-003 | Cross-client data exposure (broken access control) | 10 (2×5) | High | Keep per-request ownership checks on /api/files/*; add integration tests proving cross-account access is denied for every router; annual third-party penetration test | DeShawn Binah Reilly Jr. | 2027-03-15 |
 | R-004 | Leaked application secrets | 10 (2×5) | High | Turn on GitHub secret scanning and push protection; secrets only in Railway variables; rotate all secrets annually and immediately on suspected exposure | DeShawn Binah Reilly Jr. | 2027-03-15 |
 | R-013 | Security events not detected | 9 (3×3) | High | Retain production and sign-in logs for at least 1 year; alerts on repeated failed sign-ins and admin actions; weekly log review per evidence calendar | DeShawn Binah Reilly Jr. | 2027-03-15 |
-| R-014 | Data kept longer than needed | 9 (3×3) | High | Set retention schedule with legal counsel; implement scheduled deletion; document in the data classification policy | DeShawn Binah Reilly Jr. | 2027-03-15 |
+| R-014 | Data kept longer than needed | 9 (3×3) | High | Retention schedule set by the Owner in the data classification policy v1.1 (3 to 6 months after a file closes); have legal counsel review it; implement scheduled deletion | DeShawn Binah Reilly Jr. | 2027-03-15 |
 | R-009 | Hosting provider breach or outage | 8 (2×4) | High | Annual review of each provider's SOC 2 report; signed DPAs with breach-notification terms; vendor inventory kept current | DeShawn Binah Reilly Jr. | 2027-03-15 |
 | R-010 | Client documents sent to AI provider | 8 (2×4) | High | Review Anthropic's data retention and DPA terms; disclose AI processing to clients; keep the no-AI mode available; send only the documents needed | DeShawn Binah Reilly Jr. | 2027-03-15 |
 | R-011 | Call recording legal and privacy exposure | 8 (2×4) | High | Keep the consent announcement and registered-phone checks; legal review of consent practice for each state served; confirm Twilio copies of recordings and transcripts are deleted after transfer | DeShawn Binah Reilly Jr. | 2027-03-15 |
@@ -53,14 +54,25 @@ Sorted by rating, then score. Accepted risks are listed in the next section.
 | R-017 | Insider misuse of client data (fraud risk) | 5 (1×5) | Medium | Log staff access to client records; access limited to OWNER_EMAIL accounts; annual acceptable-use acknowledgment; background check for any new staff | DeShawn Binah Reilly Jr. | 2027-06-13 |
 
 ## Accepted risks (leadership sign-off)
-None. R-016 (Rate limiter resets on restart, Medium, 4) was drafted here as an accepted
+
+| ID | Risk | Score | Rating | Accepted by | Expires |
+|---|---|---|---|---|---|
+| R-018 | Dependency findings in development tooling | 3 (1×3) | Low | DeShawn Binah Reilly Jr., Owner, December 10, 2026 (exception under the Information Security Policy; gap G-024) | When a stable drizzle-kit drops @esbuild-kit, or at the annual review (Dec 2027), whichever is first |
+
+R-018: npm audit reports 4 moderate findings, all from drizzle-kit, the database migration
+tool, which bundles an old esbuild with advisories on its development web server. The tool is
+used only in development and deploy, is not served to clients and never starts that server.
+Compensating controls: Dependabot weekly updates and npm audit before each dependency change.
+
+R-016 (Rate limiter resets on restart, Medium, 4) was drafted here as an accepted
 risk while the portal runs as a single instance. On December 10, 2026 sign-in limits were
 moved into the database, so they survive restarts and are shared across instances. R-016
-is closed, and the acceptance is no longer needed.
+is closed, and its acceptance is no longer needed.
 
 ## Changes since last assessment
-This is the initial assessment, so all 17 risks are new. One is already closed: R-016,
-fixed on December 10, 2026 (see Accepted risks above). The
+This is the initial assessment, so all 18 risks are new. One is already closed: R-016,
+fixed on December 10, 2026 (see Accepted risks above). R-018 was added on December 10,
+2026 from the npm audit exception (gap G-024) so the register lists every accepted risk. The
 next full assessment is due by December 15, 2027, with quarterly register reviews in
 between (March, June and September 2027).
 

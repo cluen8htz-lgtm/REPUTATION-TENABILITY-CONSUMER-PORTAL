@@ -9,8 +9,8 @@ CC2.2,CC2.2,Security communication to external parties,"Security commitments com
 CC2.3,CC2.3,Incident communication procedures,Incident communication plan incl. regulator/customer notification analysis,Annual test,05-evidence/CC2.3/comms-test/,DeShawn Binah Reilly Jr.,planned
 CC3.1,CC3.1,Risk assessment performed,Formal risk assessment on the system at least annually,Annual,04-risk-assessment/risk_register.csv + report,DeShawn Binah Reilly Jr.,planned
 CC3.2,CC3.2,Risk treatment plans,Risk responses (mitigate/accept/transfer/avoid) documented with owners and dates,Quarterly review,03-controls/gap_tracker.csv,DeShawn Binah Reilly Jr.,planned
-CC3.3,CC3.3,Vendor risk assessed,Third parties handling data assessed before engagement and annually,Annual,05-evidence/CC3.3/vendor-reviews/,DeShawn Binah Reilly Jr.,planned
-CC3.4,CC3.4,Fraud and misconduct risk considered,Fraud risk factors considered in risk assessment,Annual,risk register fraud entries,DeShawn Binah Reilly Jr.,planned
+CC3.3,CC3.3,Fraud and misconduct risk considered,Fraud risk factors considered in risk assessment,Annual,risk register fraud entries (R-017),DeShawn Binah Reilly Jr.,planned
+CC3.4,CC3.4,Changes that affect controls assessed,"Significant changes (new services, vendors, staff or system changes) identified and assessed at each quarterly register review and the annual assessment",Quarterly review,risk report 'Changes since last assessment' + quarterly register review notes,DeShawn Binah Reilly Jr.,planned
 CC4.1,CC4.1,Quality assurance over control design,Controls reviewed for design suitability before reliance,Annual,05-evidence/CC4.1/design-review/,DeShawn Binah Reilly Jr.,planned
 CC4.2,CC4.2,Monitoring of control effectiveness,Ongoing monitoring + separate evaluation (internal audit) of controls,Semi-annual,05-evidence/CC4.2/monitoring-reports/,DeShawn Binah Reilly Jr.,planned
 CC4.3,CC4.3,Deficiency remediation,Identified control deficiencies remediated and tracked to closure,Quarterly,03-controls/gap_tracker.csv,DeShawn Binah Reilly Jr.,planned
@@ -30,3 +30,4 @@ CC7.3,CC7.3,Recovery from incidents,Restore/recovery capability tested; lessons 
 CC7.4,CC7.4,Incident root cause and corrective action,Post-incident reviews with corrective actions tracked to closure,Per event,PIR reports + 03-controls/gap_tracker.csv,DeShawn Binah Reilly Jr.,planned
 CC8.1,CC8.1,Change authorization & testing,"Changes authorized, tested, and logged via PR + CI with independent review",Per change,PR/deploy logs,DeShawn Binah Reilly Jr.,planned
 CC9.1,CC9.1,Risk mitigation through vendors/BA,Vendor contracts include security and breach notification obligations,Per engagement,contract clauses inventory,DeShawn Binah Reilly Jr.,planned
+CC9.2,CC9.2,Vendor risk assessed,Third parties handling data assessed before engagement and annually,Annual,05-evidence/CC9.2/vendor-reviews/,DeShawn Binah Reilly Jr.,planned
