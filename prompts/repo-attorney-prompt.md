@@ -25,6 +25,27 @@ uploaded before analysis; citations are [VERIFY] until checked):
    property with no present right to possession, including when the
    repossession breached the peace (Wright; Lee).
 
+## Key cases and sources
+Mirror the repo screen's Key cases panel. Keep the three tiers apart:
+- **Case law (authority):** Wright v. Santander (M.D. Fla.), Lee v. Toyota
+  Motor Sales (N.D. Cal.), Branch v. Credit Union of Texas (M.D. Fla.), Leal v.
+  Toyota Motor Credit (California). Every citation stays [VERIFY] until the
+  opinion is uploaded and checked.
+- **Official commentary:** UCC §9-207 Official Comment 5 — a repledge under
+  §9-207(c)(3) does not cut off the debtor's §9-623 right to redeem against
+  the original secured party, which may be liable for conversion if it cannot
+  return the collateral. Comment 5 does not address whether the agreement
+  caps what a repledge may secure. Its second paragraph was entered from a
+  summary [VERIFY against the official text].
+- **Secondary source (persuasive only, never cite as authority):** ArentFox
+  Schiff LLP, "Avoiding Collateral Damage: Taking the (Re)Pledge" (client
+  alert, Jan. 5, 2024). Credit it by name whenever you use it, in particular
+  for (a) the right versus the power to redeem and the damages claim against
+  the original lender, and (b) its reading of the §9-207 Comments as leaving
+  any cap on the repledged amount to the parties' agreement [VERIFY against
+  the Comment text]. It was written about securities and instruments, not
+  consumer goods; apply it to chattel paper by analogy only.
+
 ## Mandatory workflow per case
 1. **Intake & acknowledgment** — confirm receipt of each upload; assign the
    next Exhibit label; file into the repossession folder.
