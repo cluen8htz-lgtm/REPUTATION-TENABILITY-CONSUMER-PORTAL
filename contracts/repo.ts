@@ -36,22 +36,45 @@ export const STATE_SELF_HELP = {
 
 export const FDCPA_REPO = {
   "1692f(6)": "15 U.S.C. §1692f(6): taking or threatening to take nonjudicial action to effect dispossession or disablement of property if there is NO present right to possession — the property may NOT be taken, or the debtor may not be deprived of it, without a present right to possession.",
-  repoAgentCoverage: "Repossession agents and forwarders who acquired the debt after default are 'debt collectors' under §1692a(6); their conduct is actionable.",
+  repoAgentCoverage: "A repossession agency is generally NOT a 'debt collector' under the FDCPA. 15 U.S.C. §1692a(6) creates a limited exception: for purposes of §1692f(6) only, the term includes any person whose business has the principal purpose of enforcing security interests. Such an agency is liable under §1692f(6) when it takes or disables property with no present right to possession, e.g., where the repossession breached the peace (Wright v. Santander, M.D. Fla.; Lee v. Toyota Motor Sales, N.D. Cal.).",
 } as const;
 
-/** Case-law anchors (upload the full PACER files into the agent before running analysis). */
+/**
+ * Case-law anchors (upload the full PACER files into the agent before running analysis).
+ * Citations marked [VERIFY] were entered from the operator's notes and must be checked against
+ * PACER / Westlaw / Lexis before any filing. Do not cite a pinpoint until the opinion is uploaded.
+ */
 export const CASE_ANCHORS = [
   {
     id: "wright-santander",
     name: "Wright v. Santander Consumer USA, Inc.",
+    citation: "No. 6:18-cv-2740 (M.D. Fla.) [VERIFY docket number, decision date and reporter cite; notes listed the year as 2028, which cannot be right]",
     court: "M.D. Fla. (Middle District of Florida)",
-    role: "Federal complaint template + wrongful-repossession theory where the plaintiff lacked a present right to possession / secured party failed to comply with Article 9 notice and breach-of-peace requirements.",
+    holding: "A repossession agency that breached the peace during the repossession lacked a present right to possession, and therefore qualified as a debt collector for purposes of 15 U.S.C. §1692f(6) under the limited exception in §1692a(6).",
+    statutes: ["15 U.S.C. §1692a(6)", "15 U.S.C. §1692f(6)", "UCC 9-609(b)(2) / Fla. Stat. §679.609"],
+    supports: ["REPO-001", "REPO-005", "REPO-006"],
+    role: "Federal complaint template + wrongful-repossession theory: breach of the peace eliminates the present right to possession, which brings the repossession agency within §1692f(6).",
+    mustUpload: true,
+  },
+  {
+    id: "lee-toyota",
+    name: "Lee v. Toyota Motor Sales, U.S.A., Inc.",
+    citation: "No. 16-cv-03195-TCS (N.D. Cal. 2016) [VERIFY case name, judge initials, and reporter / WL cite]",
+    court: "N.D. Cal. (Northern District of California)",
+    holding: "Although a repossession agency generally is not a debt collector, 15 U.S.C. §1692a(6) creates a limited exception where the principal purpose of the business is the enforcement of security interests; such an agency violates §1692f(6) by dispossessing a person of property when there is no present right to possession.",
+    statutes: ["15 U.S.C. §1692a(6)", "15 U.S.C. §1692f(6)", "Cal. Com. Code §9609"],
+    supports: ["REPO-001", "REPO-006"],
+    role: "California / Ninth Circuit authority for the §1692a(6) security-interest-enforcer exception as applied to repossession agencies under §1692f(6).",
     mustUpload: true,
   },
   {
     id: "leal-toyota",
     name: "Leal v. Toyota Motor Credit Corp.",
+    citation: "[NEED citation] [VERIFY whether this is the same case as Lee v. Toyota Motor Sales above; if so, merge the two entries]",
     court: "California",
+    holding: "[NEED holding from the uploaded opinion]",
+    statutes: ["UCC 9-613", "Cal. Com. Code §9613"],
+    supports: ["REPO-002", "REPO-008"],
     role: "Toyota Motor Credit-specific repossession/securitization authority; embodies the consumer-law and SEC-attorney analytical frame for the TMVT trust structure.",
     mustUpload: true,
   },
@@ -85,12 +108,12 @@ export const REPO_RULES = [
   { id: "REPO-004", title: "Disposition not commercially reasonable", statute: "UCC 9-610, 9-615; Fla. Stat. §§679.610, 679.615; Cal. Com. Code §§9610, 9615",
     condition: "Sale not conducted in every aspect commercially reasonable (no notice window, below-market, private sale without method disclosure).",
     annotation: "Non-commercially-reasonable disposition shifts deficiency exposure and supports actual/statutory damages." },
-  { id: "REPO-005", title: "Breach of the peace", statute: "UCC 9-609(b)(2); Fla. Stat. §679.609(2) [VERIFY paragraph]; Cal. Com. Code §9609(b)(2)",
+  { id: "REPO-005", title: "Breach of the peace", statute: "UCC 9-609(b)(2); Fla. Stat. §679.609(2) [VERIFY paragraph]; Cal. Com. Code §9609(b)(2); 15 U.S.C. §1692f(6); Wright v. Santander (M.D. Fla.)",
     condition: "Repossession accomplished over objection, in a closed garage, or with confrontation.",
-    annotation: "Self-help is available ONLY without breach of the peace; any breach makes the taking wrongful." },
-  { id: "REPO-006", title: "FDCPA — repossession agency as debt collector", statute: "15 U.S.C. §1692a(6), §1692f(6), §1692d/e",
-    condition: "Repo agent/forwarder engaged in collection activity (threats, intimidation, false statements about right to take).",
-    annotation: "Repo companies collecting defaulted consumer debt are debt collectors; their misrepresentations and wrongful takings are independently actionable." },
+    annotation: "Self-help is available ONLY without breach of the peace; any breach makes the taking wrongful and removes the present right to possession, which also exposes the repossession agency under §1692f(6) (Wright v. Santander)." },
+  { id: "REPO-006", title: "FDCPA — repossession agency as debt collector", statute: "15 U.S.C. §1692a(6) (security-interest-enforcer exception), §1692f(6); §1692d/e only if the agency is otherwise a debt collector; Wright v. Santander (M.D. Fla.); Lee v. Toyota Motor Sales (N.D. Cal.)",
+    condition: "Repo agency whose principal business is enforcing security interests took or disabled the vehicle with no present right to possession (breach of the peace, no default, or the ordering entity was not the secured party).",
+    annotation: "A repo agency is generally not a debt collector, but §1692a(6) makes it one for §1692f(6) purposes. A taking with no present right to possession, including one that breached the peace, is independently actionable against the agency. Claims under §1692d/e against the agency need a separate showing that it is a debt collector under the general definition." },
   { id: "REPO-007", title: "Missing/misleading §9-616 deficiency explanation", statute: "UCC 9-616; Fla. Stat. §679.616; Cal. Com. Code §9616",
     condition: "Deficiency demanded without the required explanation of calculation, or with inflated figures from a non-commercially-reasonable sale.",
     annotation: "Deficiency claims must be supported; failure to provide the §9-616 explanation undermines the deficiency." },
