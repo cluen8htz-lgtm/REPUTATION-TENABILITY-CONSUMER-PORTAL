@@ -148,6 +148,13 @@
       "when": 1796871588480,
       "tag": "0020_file_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1796990868198,
+      "tag": "0021_label_photo",
+      "breakpoints": true
     }
   ]
 }

@@ -19,11 +19,13 @@ import { letterToPdf, lettersToPdf, textToPdf } from "./fcba/annotate";
 
 /** Short reference printed beside "Page i of n" on each page of an audit letter. */
 const letterRef = (title: string) => title.split(" — ")[0];
+/** The label photo for the certified number printed on a letter, if one was saved. */
+const labelFor = (labels: Map<string, { bytes: Uint8Array; contentType: string }>, certified: string | null) => (certified ? labels.get(certified.replace(/\D/g, "")) ?? null : null);
 import { deadlineStatus } from "@contracts/fcba-engine";
 import { log } from "./lib/logger";
 import { recordStaffAction } from "./lib/staff-audit";
 import { loadAudit } from "./audit-router";
-import { listServiceRegister } from "./fcba/service";
+import { labelPhoto, labelPhotosByNumber, listServiceRegister } from "./fcba/service";
 import { formatTracking } from "@contracts/service";
 
 type App = Hono<{ Bindings: HttpBindings }>;
@@ -146,6 +148,21 @@ export function registerFileRoutes(app: App) {
     return c.json({ error: "Not Found" }, 404);
   });
 
+  /** The photo of a certified letter's label (Proof of service), for the thumbnail beside the entry. */
+  app.get("/api/service/:id/label-photo", async (c) => {
+    const user = await currentUser(c);
+    if (!user) return c.json({ error: "Authentication required" }, 401);
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Not Found" }, 404);
+    try {
+      const photo = await labelPhoto(user.id, id);
+      if (!photo) return c.json({ error: "Not Found" }, 404);
+      return send(c, photo.bytes, photo.contentType, `label-${id}.${photo.contentType === "image/png" ? "png" : "jpg"}`, true);
+    } catch {
+      return c.json({ error: "Not Found" }, 404);
+    }
+  });
+
   /**
    * Credit report audit letters as PDF: /api/audit/letters.pdf (all, one letter per page set, print-ready) or
    * /api/audit/letters/<n>.pdf (letter n, 1-based, in the Letters tab's order). Opens in the browser; ?download=1 saves.
@@ -155,17 +172,17 @@ export function registerFileRoutes(app: App) {
     if (!user) return c.json({ error: "Authentication required" }, 401);
     const m = /^(\d{1,3})\.pdf$/.exec(c.req.param("file"));
     if (!m) return c.json({ error: "Not Found" }, 404);
-    const { letters } = await loadAudit(user.id);
+    const [{ letters }, labels] = await Promise.all([loadAudit(user.id), labelPhotosByNumber(user.id)]);
     const l = letters[Number(m[1]) - 1];
     if (!l) return c.json({ error: "Not Found" }, 404);
-    return send(c, await letterToPdf(l.title, l.text, letterRef(l.title)), "application/pdf", `${new Date().toISOString().slice(0, 10)} ${l.title}.pdf`, c.req.query("download") !== "1");
+    return send(c, await letterToPdf(l.title, l.text, letterRef(l.title), labelFor(labels, l.certified)), "application/pdf", `${new Date().toISOString().slice(0, 10)} ${l.title}.pdf`, c.req.query("download") !== "1");
   });
   app.get("/api/audit/letters.pdf", async (c) => {
     const user = await currentUser(c);
     if (!user) return c.json({ error: "Authentication required" }, 401);
-    const { letters, dofd, dofdText } = await loadAudit(user.id);
+    const [{ letters, dofd, dofdText }, labels] = await Promise.all([loadAudit(user.id), labelPhotosByNumber(user.id)]);
     if (!letters.length) return c.json({ error: "No letters yet" }, 404);
-    const packet = [...letters.map((l) => ({ title: l.title, text: l.text, ref: letterRef(l.title) })), ...(dofd.length ? [{ title: "Exhibit: DOFD schedule", text: dofdText, exhibit: true }] : [])];
+    const packet = [...letters.map((l) => ({ title: l.title, text: l.text, ref: letterRef(l.title), label: labelFor(labels, l.certified) })), ...(dofd.length ? [{ title: "Exhibit: DOFD schedule", text: dofdText, exhibit: true }] : [])];
     return send(c, await lettersToPdf("Credit report audit letters", packet), "application/pdf", `${new Date().toISOString().slice(0, 10)} Credit audit letters.pdf`, c.req.query("download") !== "1");
   });
 
@@ -200,9 +217,10 @@ export function registerFileRoutes(app: App) {
     }
     if (audit.letters.length) {
       manifest.push("", "DISPUTE LETTERS (Credit report audit; drafts for review before mailing)");
+      const labels = await labelPhotosByNumber(user.id);
       for (const [i, l] of audit.letters.entries()) {
         const name = `Letters/Credit audit/${String(i + 1).padStart(2, "0")} ${safeName(l.title).slice(0, 120)}.pdf`;
-        files[name] = await letterToPdf(l.title, l.text, letterRef(l.title));
+        files[name] = await letterToPdf(l.title, l.text, letterRef(l.title), labelFor(labels, l.certified));
         manifest.push(`- ${l.title} — to ${l.to}`);
       }
     }

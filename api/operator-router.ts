@@ -133,7 +133,7 @@ export async function exportBackup(userId: number) {
   ]);
   const now = new Date();
   await db.insert(operatorState).values({ userId, lastBackupAt: now }).onDuplicateKeyUpdate({ set: { lastBackupAt: now } });
-  const hidden = new Set(["userId", "fileKey", "annotatedFileKey"]);
+  const hidden = new Set(["userId", "fileKey", "annotatedFileKey", "labelPhotoKey"]);
   const strip = <T extends Record<string, unknown>>(rows: T[]) => rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !hidden.has(k))));
   const backup = {
     format: "reputation-tenability-backup", version: 1, exportedAt: now.toISOString(),

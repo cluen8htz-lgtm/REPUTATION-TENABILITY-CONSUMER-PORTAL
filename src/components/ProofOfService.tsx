@@ -4,11 +4,11 @@
  * file the delivery confirmation (addendum) and the signed return receipt (sub-exhibit), export the register.
  */
 import { useState } from "react";
-import { ClipboardCopy, Download, ExternalLink, FileCheck2, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { Camera, ClipboardCopy, Download, ExternalLink, FileCheck2, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { trpc, type RouterOutputs } from "@/providers/trpc";
 import { EmptyState } from "@/components/PortalComponents";
 import { DeadlineChip } from "@/components/ModuleKit";
-import { fileToBase64, todayIso } from "@/lib/files";
+import { fileToBase64, photoToJpegBase64, todayIso } from "@/lib/files";
 import {
   LETTER_TYPES, LETTER_TYPE_LABEL, SERVICE_ADDONS, SERVICE_ADDON_LABEL, SERVICE_STATUSES, SERVICE_STATUS_LABEL,
   formatTracking, isException, normalizeTracking, trackingCheckDigitOk, type LetterType, type ServiceAddon, type ServiceStatus,
@@ -120,6 +120,18 @@ export function ServiceEntryCard({ entry: e, exhibits, onNotice }: { entry: Entr
     onSuccess: async (r) => { onNotice({ tone: "success", text: r.message }); await refresh(); },
     onError: (err) => onNotice({ tone: "warn", text: err.message }),
   });
+  const [photoV, setPhotoV] = useState(0);
+  const attachPhoto = trpc.service.attachLabelPhoto.useMutation({
+    onSuccess: async (r) => { onNotice({ tone: r.verdict === "match" ? "success" : "warn", text: r.message }); setPhotoV(Date.now()); await refresh(); },
+    onError: (err) => onNotice({ tone: "warn", text: err.message }),
+  });
+  const removePhoto = trpc.service.removeLabelPhoto.useMutation({ onSuccess: refresh, onError: (err) => onNotice({ tone: "warn", text: err.message }) });
+  async function uploadPhoto(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return onNotice({ tone: "warn", text: "Choose a photo of the label." });
+    const { base64, contentType } = await photoToJpegBase64(file);
+    attachPhoto.mutate({ id: e.id, contentBase64: base64, contentType });
+  }
   const topLevel = exhibits.filter((x) => !x.parentId);
   async function upload(id: number, kind: "delivery" | "receipt", file: File | undefined) {
     if (!file) return;
@@ -136,6 +148,16 @@ export function ServiceEntryCard({ entry: e, exhibits, onNotice }: { entry: Entr
         </header>
         <p className="pos-number">Certified No. {formatTracking(e.trackingNumber)} · mailed {e.mailedDate ?? "[date]"}{e.checkDigitOk ? "" : " · check this number"}</p>
         <div className="pos-block"><code>{e.serviceBlock}</code><button type="button" className="outline-button" onClick={() => copy(e.serviceBlock, onNotice, "Service block")}><ClipboardCopy />Copy for the letter</button></div>
+        <div className="pos-label">
+          {e.hasLabelPhoto
+            ? <img src={`/api/service/${e.id}/label-photo?v=${photoV}`} alt={`Certified mail label ${formatTracking(e.trackingNumber)}`} />
+            : <p className="workspace-gap"><TriangleAlert />No label photo yet. Take a photo of the sticker that goes on this envelope: it is checked against No. {formatTracking(e.trackingNumber)} and printed on the letter.</p>}
+          {e.labelPhotoCheck && <p className={e.labelPhotoCheck.verdict === "match" ? "muted-copy" : "workspace-gap"}>{e.labelPhotoCheck.verdict !== "match" && <TriangleAlert />}{e.labelPhotoCheck.message}</p>}
+          <div className="form-actions">
+            <label className="outline-button pos-upload"><Camera />{attachPhoto.isPending ? "Checking the photo…" : e.hasLabelPhoto ? "Replace label photo" : "Add label photo"}<input type="file" accept="image/*" capture="environment" hidden disabled={attachPhoto.isPending} onChange={(ev) => { uploadPhoto(ev.target.files?.[0]); ev.target.value = ""; }} /></label>
+            {e.hasLabelPhoto && <button type="button" className="outline-button" disabled={removePhoto.isPending} onClick={() => { if (confirm("Remove the label photo? The letter will print without it.")) removePhoto.mutate({ id: e.id }); }}><Trash2 />Remove photo</button>}
+          </div>
+        </div>
         {e.exceptionFix && <p className="workspace-gap"><TriangleAlert />{e.exceptionFix}</p>}
         {e.clocks.map((c) => <p key={c.label} className="pos-clock">{c.deadline ? <DeadlineChip label={c.label} date={c.deadline} /> : <strong>{c.label}</strong>}<small className="evidence-statute">Clock triggered by delivery {e.deliveredDate}: {c.basis}</small></p>)}
         <div className="pos-actions">

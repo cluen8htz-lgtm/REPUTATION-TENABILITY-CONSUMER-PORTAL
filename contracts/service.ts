@@ -210,3 +210,23 @@ export function trackingRecordText(entry: { trackingNumber: string; letter: stri
     ...[...reading.events].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map((e) => `${e.at ?? "date not given"}  ${e.text}${e.place ? `, ${e.place}` : ""}`),
   ];
 }
+
+/**
+ * Label photo check: a photo of the certified-mail label goes with each letter, and its number must be the one typed
+ * for the letter. `read` is every number legible on the photo (a strip photo can show more than one label).
+ *   - match: the letter's number is on the photo.
+ *   - mismatch: the photo shows other numbers only (the wrong label, or a typo in the letter's number).
+ *   - unread: no number could be read (blurry photo, or no reader available): staff compare it themselves.
+ */
+export type LabelPhotoCheck = { verdict: "match" | "mismatch" | "unread"; read: string[]; message: string };
+export function checkLabelPhoto(letterNumber: string, read: readonly string[]): LabelPhotoCheck {
+  const want = normalizeTracking(letterNumber);
+  const seen = [...new Set(read.map(normalizeTracking).filter((d) => d.length >= 20 && d.length <= 22))];
+  if (!seen.length) return { verdict: "unread", read: [], message: `No number could be read on the photo. Check by eye that it shows No. ${formatTracking(want)}.` };
+  if (seen.includes(want)) return { verdict: "match", read: seen, message: `The photo shows No. ${formatTracking(want)}, the number on this letter.` };
+  return {
+    verdict: "mismatch",
+    read: seen,
+    message: `The photo shows No. ${seen.map(formatTracking).join(" / ")}, but this letter has No. ${formatTracking(want)}. Use the label that goes with this letter, or correct the letter's number.`,
+  };
+}

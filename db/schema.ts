@@ -226,6 +226,10 @@ export const serviceRegister = mysqlTable("serviceRegister", {
   deliveryExhibitId: bigint("deliveryExhibitId", { mode: "number", unsigned: true }),
   receiptExhibitId: bigint("receiptExhibitId", { mode: "number", unsigned: true }),
   notes: text("notes"),
+  /** Photo of the certified-mail label (private storage key); printed on the letter beside its number. */
+  labelPhotoKey: varchar("labelPhotoKey", { length: 500 }),
+  /** Numbers read on that photo, comma-separated (empty when none could be read). */
+  labelPhotoRead: varchar("labelPhotoRead", { length: 120 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull().$onUpdate(() => new Date()),
 });
