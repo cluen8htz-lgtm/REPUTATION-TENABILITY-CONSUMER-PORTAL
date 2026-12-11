@@ -22,6 +22,25 @@ describe("evaluateRepo", () => {
     expect(repoRiskScore(hits)).toBe(90);
   });
 
+  it("cites §9-614 for a personal-use vehicle and §9-613 otherwise", () => {
+    const base = { ...EMPTY_REPO_FACTS, noticeIdentifiesSecuredParty: "no" as const };
+    const consumer = evaluateRepo({ ...base, personalUse: "yes" }).find((h) => h.ruleId === "REPO-002")!;
+    expect(consumer.statute).toContain("UCC 9-614(1)(A)");
+    expect(consumer.statute).toContain("§679.614");
+    expect(consumer.statute).toContain("Branch v. Credit Union of Texas");
+    expect(consumer.excerpt).not.toContain("primary-use box");
+
+    const business = evaluateRepo({ ...base, personalUse: "no", state: "CA" }).find((h) => h.ruleId === "REPO-002")!;
+    expect(business.statute).toContain("UCC 9-613(1)(A)");
+    expect(business.statute).toContain("Cal. Com. Code §9613");
+    expect(business.statute).not.toContain("9-614");
+
+    const unknown = evaluateRepo(base).find((h) => h.ruleId === "REPO-002")!;
+    expect(unknown.statute).toContain("9-614");
+    expect(unknown.statute).toContain("9-613");
+    expect(unknown.excerpt).toContain("primary-use box");
+  });
+
   it("applies California's 15-day Notice of Intent rule", () => {
     const hits = evaluateRepo({ ...EMPTY_REPO_FACTS, state: "CA", noticeOfSaleReceived: "yes", noticeStatesTimePlaceOrMethod: "yes", noticeDate: "2026-03-01", saleDate: "2026-03-12" });
     expect(hits).toHaveLength(1);

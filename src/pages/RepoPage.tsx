@@ -118,6 +118,9 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
   return <div className="facts-body inline">
     <form onSubmit={(e) => { e.preventDefault(); save.mutate({ caseId, facts }); }}>
       {hasDocs && <div className="form-actions start"><button type="button" className="outline-button" onClick={() => suggest.mutate({ caseId })} disabled={suggest.isPending}><Sparkles />{suggest.isPending ? "Reading exhibits…" : "Pre-fill from my documents"}</button></div>}
+      <fieldset><legend>The contract</legend><div className="field-grid">
+        <TriSelect label="Was the vehicle bought mainly for personal, family or household use? (See the primary-use box on the contract.)" value={facts.personalUse} onChange={(v) => set("personalUse", v)} />
+      </div></fieldset>
       <fieldset><legend>Dates</legend><div className="field-grid">
         <label>State<select value={facts.state} onChange={(e) => set("state", e.target.value as "FL" | "CA")}><option value="FL">Florida</option><option value="CA">California</option></select></label>
         {date("repossessionDate", "Repossession date")}{date("saleDate", "Sale / disposition date")}{date("noticeDate", "Date on the sale notice")}

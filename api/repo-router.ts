@@ -236,7 +236,7 @@ export const repoRouter = createRouter({
       try {
         const suggested = await extractStructured({
           schema: RepoFactsSchema,
-          system: `You read repossession case documents (retail installment contracts, Article 9 notices, title/UCC records, SEC filings for auto-receivables trusts) and extract facts exactly as stated. Use "unknown" or null for anything not shown; never infer. Dates as YYYY-MM-DD. Breach-of-peace and misrepresentation flags are true only if a document describes that conduct.`,
+          system: `You read repossession case documents (retail installment contracts, Article 9 notices, title/UCC records, SEC filings for auto-receivables trusts) and extract facts exactly as stated. Use "unknown" or null for anything not shown; never infer. Dates as YYYY-MM-DD. Breach-of-peace and misrepresentation flags are true only if a document describes that conduct. personalUse is "yes" only if the contract's primary-use box is marked personal, family or household; "no" only if it is marked business, commercial or agricultural.`,
           prompt: `Case: ${caseHeader(kase)}. Extract the questionnaire facts from the attached exhibits.`,
           attachments,
         });

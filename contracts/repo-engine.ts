@@ -17,6 +17,8 @@ const tri = z.enum(["yes", "no", "unknown"]);
 
 export const RepoFactsSchema = z.object({
   state: z.enum(["FL", "CA"]),
+  /** Vehicle bought primarily for personal, family or household use (the contract's "primary use" box). Decides §9-614 vs §9-613. */
+  personalUse: tri.default("unknown"),
   repossessionDate: isoDate,
   saleDate: isoDate,
   noticeOfSaleReceived: tri,
@@ -45,6 +47,7 @@ export type RepoFacts = z.infer<typeof RepoFactsSchema>;
 
 export const EMPTY_REPO_FACTS: RepoFacts = {
   state: "FL",
+  personalUse: "unknown",
   repossessionDate: null,
   saleDate: null,
   noticeOfSaleReceived: "unknown",
@@ -74,6 +77,26 @@ export type RepoHit = {
   annotation: string;
 };
 
+/**
+ * Statute for REPO-002 (secured party not identified on the disposition notice). A consumer-goods transaction
+ * (personal, family or household use) is governed by §9-614, which incorporates the §9-613(1) contents; any other
+ * transaction by §9-613 alone. With the purpose unknown, both are cited.
+ */
+export function noticeContentStatute(facts: Pick<RepoFacts, "state" | "personalUse">): string {
+  const fl = facts.state === "FL";
+  if (facts.personalUse === "yes") {
+    return fl
+      ? "UCC 9-614(1)(A) (consumer goods; incorporates 9-613(1)(A)); Fla. Stat. §679.614 (incorporating §679.613); Branch v. Credit Union of Texas (M.D. Fla.)"
+      : "UCC 9-614(1)(A) (consumer goods; incorporates 9-613(1)(A)); Cal. Com. Code §9614 (incorporating §9613); Branch v. Credit Union of Texas (M.D. Fla.)";
+  }
+  if (facts.personalUse === "no") {
+    return fl
+      ? "UCC 9-613(1)(A) (non-consumer goods); Fla. Stat. §679.613; Branch v. Credit Union of Texas (M.D. Fla.)"
+      : "UCC 9-613(1)(A) (non-consumer goods); Cal. Com. Code §9613; Branch v. Credit Union of Texas (M.D. Fla.)";
+  }
+  return REPO_RULES.find((rule) => rule.id === "REPO-002")!.statute;
+}
+
 const norm = (value: string | null) => (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** California's Notice of Intent must precede disposition by at least 15 days (Cal. Civ. Code §2983.2). */
@@ -83,9 +106,10 @@ export const SAFE_HARBOR_DAYS = 10;
 
 export function evaluateRepo(facts: RepoFacts): RepoHit[] {
   const hits: RepoHit[] = [];
-  const fire = (id: RepoHit["ruleId"], severity: Severity, excerpt: string, statuteExtra?: string) => {
+  const fire = (id: RepoHit["ruleId"], severity: Severity, excerpt: string, statuteExtra?: string, statuteBase?: string) => {
     const rule = REPO_RULES.find((item) => item.id === id)!;
-    hits.push({ ruleId: id, title: rule.title, statute: statuteExtra ? `${rule.statute}; ${statuteExtra}` : rule.statute, severity, excerpt, annotation: rule.annotation });
+    const base = statuteBase ?? rule.statute;
+    hits.push({ ruleId: id, title: rule.title, statute: statuteExtra ? `${base}; ${statuteExtra}` : base, severity, excerpt, annotation: rule.annotation });
   };
   const sold = facts.receivableSoldToTrustDate;
   const sender = norm(facts.noticeSenderName);
@@ -95,9 +119,12 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
     fire("REPO-001", "major", `Receivable appears to have been sold${facts.trustName ? ` to ${facts.trustName}` : " to a trust"} on ${sold}, before the ${facts.repossessionDate} repossession. Verify in the Sale & Servicing Agreement whether the repossessing entity held authority (servicers often act for the trust).`);
   }
   if (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record)) {
-    fire("REPO-002", "major", sender && record && sender !== record
+    const purposeNote = facts.personalUse === "unknown"
+      ? " Confirm the contract's primary-use box: personal, family or household use means §9-614 governs the notice; otherwise §9-613."
+      : "";
+    fire("REPO-002", "major", (sender && record && sender !== record
       ? `Notice sent by "${facts.noticeSenderName}" but the secured party of record is "${facts.securedPartyOfRecord}".`
-      : "The disposition notice does not identify the secured party.");
+      : "The disposition notice does not identify the secured party.") + purposeNote, undefined, noticeContentStatute(facts));
   }
   const noticeGap = facts.noticeDate && facts.saleDate ? daysBetween(facts.noticeDate, facts.saleDate) : null;
   if (facts.noticeOfSaleReceived === "no") {
