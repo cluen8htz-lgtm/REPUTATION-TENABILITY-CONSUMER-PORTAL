@@ -29,8 +29,8 @@ present right to possession — 15 U.S.C. §1692f(6); UCC 9-609.
 6. Repo agency FDCPA liability (§1692a(6), 1692d/e/f).
 7. Deficiency without §9-616 explanation / inflated from bad sale.
 8. Securitization concealment — misrepresentation of character & capacity.
-9. Repledge money not applied — pool pledged to an indenture trustee for
-   notes, note money back to the creditor with §9-105 control, never applied
+9. Repledge money not applied — pool pledged to back notes paid for by
+   outside investment banks (424(b)(5) underwriters), note money back to the creditor with §9-105 control, never applied
    to the account (§9-207(c)(2)–(3)); supports no default under REPO-001.
 
 ## SEC evidence chain (agent reconstructs this)

@@ -52,6 +52,7 @@ describe("evaluateRepo", () => {
     expect(evaluateRepo({ ...pledged, repledgeProceedsCredited: "yes" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
     expect(evaluateRepo({ ...EMPTY_REPO_FACTS, repledgeProceedsCredited: "no" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
     expect(missingEvidence(pledged, [])).toContain("Complete payment ledger showing every credit posted to the account (REPO-009)");
+    expect(hit.excerpt).toContain("outside investment banks");
   });
 
   it("applies California's 15-day Notice of Intent rule", () => {

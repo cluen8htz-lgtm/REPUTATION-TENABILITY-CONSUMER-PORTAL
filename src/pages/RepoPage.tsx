@@ -151,8 +151,8 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
       <fieldset><legend>Ownership & securitization</legend><div className="field-grid">
         {text("securedPartyOfRecord", "Secured party of record (title / UCC-1)")}{text("dmvLienholder", "Lienholder on DMV title")}
         {text("trustName", "Securitization trust (from SEC filings)")}{date("receivableSoldToTrustDate", "Date receivable sold to trust")}
-        <TriSelect label="Was the trust's pool pledged to an indenture trustee to back notes sold to investors? (8-K Ex. 4.2 / 424(b)(5))" value={facts.poolPledgedForNotes} onChange={(v) => set("poolPledgedForNotes", v)} />
-        <TriSelect label="Does the payment ledger show any credit to your account from that offering money?" value={facts.repledgeProceedsCredited} onChange={(v) => set("repledgeProceedsCredited", v)} />
+        <TriSelect label="Was the trust's pool pledged to back notes that outside investment banks (the underwriters in the 424(b)(5)) paid for? (424(b)(5) Underwriting section / 8-K Ex. 4.2)" value={facts.poolPledgedForNotes} onChange={(v) => set("poolPledgedForNotes", v)} />
+        <TriSelect label="Does the payment ledger show any credit to your account from the money the investment banks paid?" value={facts.repledgeProceedsCredited} onChange={(v) => set("repledgeProceedsCredited", v)} />
       </div></fieldset>
       <fieldset><legend>The repossession</legend><div className="check-grid">
         {([["objectedAtScene", "I objected at the scene"], ["enteredClosedGarageOrGate", "They entered a closed garage or gate"], ["threatsOrConfrontation", "There were threats or a confrontation"], ["policeAssistedWithoutCourtOrder", "Police helped without a court order"]] as const).map(([key, label]) =>

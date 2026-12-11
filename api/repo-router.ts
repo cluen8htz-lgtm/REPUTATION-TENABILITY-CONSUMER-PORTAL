@@ -42,7 +42,7 @@ Operating constraints for this portal:
 - Output is attorney-review work product for a licensed attorney, never advice to the consumer.
 - Use only the facts, findings, and exhibits supplied in the request. Where a fact is missing, write [DEMAND ITEM: …] or [TO CONFIRM: …] rather than assuming it.
 - Securitization does not by itself defeat a servicer's authority to repossess on the trust's behalf; present REPO-001/REPO-008 as issues to prove with the Sale & Servicing Agreement, not as conclusions.
-- Present REPO-009 (repledge money not applied, §9-207(c)(2)) as a theory for attorney review, tied to the 424(b)(5) Use of Proceeds section, the Receivables Purchase Agreement and the payment ledger.
+- Present REPO-009 (repledge money not applied, §9-207(c)(2)) as a theory for attorney review, tied to the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the Receivables Purchase Agreement and the payment ledger.
 - Never invent docket numbers, quotations, or case holdings. Cite cases only by the names provided.
 - Plain text only, no markdown tables.`;
 
@@ -237,7 +237,7 @@ export const repoRouter = createRouter({
       try {
         const suggested = await extractStructured({
           schema: RepoFactsSchema,
-          system: `You read repossession case documents (retail installment contracts, Article 9 notices, title/UCC records, SEC filings for auto-receivables trusts) and extract facts exactly as stated. Use "unknown" or null for anything not shown; never infer. Dates as YYYY-MM-DD. Breach-of-peace and misrepresentation flags are true only if a document describes that conduct. personalUse is "yes" only if the contract's primary-use box is marked personal, family or household; "no" only if it is marked business, commercial or agricultural. poolPledgedForNotes is "yes" only if an indenture, 8-K or 424(b)(5) shows the trust's receivables pledged to an indenture trustee to secure notes. repledgeProceedsCredited is "no" only if a complete payment ledger is attached and shows no such credit; otherwise "unknown".`,
+          system: `You read repossession case documents (retail installment contracts, Article 9 notices, title/UCC records, SEC filings for auto-receivables trusts) and extract facts exactly as stated. Use "unknown" or null for anything not shown; never infer. Dates as YYYY-MM-DD. Breach-of-peace and misrepresentation flags are true only if a document describes that conduct. personalUse is "yes" only if the contract's primary-use box is marked personal, family or household; "no" only if it is marked business, commercial or agricultural. poolPledgedForNotes is "yes" only if an indenture, 8-K or 424(b)(5) shows the trust's receivables pledged to secure notes bought by underwriters (investment banks). repledgeProceedsCredited is "no" only if a complete payment ledger is attached and shows no such credit; otherwise "unknown".`,
           prompt: `Case: ${caseHeader(kase)}. Extract the questionnaire facts from the attached exhibits.`,
           attachments,
         });
