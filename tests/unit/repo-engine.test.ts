@@ -85,6 +85,9 @@ describe("evaluateRepo", () => {
     expect(hit.excerpt).toContain("Check your contract's assignment clause");
     expect(evaluateRepo({ ...pledged, assignmentClauseLimitsRepledge: "yes" }).find((h) => h.ruleId === "REPO-009")!.excerpt).toContain("compare the clause with the indenture's Granting Clause");
     expect(evaluateRepo({ ...pledged, assignmentClauseLimitsRepledge: "no" }).find((h) => h.ruleId === "REPO-009")!.excerpt).toContain("sets no limit on pledging it");
+    expect(evaluateRepo({ ...pledged, assignmentClauseLimitsRepledge: "no" }).find((h) => h.ruleId === "REPO-009")!.excerpt).toContain("A secondary source (ArentFox Schiff");
+    expect(hit.excerpt).toContain("a secondary source (ArentFox Schiff");
+    expect(hit.excerpt).not.toContain("the Comments leave");
     expect(evaluateRepo({ ...EMPTY_REPO_FACTS, assignmentClauseLimitsRepledge: "yes" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
   });
 
