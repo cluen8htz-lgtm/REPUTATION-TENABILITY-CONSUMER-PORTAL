@@ -4,6 +4,7 @@
  * Case list → case workspace: exhibits, screening questionnaire with live
  * REPO-001…008 preview (optionally pre-filled by AI from the notices),
  * redemption window, missing-evidence checklist, drafts, ZIP bundle.
+ * Both views show the key cases (CASE_ANCHORS) with their [VERIFY] flags.
  */
 import { useMemo, useState } from "react";
 import { ArrowLeft, Car, Download, FileText, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
@@ -12,6 +13,7 @@ import { EmptyState, LoadingPanel, PageTitle, StatusBadge } from "@/components/P
 import { FileDrop, Notice, ScoreGauge, SeverityBadge, Steps, Tabs } from "@/components/ModuleKit";
 import { fileToBase64, todayIso } from "@/lib/files";
 import { EMPTY_REPO_FACTS, evaluateRepo, repoRiskScore, type RepoFacts } from "@contracts/repo-engine";
+import { CASE_ANCHORS } from "@contracts/repo";
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   contract: "Retail installment contract", notice_611: "Notice of intent / §9-611", notice_613: "Disposition notice / §9-613 or §9-614", notice_616: "Deficiency explanation / §9-616",
@@ -44,7 +46,21 @@ export default function RepoPage() {
         <h2><Car />{k.vehicle}</h2><p className="case-caption">{k.creditorName}{k.repoAgencyName ? ` · ${k.repoAgencyName}` : ""} · {k.state}</p>
         <dl><div><dt>Repossessed</dt><dd>{k.repossessionDate ?? "—"}</dd></div><div><dt>Sale</dt><dd>{k.saleDate ?? "—"}</dd></div></dl>
       </button>)}</div>}
+    <KeyCases />
   </div>;
+}
+
+/** The case-law anchors the screening, drafts and AI rely on. Citations stay flagged until checked. */
+function KeyCases() {
+  return <section className="work-section timeline-section key-cases"><div className="work-section-heading"><h2>Key cases</h2></div>
+    <p className="muted-copy">Upload each full opinion to the case before relying on it. Text in [brackets] still needs checking against PACER, Westlaw or Lexis.</p>
+    <ul>{CASE_ANCHORS.map((c) => <li key={c.id}>
+      <strong><em>{c.name}</em></strong>
+      <small className="statute">{c.citation}</small>
+      <p>{c.holding}</p>
+      <small>Supports {c.supports.join(", ")} · {c.statutes.join("; ")}</small>
+    </li>)}</ul>
+  </section>;
 }
 
 function NewCaseForm({ onCreated }: { onCreated: (id: number) => void }) {
@@ -95,6 +111,7 @@ function CaseWorkspace({ id, onBack }: { id: number; onBack: () => void }) {
     {tab === "screen" && <Screening caseId={id} initial={d.facts} hasDocs={d.documents.length > 0} saved={d.violations} onNotice={setNotice} onSaved={refresh} />}
     {tab === "exhibits" && <Exhibits caseId={id} docs={d.documents} missing={d.missing} onNotice={setNotice} onChanged={refresh} />}
     {tab === "drafts" && <Drafts caseId={id} drafts={d.drafts} onNotice={setNotice} onChanged={refresh} />}
+    <KeyCases />
     <section className="work-section timeline-section"><div className="work-section-heading"><h2>Activity</h2></div>
       <ol className="timeline">{d.events.map((e) => <li key={e.id}><time>{new Date(e.createdAt).toLocaleString()}</time><p>{e.message}</p></li>)}</ol></section>
   </div>;

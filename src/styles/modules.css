@@ -458,3 +458,9 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 .lawsuit-cta-done { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 14px; background: #eef6ef; color: #23593a; font-weight: 600; }
 .lawsuit-cta-done svg, .lawsuit-lead svg { flex: none; width: 18px; height: 18px; }
 .lawsuit-lead { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; padding: 10px 12px; background: #fff4e0; color: #7a4f12; font-weight: 600; }
+
+/* Repossession: key cases panel */
+.key-cases ul { display: grid; gap: 16px; margin: 14px 0 0; padding: 0; list-style: none; }
+.key-cases li { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.key-cases li p { margin: 2px 0; }
+.key-cases .statute { color: #8d6a35; font-weight: 600; }
