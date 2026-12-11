@@ -238,6 +238,8 @@
 .workspace-account button svg { width: 15px; }
 .workspace-main { min-height: 100vh; margin-left: 248px; padding: 58px clamp(28px, 4.4vw, 72px) 80px; }
 .workspace-main > * { max-width: 1320px; margin-left: auto; margin-right: auto; }
+.workspace-footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid #e6dfd2; }
+.workspace-footer p { margin: 0; color: #8d8375; font-size: 12px; line-height: 1.6; }
 .workspace-mobile-header, .mobile-menu, .menu-backdrop { display: none; }
 .page-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-bottom: 44px; padding-bottom: 35px; border-bottom: 1px solid var(--line); }
 .page-title > div { max-width: 790px; }
