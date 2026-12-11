@@ -151,6 +151,7 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
       <fieldset><legend>Ownership & securitization</legend><div className="field-grid">
         {text("securedPartyOfRecord", "Secured party of record (title / UCC-1)")}{text("dmvLienholder", "Lienholder on DMV title")}
         {text("trustName", "Securitization trust (from SEC filings)")}{date("receivableSoldToTrustDate", "Date receivable sold to trust")}
+        <TriSelect label="Does the Sale & Servicing Agreement say the servicer is listed on the title only as agent of the trust? (e.g., SSA §4.06, 8-K Ex. 4.3)" value={facts.servicerTitledAsTrustAgent} onChange={(v) => set("servicerTitledAsTrustAgent", v)} />
         <TriSelect label="Was the trust's pool pledged to back notes that outside investment banks (the underwriters in the 424(b)(5)) paid for? (424(b)(5) Underwriting section / 8-K Ex. 4.2)" value={facts.poolPledgedForNotes} onChange={(v) => set("poolPledgedForNotes", v)} />
         <TriSelect label="Does the payment ledger show any credit to your account from the money the investment banks paid?" value={facts.repledgeProceedsCredited} onChange={(v) => set("repledgeProceedsCredited", v)} />
       </div></fieldset>

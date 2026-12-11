@@ -49,6 +49,23 @@ describe("evaluateRepo", () => {
     expect(consumer.statute).not.toContain("SSA §4.06");
   });
 
+  it("uses the title-agent answer for REPO-002", () => {
+    const sentByTitled = { ...EMPTY_REPO_FACTS, personalUse: "yes" as const, trustName: "Auto Receivables 2022-D Owner Trust", noticeSenderName: "Servicer Corp", securedPartyOfRecord: "Servicer Corp" };
+    expect(evaluateRepo(sentByTitled).some((h) => h.ruleId === "REPO-002")).toBe(false);
+
+    const agent = evaluateRepo({ ...sentByTitled, servicerTitledAsTrustAgent: "yes" }).find((h) => h.ruleId === "REPO-002")!;
+    expect(agent.excerpt).toContain('Notice sent by "Servicer Corp", which is on the title only as the trust\'s agent.');
+    expect(agent.excerpt).toContain("the trust (Auto Receivables 2022-D Owner Trust) is the secured party the notice had to name");
+    expect(agent.excerpt).not.toContain("Check the Sale & Servicing Agreement");
+    expect(agent.statute).toContain("SSA §4.06");
+
+    expect(evaluateRepo({ ...sentByTitled, servicerTitledAsTrustAgent: "yes", noticeIdentifiesSecuredParty: "yes" }).some((h) => h.ruleId === "REPO-002")).toBe(false);
+
+    const notAgent = evaluateRepo({ ...sentByTitled, servicerTitledAsTrustAgent: "no", noticeIdentifiesSecuredParty: "no" }).find((h) => h.ruleId === "REPO-002")!;
+    expect(notAgent.excerpt).not.toContain("title-agent");
+    expect(notAgent.excerpt).not.toContain("as agent of the Issuer");
+  });
+
   it("flags repledge money not applied (REPO-009) only when the pool was pledged and no credit is confirmed", () => {
     const pledged = { ...EMPTY_REPO_FACTS, poolPledgedForNotes: "yes" as const, trustName: "Auto Receivables 2022-D Owner Trust" };
     const hit = evaluateRepo(pledged).find((h) => h.ruleId === "REPO-009")!;

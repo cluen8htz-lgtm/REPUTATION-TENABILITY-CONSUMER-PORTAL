@@ -29,6 +29,8 @@ export const RepoFactsSchema = z.object({
   securedPartyOfRecord: z.string().max(255).nullable(),
   receivableSoldToTrustDate: isoDate,
   trustName: z.string().max(255).nullable(),
+  /** The Sale & Servicing Agreement says the servicer is listed as secured party on the title only as agent of the trust (e.g., Toyota 2022-D SSA §4.06). */
+  servicerTitledAsTrustAgent: tri.default("unknown"),
   /** The trust's pool was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for (8-K Ex. 4.2; 424(b)(5)). */
   poolPledgedForNotes: tri.default("unknown"),
   /** The payment ledger shows a credit or remittance to this account of the money the investment banks paid. */
@@ -62,6 +64,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
   securedPartyOfRecord: null,
   receivableSoldToTrustDate: null,
   trustName: null,
+  servicerTitledAsTrustAgent: "unknown",
   poolPledgedForNotes: "unknown",
   repledgeProceedsCredited: "unknown",
   dmvLienholder: null,
@@ -124,15 +127,21 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
   if (sold && facts.repossessionDate && daysBetween(sold, facts.repossessionDate) > 0) {
     fire("REPO-001", "major", `Receivable appears to have been sold${facts.trustName ? ` to ${facts.trustName}` : " to a trust"} on ${sold}, before the ${facts.repossessionDate} repossession. Verify in the Sale & Servicing Agreement whether the repossessing entity held authority (servicers often act for the trust).`);
   }
-  if (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record)) {
+  const titledAgentSentNotice = facts.servicerTitledAsTrustAgent === "yes" && facts.noticeIdentifiesSecuredParty !== "yes" && !!sender && !!record && sender === record;
+  if (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record) || titledAgentSentNotice) {
     const purposeNote = facts.personalUse === "unknown"
       ? " Confirm the contract's primary-use box: personal, family or household use means §9-614 governs the notice; otherwise §9-613."
       : "";
-    const titleAgentNote = facts.receivableSoldToTrustDate || facts.trustName
-      ? ` Check the Sale & Servicing Agreement's title-agent clause (e.g., Toyota 2022-D SSA §4.06): if the servicer is listed on the title only "as agent of the Issuer," the trust${facts.trustName ? ` (${facts.trustName})` : ""} is the secured party the notice had to name.`
+    const trustLabel = facts.trustName ? ` (${facts.trustName})` : "";
+    const titleAgentNote = facts.servicerTitledAsTrustAgent === "yes"
+      ? ` The Sale & Servicing Agreement lists the servicer as secured party on the title only "as agent of the Issuer" (e.g., Toyota 2022-D SSA §4.06), so the trust${trustLabel} is the secured party the notice had to name.`
+      : facts.servicerTitledAsTrustAgent === "unknown" && (facts.receivableSoldToTrustDate || facts.trustName)
+      ? ` Check the Sale & Servicing Agreement's title-agent clause (e.g., Toyota 2022-D SSA §4.06): if the servicer is listed on the title only "as agent of the Issuer," the trust${trustLabel} is the secured party the notice had to name.`
       : "";
     fire("REPO-002", "major", (sender && record && sender !== record
       ? `Notice sent by "${facts.noticeSenderName}" but the secured party of record is "${facts.securedPartyOfRecord}".`
+      : titledAgentSentNotice
+      ? `Notice sent by "${facts.noticeSenderName}", which is on the title only as the trust's agent.`
       : "The disposition notice does not identify the secured party.") + titleAgentNote + purposeNote,
       titleAgentNote && facts.personalUse !== "unknown" ? "Sale & Servicing Agreement title-agent clause (e.g., Toyota 2022-D SSA §4.06)" : undefined,
       noticeContentStatute(facts));
