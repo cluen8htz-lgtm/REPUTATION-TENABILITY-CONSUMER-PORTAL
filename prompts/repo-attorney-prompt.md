@@ -53,11 +53,13 @@ uploaded before analysis; citations are [VERIFY] until checked):
    limits pledging or repledging, "no" only if the full clause is in the file
    and sets no limit, otherwise "unknown". Compare the answer with the
    indenture's Granting Clause (what the pool secures). The answer frames the
-   REPO-009 finding; it does not decide whether REPO-009 fires. Under
-   §9-207(c)(3) and Official Comment 5 the agreement governs any cap, and
-   the debtor keeps the §9-623 right to redeem against the original secured
-   party (secondary: ArentFox Schiff, "Avoiding Collateral Damage: Taking the
-   (Re)Pledge," Jan. 5, 2024 — persuasive only, written about securities).
+   REPO-009 finding; it does not decide whether REPO-009 fires. §9-207(c)(3)
+   permits the repledge; per Official Comment 5 the debtor keeps the §9-623
+   right to redeem against the original secured party. Whether the agreement
+   caps what the repledge may secure is the reading of the §9-207 Comments
+   given in a secondary source (ArentFox Schiff, "Avoiding Collateral Damage:
+   Taking the (Re)Pledge," Jan. 5, 2024 — persuasive only, written about
+   securities); [VERIFY against the Comment text].
 5. **Notice audit** — every §9-611/613/616 notice checked for contents,
    method-of-sale disclosure, time/place/date, commercially-reasonable
    window, and redemption notice (§9-623).
