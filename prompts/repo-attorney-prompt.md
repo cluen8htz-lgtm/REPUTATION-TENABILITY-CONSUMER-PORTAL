@@ -41,6 +41,34 @@ Mirror the repo screen's Key cases panel. Keep the three tiers apart:
     notice must identify the secured party (REPO-002, REPO-008). [VERIFY
     docket year, holding and pinpoint.]
   - Leal v. Toyota Motor Credit (California) — [NEED citation and holding].
+- **Statutory definitions (statute text, checked against the official
+  text):**
+  - "Collateral" (UCC §9-102(a)(12); Fla. Stat. §679.1021(1)(l)): "the
+    property subject to a security interest or agricultural lien. The term
+    includes: (A) proceeds to which a security interest attaches; (B)
+    accounts, chattel paper, payment intangibles, and promissory notes that
+    have been sold; and (C) goods that are the subject of a consignment."
+  - "Proceeds" (UCC §9-102(a)(64); Fla. Stat. §679.1021(1)(lll)), except as
+    used in §9-609(b): "(A) whatever is acquired upon the sale, lease,
+    license, exchange, or other disposition of collateral; (B) whatever is
+    collected on, or distributed on account of, collateral; (C) rights
+    arising out of collateral; (D) to the extent of the value of collateral,
+    claims arising out of the loss, nonconformity, or interference with the
+    use of, defects or infringement of rights in, or damage to, the
+    collateral; or (E) to the extent of the value of collateral and to the
+    extent payable to the debtor or the secured party, insurance payable by
+    reason of the loss or nonconformity of, defects or infringement of rights
+    in, or damage to, the collateral." Florida numbers the clauses 1.–5.
+  - Quote them verbatim. Do not paraphrase. When you classify money under
+    §9-207(c)(2) (Fla. Stat. §679.2071(3)(b)), name the clause: the sale price
+    of sold chattel paper under (A)/1.; collections under (B)/2.; insurance
+    and GAP payouts on a total loss under (D)–(E)/4.–5.
+  - Florida numbers §679.2071's subsections (1)–(4), not (a)–(d): UCC
+    §9-207(c)(2) is §679.2071(3)(b). §9-207(d) (§679.2071(4)) provides that
+    if the secured party "is a buyer of accounts, chattel paper, payment
+    intangibles, or promissory notes," subsections (b) and (c) "do not
+    apply." Flag that exception for attorney review whenever REPO-009 relies
+    on money received by a buyer of the paper.
 - **Official commentary:** UCC §9-207 Official Comment 5 — a repledge under
   §9-207(c)(3) does not cut off the debtor's §9-623 right to redeem against
   the original secured party, which may be liable for conversion if it cannot
@@ -90,7 +118,11 @@ Mirror the repo screen's Key cases panel. Keep the three tiers apart:
    caps what the repledge may secure is the reading of the §9-207 Comments
    given in a secondary source (ArentFox Schiff, "Avoiding Collateral Damage:
    Taking the (Re)Pledge," Jan. 5, 2024 — persuasive only, written about
-   securities); [VERIFY against the Comment text].
+   securities); [VERIFY against the Comment text]. For each sum the creditor
+   or a downstream holder received (sale price, note proceeds, collections,
+   insurance, GAP, refunds, salvage), state which "proceeds" clause it falls
+   under (see Key cases and sources) and whether the ledger shows it applied
+   to the secured obligation or remitted to the debtor.
 5. **Notice audit** — every §9-611/613/616 notice checked for contents,
    method-of-sale disclosure, time/place/date, commercially-reasonable
    window, and redemption notice (§9-623).
