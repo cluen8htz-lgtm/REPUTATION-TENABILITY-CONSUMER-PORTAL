@@ -186,7 +186,7 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
     const ledger = facts.repledgeProceedsCredited === "no"
       ? "the payment ledger shows no credit or remittance of that money"
       : "no credit or remittance of that money has been confirmed on the payment ledger";
-    fire("REPO-009", "major", `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for, and ${ledger}. If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). Prove it with the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff, and the full ledger.`);
+    fire("REPO-009", "major", `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for, and ${ledger}. If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). The repledge also did not cut off the right to redeem: under §9-623 and Official Comment 5 to §9-207 you keep that right against the original creditor on payment of all obligations secured, even though the indenture trustee holds the pool, and if the original creditor cannot get the vehicle back from the trustee and return it, it may be liable to you for conversion or damages. Prove it with the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff, the contract's assignment clause, and the full ledger.`);
   }
   return hits;
 }
@@ -207,7 +207,7 @@ export function missingEvidence(facts: RepoFacts, uploadedDocTypes: string[]): s
   if (!has("sales_servicing_agreement")) out.push("Sale & Servicing Agreement (424B5 exhibit or 8-K), including the title-agent clause on whose behalf the servicer is listed on the title (REPO-002)");
   if (!has("repo_work_order")) out.push("Repossession agency work order and assignment");
   if (facts.poolPledgedForNotes === "yes") {
-    out.push("424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement (8-K exhibit), and the Receivables Purchase Agreement purchase-price clause (REPO-009)");
+    out.push("424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement (8-K exhibit), the Receivables Purchase Agreement purchase-price clause, and the contract's assignment / repledge clause (REPO-009)");
     if (facts.repledgeProceedsCredited !== "yes") out.push("Complete payment ledger showing every credit posted to the account (REPO-009)");
   }
   if (!facts.repossessionDate) out.push("Exact date and time of the repossession");

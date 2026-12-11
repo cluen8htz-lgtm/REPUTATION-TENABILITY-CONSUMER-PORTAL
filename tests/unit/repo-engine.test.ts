@@ -78,6 +78,10 @@ describe("evaluateRepo", () => {
     expect(evaluateRepo({ ...EMPTY_REPO_FACTS, repledgeProceedsCredited: "no" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
     expect(missingEvidence(pledged, [])).toContain("Complete payment ledger showing every credit posted to the account (REPO-009)");
     expect(hit.excerpt).toContain("outside investment banks");
+    expect(hit.excerpt).toContain("did not cut off the right to redeem");
+    expect(hit.excerpt).toContain("Official Comment 5 to §9-207");
+    expect(hit.annotation).toContain("Step 7 (redemption survives the repledge)");
+    expect(hit.statute).toContain("UCC 9-623");
   });
 
   it("applies California's 15-day Notice of Intent rule", () => {
