@@ -39,6 +39,14 @@ describe("evaluateRepo", () => {
     expect(unknown.statute).toContain("9-614");
     expect(unknown.statute).toContain("9-613");
     expect(unknown.excerpt).toContain("primary-use box");
+    expect(unknown.excerpt).not.toContain("title-agent");
+
+    const sold = evaluateRepo({ ...base, personalUse: "yes", trustName: "Auto Receivables 2022-D Owner Trust" }).find((h) => h.ruleId === "REPO-002")!;
+    expect(sold.excerpt).toContain("title-agent clause");
+    expect(sold.excerpt).toContain("(Auto Receivables 2022-D Owner Trust)");
+    expect(sold.statute).toContain("Branch v. Credit Union of Texas");
+    expect(sold.statute).toContain("SSA §4.06");
+    expect(consumer.statute).not.toContain("SSA §4.06");
   });
 
   it("flags repledge money not applied (REPO-009) only when the pool was pledged and no credit is confirmed", () => {

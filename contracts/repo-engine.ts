@@ -128,9 +128,14 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
     const purposeNote = facts.personalUse === "unknown"
       ? " Confirm the contract's primary-use box: personal, family or household use means §9-614 governs the notice; otherwise §9-613."
       : "";
+    const titleAgentNote = facts.receivableSoldToTrustDate || facts.trustName
+      ? ` Check the Sale & Servicing Agreement's title-agent clause (e.g., Toyota 2022-D SSA §4.06): if the servicer is listed on the title only "as agent of the Issuer," the trust${facts.trustName ? ` (${facts.trustName})` : ""} is the secured party the notice had to name.`
+      : "";
     fire("REPO-002", "major", (sender && record && sender !== record
       ? `Notice sent by "${facts.noticeSenderName}" but the secured party of record is "${facts.securedPartyOfRecord}".`
-      : "The disposition notice does not identify the secured party.") + purposeNote, undefined, noticeContentStatute(facts));
+      : "The disposition notice does not identify the secured party.") + titleAgentNote + purposeNote,
+      titleAgentNote && facts.personalUse !== "unknown" ? "Sale & Servicing Agreement title-agent clause (e.g., Toyota 2022-D SSA §4.06)" : undefined,
+      noticeContentStatute(facts));
   }
   const noticeGap = facts.noticeDate && facts.saleDate ? daysBetween(facts.noticeDate, facts.saleDate) : null;
   if (facts.noticeOfSaleReceived === "no") {
@@ -190,7 +195,7 @@ export function missingEvidence(facts: RepoFacts, uploadedDocTypes: string[]): s
   if (facts.deficiencyDemanded === "yes" && !has("notice_616")) out.push("Deficiency explanation (§9-616) — request it in writing");
   if (!has("ucc1") && !has("dmv_title")) out.push("Title / UCC-1 showing the lienholder of record");
   if (!has("prospectus_424b5")) out.push("424B5 prospectus for the auto-receivables trust (SEC EDGAR)");
-  if (!has("sales_servicing_agreement")) out.push("Sale & Servicing Agreement (424B5 exhibit or 8-K)");
+  if (!has("sales_servicing_agreement")) out.push("Sale & Servicing Agreement (424B5 exhibit or 8-K), including the title-agent clause on whose behalf the servicer is listed on the title (REPO-002)");
   if (!has("repo_work_order")) out.push("Repossession agency work order and assignment");
   if (facts.poolPledgedForNotes === "yes") {
     out.push("424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement (8-K exhibit), and the Receivables Purchase Agreement purchase-price clause (REPO-009)");

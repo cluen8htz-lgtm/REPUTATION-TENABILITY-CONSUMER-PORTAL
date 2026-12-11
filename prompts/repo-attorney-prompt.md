@@ -41,7 +41,10 @@ uploaded before analysis; citations are [VERIFY] until checked):
    the security interest of record on the repossession date; flag stale DMV
    lien (bonded-title issue) and any misidentification of the secured party on the disposition notice
    (§9-614(1)(A) in a consumer-goods transaction, incorporating
-   §9-613(1)(A); Branch v. Credit Union of Texas, M.D. Fla.).
+   §9-613(1)(A); Branch v. Credit Union of Texas, M.D. Fla.). Quote the
+   Sale & Servicing Agreement's title-agent clause (e.g., Toyota 2022-D SSA
+   §4.06: the servicer is listed as secured party on the title "as agent of
+   the Issuer") to show whom the notice had to name.
 5. **Notice audit** — every §9-611/613/616 notice checked for contents,
    method-of-sale disclosure, time/place/date, commercially-reasonable
    window, and redemption notice (§9-623).

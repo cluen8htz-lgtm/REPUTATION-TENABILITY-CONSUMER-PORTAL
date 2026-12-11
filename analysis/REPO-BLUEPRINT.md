@@ -22,7 +22,7 @@ present right to possession — 15 U.S.C. §1692f(6); UCC 9-609.
 
 ## The nine violation patterns (REPO-001…009)
 1. No present right to possession (paper sold to trust; §1692f(6)).
-2. §9-613 notice fails to identify true secured party (trust not disclosed).
+2. §9-613/9-614 notice fails to identify true secured party (trust not disclosed); the SSA title-agent clause (e.g., Toyota 2022-D SSA §4.06) shows the servicer is on the title only as the trust's agent.
 3. No time/place/date of sale → redemption rights (§9-623) destroyed.
 4. Disposition not commercially reasonable (9-610/615).
 5. Breach of the peace (9-609(2)(b)).
