@@ -45,6 +45,19 @@ uploaded before analysis; citations are [VERIFY] until checked):
    Sale & Servicing Agreement's title-agent clause (e.g., Toyota 2022-D SSA
    §4.06: the servicer is listed as secured party on the title "as agent of
    the Issuer") to show whom the notice had to name.
+   **Repledge audit (REPO-009)** — answer the questionnaire question "Does
+   the contract's assignment clause limit how the creditor may pledge or
+   repledge your contract (for example, only to secure no more than you
+   owe)?" Quote the retail installment contract's assignment clause and the
+   "Creditor" definition verbatim. Answer "yes" only if the clause expressly
+   limits pledging or repledging, "no" only if the full clause is in the file
+   and sets no limit, otherwise "unknown". Compare the answer with the
+   indenture's Granting Clause (what the pool secures). The answer frames the
+   REPO-009 finding; it does not decide whether REPO-009 fires. Under
+   §9-207(c)(3) and Official Comment 5 the agreement governs any cap, and
+   the debtor keeps the §9-623 right to redeem against the original secured
+   party (secondary: ArentFox Schiff, "Avoiding Collateral Damage: Taking the
+   (Re)Pledge," Jan. 5, 2024 — persuasive only, written about securities).
 5. **Notice audit** — every §9-611/613/616 notice checked for contents,
    method-of-sale disclosure, time/place/date, commercially-reasonable
    window, and redemption notice (§9-623).
