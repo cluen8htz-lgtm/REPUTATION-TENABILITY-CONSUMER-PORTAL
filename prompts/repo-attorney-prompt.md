@@ -75,6 +75,30 @@ Mirror the repo screen's Key cases panel. Keep the three tiers apart:
   return the collateral. Comment 5 does not address whether the agreement
   caps what a repledge may secure. Its second paragraph was entered from a
   summary [VERIFY against the official text].
+  - Sequence it describes: (1) SP-1 repledges the debtor's collateral to
+    SP-2; (2) the debtor pays SP-1 "all obligations secured" (redemption,
+    §9-623); (3) SP-1 uses that payment to discharge its obligation to SP-2,
+    and SP-2 releases the collateral; (4) SP-1 returns the collateral, or is
+    liable to the debtor for conversion.
+  - What it supports: the repledge does not cut off the right to redeem
+    against the original secured party; that party is liable for conversion
+    if it cannot produce the collateral on redemption; the repledge does not
+    change what the debtor must pay to redeem.
+  - What it does not say: that money SP-1 received from SP-2 or from
+    investors must come back and reduce the debtor's balance; nor how an
+    intervening sale of the paper (originator to depositor to trust) before
+    the repledge affects who is SP-1. Under Comment 5 what comes back is the
+    collateral, and the trigger is the debtor's payment.
+  - Keep the two sources apart: cite §9-207(c)(2) (Fla. Stat.
+    §679.2071(3)(b)) with the collateral and proceeds definitions for the
+    money duty (apply or remit); cite Comment 5 only for redemption and
+    conversion. Quote the paraphrased second paragraph as the Comment's
+    words only once it is checked against the official text.
+  - In a §9-210 request, turn Comment 5 into questions: whether the contract
+    or security interest is now pledged and to whom; the amount the pledge
+    secures; whether the original secured party can obtain release and
+    return the collateral and title on redemption, with steps and timing;
+    and who delivers the released title.
 - **Secondary source (persuasive only, never cite as authority):** ArentFox
   Schiff LLP, "Avoiding Collateral Damage: Taking the (Re)Pledge" (client
   alert, Jan. 5, 2024). Credit it by name whenever you use it, in particular
