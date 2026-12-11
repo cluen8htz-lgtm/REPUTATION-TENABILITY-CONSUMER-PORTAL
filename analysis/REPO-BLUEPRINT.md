@@ -32,6 +32,13 @@ present right to possession — 15 U.S.C. §1692f(6); UCC 9-609.
 9. Repledge money not applied — pool pledged to back notes paid for by
    outside investment banks (424(b)(5) underwriters), note money back to the creditor with §9-105 control, never applied
    to the account (§9-207(c)(2)–(3)); supports no default under REPO-001.
+   Step 7: the repledge does not cut off the §9-623 right to redeem against
+   the original creditor (Official Comment 5 to §9-207), which may be liable
+   for conversion or damages if it cannot return the vehicle. Whether the
+   contract caps what the repledge may secure is the reading of the §9-207
+   Comments given by ArentFox Schiff, "Avoiding Collateral Damage: Taking
+   the (Re)Pledge" (Jan. 5, 2024) — a secondary source, credited by name,
+   not the Comment text [VERIFY].
 
 ## SEC evidence chain (agent reconstructs this)
 424B5 prospectus → 10-K (contract year) → 8-K (closing around RC date) →
@@ -44,6 +51,15 @@ cutoff.
   structure, wrongful repossession theory.
 - Leal v. Toyota Motor Credit Corp. — California — Toyota/trust authority,
   embodies the SEC-attorney + consumer-attorney frame.
+
+## Commentary and secondary sources
+- UCC §9-207 Official Comment 5 — official commentary: a repledge does not
+  cut off the debtor's right to redeem against the original secured party.
+- ArentFox Schiff LLP, "Avoiding Collateral Damage: Taking the (Re)Pledge"
+  (client alert, Jan. 5, 2024) — secondary source, persuasive only: right
+  versus power to redeem; damages claim against the original lender; its
+  reading of the Comments on a repledge cap. Written about securities and
+  instruments, not consumer goods. Never cite it as authority.
 
 ## Deliverables per case
 1. Document demand (certified mail, 30 days) — full §9-611/613/616 set,
