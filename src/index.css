@@ -694,6 +694,8 @@ select { appearance: auto; }
 .pos-card.exception .pos-status { background: #f3e1d9; color: #7a3f2b; }
 .pos-number { margin: 8px 0; font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
 .pos-block { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
+.pos-label { margin: 8px 0; }
+.pos-label img { display: block; max-width: min(100%, 320px); max-height: 160px; border: 1px solid var(--line); background: #fff; }
 .pos-block code { flex: 1 1 280px; padding: 8px 10px; background: #ece5d9; font-size: 11px; overflow-wrap: anywhere; }
 .pos-clock { margin: 6px 0; }
 .pos-clock small { display: block; }

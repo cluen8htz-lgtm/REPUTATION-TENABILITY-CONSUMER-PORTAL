@@ -15,7 +15,7 @@ import { blob } from "./lib/blob";
 import { log } from "./lib/logger";
 
 /** Columns that hold a key in private file storage. */
-const FILE_COLUMNS = ["fileKey", "annotatedFileKey"];
+const FILE_COLUMNS = ["fileKey", "annotatedFileKey", "labelPhotoKey"];
 
 export function userTables() {
   return (Object.values(schema) as unknown[]).filter((t): t is MySqlTable => is(t, MySqlTable) && getTableName(t) !== "users" && "userId" in getTableColumns(t));

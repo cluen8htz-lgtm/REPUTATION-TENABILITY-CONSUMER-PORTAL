@@ -85,6 +85,35 @@ describe.skipIf(!run)("metro 2 audit (integration)", () => {
     await expect(api.audit.logCertified({ mailLabel: before.mailLabel, trackingNumber: "123" })).rejects.toThrow(/20 to 22 digits/);
   });
 
+  it("refuses a number already on another letter, and checks the label photo against the letter's number", async () => {
+    const [first, second] = (await api.audit.load()).letters;
+    const taken = first.certified!;
+    await expect(api.audit.logCertified({ mailLabel: second.mailLabel, trackingNumber: taken })).rejects.toThrow(/already used on the letter/);
+    expect((await api.audit.load()).letters.find((x) => x.mailLabel === second.mailLabel)!.certified).not.toBe(taken);
+    // The same letter can keep (re-save) its own number.
+    await expect(api.audit.logCertified({ mailLabel: first.mailLabel, trackingNumber: taken })).resolves.toMatchObject({ ok: true });
+
+    const entry = (await api.service.register()).entries.find((e) => e.letter === first.mailLabel)!;
+    expect(entry.hasLabelPhoto).toBe(false);
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAEElEQVR4nGP4//8/AwMDAwAm/AT8xlfm8AAAAABJRU5ErkJggg==";
+    await expect(api.service.attachLabelPhoto({ id: entry.id, contentBase64: Buffer.from("not a photo").toString("base64") })).rejects.toThrow(/JPG or PNG/);
+    const r = await api.service.attachLabelPhoto({ id: entry.id, contentBase64: png, contentType: "image/png" });
+    expect(r.ok).toBe(true);
+    let e = (await api.service.register()).entries.find((x) => x.id === entry.id)!;
+    expect(e.hasLabelPhoto).toBe(true);
+    const { labelPhotosByNumber, labelPhoto } = await import("../../api/fcba/service");
+    expect((await labelPhotosByNumber(USER)).has(taken)).toBe(true);
+    expect((await labelPhoto(USER, entry.id))!.contentType).toBe("image/png");
+    // A new number means a different label: the old photo is dropped.
+    await api.audit.logCertified({ mailLabel: first.mailLabel, trackingNumber: "9589071052700000000097" });
+    e = (await api.service.register()).entries.find((x) => x.id === entry.id)!;
+    expect(e.hasLabelPhoto).toBe(false);
+    await api.service.attachLabelPhoto({ id: entry.id, contentBase64: png, contentType: "image/png" });
+    await api.service.removeLabelPhoto({ id: entry.id });
+    expect((await api.service.register()).entries.find((x) => x.id === entry.id)!.hasLabelPhoto).toBe(false);
+    await api.audit.logCertified({ mailLabel: first.mailLabel, trackingNumber: taken });
+  });
+
   it("prints a number recorded in Proof of service another way (e.g. read from a receipt) when exactly one entry fits the recipient", async () => {
     const { getDb } = await import("../../api/queries/connection");
     const { serviceRegister } = await import("../../db/schema");

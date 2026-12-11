@@ -156,6 +156,7 @@ export async function logCertified(userId: number, input: { mailLabel: string; t
   if (!letter) throw new TRPCError({ code: "NOT_FOUND", message: "That letter is no longer in the audit. Refresh the page." });
   const [existing] = (await certifiedRows(userId)).filter((m) => m.letter === input.mailLabel);
   const digits = input.trackingNumber.replace(/\D/g, "");
+  await assertNumberFree(userId, digits, input.mailLabel);
   const receipt = (await openReceipts(userId)).find((m) => m.trackingNumber === digits);
   if (existing && receipt) {
     // The new number is already in Proof of service (e.g. from a receipt): use that entry, and put the old one back in the list.
@@ -165,6 +166,24 @@ export async function logCertified(userId: number, input: { mailLabel: string; t
   else if (receipt) await claimReceipt(userId, receipt.id, input.mailLabel, letter.kind); // already logged (e.g. from a receipt): keep its tracking and evidence
   else await addServiceEntry(userId, ServiceInputSchema.parse({ letter: input.mailLabel, letterType: letter.kind === "bureau_dispute" ? "fcra_bureau" : "furnisher_direct", addressee: letter.to, trackingNumber: input.trackingNumber, mailedDate: input.mailedDate }));
   return { ok: true, warning: trackingCheckDigitOk(input.trackingNumber) ? null : "The last digit of this number doesn't match the USPS check digit. Compare it with your receipt (PS Form 3800)." };
+}
+
+/**
+ * One label, one letter: a certified number already printed on another audit letter, or used by a dispute round,
+ * can't be put on this one (the envelope can carry only one sticker with that number).
+ */
+export async function assertNumberFree(userId: number, digits: string, mailLabel: string) {
+  const db = getDb();
+  const [rows, links] = await Promise.all([
+    db.select({ id: serviceRegister.id, letter: serviceRegister.letter }).from(serviceRegister)
+      .where(and(eq(serviceRegister.userId, userId), eq(serviceRegister.trackingNumber, digits))),
+    db.select({ id: disputeRounds.serviceEntryId }).from(disputeRounds).where(and(eq(disputeRounds.userId, userId), isNotNull(disputeRounds.serviceEntryId))),
+  ]);
+  const rounds = new Set(links.map((x) => x.id));
+  const other = rows.find((m) => (m.letter.startsWith(MAIL_PREFIX) && m.letter !== mailLabel) || rounds.has(m.id));
+  if (!other) return;
+  const where = other.letter.startsWith(MAIL_PREFIX) ? `the letter "${other.letter.slice(MAIL_PREFIX.length)}"` : `"${other.letter}"`;
+  throw new TRPCError({ code: "CONFLICT", message: `No. ${digits.replace(/(\d{4})(?=\d)/g, "$1 ")} is already used on ${where}. Each label goes on one letter: use another label for this one.` });
 }
 
 /** Proof of service entries no audit letter or dispute round has claimed. */

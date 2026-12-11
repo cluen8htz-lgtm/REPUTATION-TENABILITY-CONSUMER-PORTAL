@@ -8,7 +8,7 @@ import { authedQuery, createRouter } from "./middleware";
 import { decodeUpload } from "./lib/blob";
 import { uspsConfigured } from "./lib/usps";
 import { checkTracking } from "./fcba/tracking";
-import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachServiceProof, listServiceRegister, removeServiceEntry, updateServiceEntry } from "./fcba/service";
+import { ServiceInputSchema, ServiceUpdateSchema, addServiceEntry, attachLabelPhoto, attachServiceProof, listServiceRegister, removeLabelPhoto, removeServiceEntry, updateServiceEntry } from "./fcba/service";
 
 const id = z.number().int().positive();
 
@@ -29,6 +29,19 @@ export const serviceRouter = createRouter({
       throw new TRPCError({ code: "BAD_GATEWAY", message: error instanceof Error ? error.message : "USPS did not answer. Try again later." });
     }
   }),
+  /** Photo of the certified-mail label: checked against the letter's number, then printed on the letter. */
+  attachLabelPhoto: authedQuery
+    .input(z.object({ id, contentBase64: z.string().min(1).max(21_000_000), contentType: z.string().max(180).optional() }))
+    .mutation(({ ctx, input }) => {
+      let bytes: Uint8Array;
+      try {
+        bytes = decodeUpload(input.contentBase64);
+      } catch (error) {
+        throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: (error as Error).message });
+      }
+      return attachLabelPhoto(ctx.user.id, input.id, { bytes, contentType: input.contentType });
+    }),
+  removeLabelPhoto: authedQuery.input(z.object({ id })).mutation(({ ctx, input }) => removeLabelPhoto(ctx.user.id, input.id)),
   attachProof: authedQuery
     .input(z.object({
       id,
