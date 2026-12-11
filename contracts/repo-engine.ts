@@ -29,6 +29,8 @@ export const RepoFactsSchema = z.object({
   securedPartyOfRecord: z.string().max(255).nullable(),
   receivableSoldToTrustDate: isoDate,
   trustName: z.string().max(255).nullable(),
+  /** The contract's assignment clause limits how the creditor may pledge or repledge the contract (e.g., only to secure no more than the buyer owes). */
+  assignmentClauseLimitsRepledge: tri.default("unknown"),
   /** The Sale & Servicing Agreement says the servicer is listed as secured party on the title only as agent of the trust (e.g., Toyota 2022-D SSA §4.06). */
   servicerTitledAsTrustAgent: tri.default("unknown"),
   /** The trust's pool was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for (8-K Ex. 4.2; 424(b)(5)). */
@@ -64,6 +66,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
   securedPartyOfRecord: null,
   receivableSoldToTrustDate: null,
   trustName: null,
+  assignmentClauseLimitsRepledge: "unknown",
   servicerTitledAsTrustAgent: "unknown",
   poolPledgedForNotes: "unknown",
   repledgeProceedsCredited: "unknown",
@@ -186,7 +189,12 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
     const ledger = facts.repledgeProceedsCredited === "no"
       ? "the payment ledger shows no credit or remittance of that money"
       : "no credit or remittance of that money has been confirmed on the payment ledger";
-    fire("REPO-009", "major", `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for, and ${ledger}. If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). The repledge also did not cut off the right to redeem: under §9-623 and Official Comment 5 to §9-207 you keep that right against the original creditor on payment of all obligations secured, even though the indenture trustee holds the pool, and if the original creditor cannot get the vehicle back from the trustee and return it, it may be liable to you for conversion or damages. Prove it with the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff, the contract's assignment clause, and the full ledger.`);
+    const clause = facts.assignmentClauseLimitsRepledge === "yes"
+      ? " Your contract's assignment clause limits how the creditor may pledge it, yet the pool was pledged to secure all of the trust's notes: compare the clause with the indenture's Granting Clause."
+      : facts.assignmentClauseLimitsRepledge === "no"
+      ? " Your contract's assignment clause sets no limit on pledging it; the Comments leave that to the agreement, so the pledge may secure more than you owe, which is why the right to redeem and the damages claim below matter."
+      : " Check your contract's assignment clause: whether the creditor may pledge it to secure more than you owe is left to the agreement.";
+    fire("REPO-009", "major", `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for, and ${ledger}.${clause} If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). The repledge also did not cut off the right to redeem: under §9-623 and Official Comment 5 to §9-207 you keep that right against the original creditor on payment of all obligations secured, even though the indenture trustee holds the pool, and if the original creditor cannot get the vehicle back from the trustee and return it, it may be liable to you for conversion or damages. Prove it with the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff, the contract's assignment clause, and the full ledger.`);
   }
   return hits;
 }

@@ -82,6 +82,10 @@ describe("evaluateRepo", () => {
     expect(hit.excerpt).toContain("Official Comment 5 to §9-207");
     expect(hit.annotation).toContain("Step 7 (redemption survives the repledge)");
     expect(hit.statute).toContain("UCC 9-623");
+    expect(hit.excerpt).toContain("Check your contract's assignment clause");
+    expect(evaluateRepo({ ...pledged, assignmentClauseLimitsRepledge: "yes" }).find((h) => h.ruleId === "REPO-009")!.excerpt).toContain("compare the clause with the indenture's Granting Clause");
+    expect(evaluateRepo({ ...pledged, assignmentClauseLimitsRepledge: "no" }).find((h) => h.ruleId === "REPO-009")!.excerpt).toContain("sets no limit on pledging it");
+    expect(evaluateRepo({ ...EMPTY_REPO_FACTS, assignmentClauseLimitsRepledge: "yes" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
   });
 
   it("applies California's 15-day Notice of Intent rule", () => {

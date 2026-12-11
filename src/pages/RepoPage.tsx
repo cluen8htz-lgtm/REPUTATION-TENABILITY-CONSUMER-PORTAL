@@ -155,6 +155,7 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
       {hasDocs && <div className="form-actions start"><button type="button" className="outline-button" onClick={() => suggest.mutate({ caseId })} disabled={suggest.isPending}><Sparkles />{suggest.isPending ? "Reading exhibits…" : "Pre-fill from my documents"}</button></div>}
       <fieldset><legend>The contract</legend><div className="field-grid">
         <TriSelect label="Was the vehicle bought mainly for personal, family or household use? (See the primary-use box on the contract.)" value={facts.personalUse} onChange={(v) => set("personalUse", v)} />
+        <TriSelect label="Does the contract's assignment clause limit how the creditor may pledge or repledge your contract (for example, only to secure no more than you owe)?" value={facts.assignmentClauseLimitsRepledge} onChange={(v) => set("assignmentClauseLimitsRepledge", v)} />
       </div></fieldset>
       <fieldset><legend>Dates</legend><div className="field-grid">
         <label>State<select value={facts.state} onChange={(e) => set("state", e.target.value as "FL" | "CA")}><option value="FL">Florida</option><option value="CA">California</option></select></label>
