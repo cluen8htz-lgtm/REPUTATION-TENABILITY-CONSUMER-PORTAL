@@ -92,6 +92,19 @@ export const CASE_ANCHORS = [
   },
 ] as const;
 
+/** Official UCC commentary the screening relies on. Shown beside the key cases; not case law. */
+export const OFFICIAL_COMMENTARY = [
+  {
+    id: "ucc-9-207-cmt-5",
+    name: "UCC §9-207, Official Comment 5",
+    citation: "U.C.C. §9-207 cmt. 5 (Fla. Stat. §679.2071) [VERIFY: quote the second paragraph of the Comment verbatim from the official text; it was entered from a summary]",
+    text: "\"Subsection (c)(3) eliminates the qualification in former Section 9-207 to the effect that the terms of a 'repledge' may not 'impair' a debtor's 'right to redeem' collateral. … There is no basis on which to draw from subsection (c)(3) any inference concerning the debtor's right to redeem the collateral. The debtor enjoys that right under Section 9-623 … [T]he debtor's unimpaired right to redeem as against the debtor's original secured party nevertheless may not be enforceable against the new secured party.\"",
+    summary: "A repledge (SP-1 to SP-2) does not cut off the debtor's §9-623 right to redeem against SP-1 on payment of all obligations secured. If SP-1 cannot recover the collateral from SP-2 and return it when the debtor redeems, SP-1 may be liable to the debtor for conversion. Whether the debtor has rights against SP-2 turns on priority; outside Article 9, SP-2's interest typically would be prior.",
+    statutes: ["UCC 9-207(c)(3)", "UCC 9-623", "Fla. Stat. §§679.2071, 679.623"],
+    supports: ["REPO-009"],
+  },
+] as const;
+
 /**
  * SEC evidence chain the agent must reconstruct (the securitization blueprint):
  * 424B5 prospectus → 10-K → 8-K (contract year) → UCC-1 → Sales & Servicing

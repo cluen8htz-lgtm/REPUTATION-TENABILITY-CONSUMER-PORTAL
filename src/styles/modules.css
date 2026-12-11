@@ -464,3 +464,5 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 .key-cases li { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .key-cases li p { margin: 2px 0; }
 .key-cases .statute { color: #8d6a35; font-weight: 600; }
+.key-cases h3 { margin: 22px 0 0; font-size: 1rem; }
+.key-cases blockquote { margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--line); font-style: italic; }
