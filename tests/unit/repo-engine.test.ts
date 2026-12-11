@@ -58,12 +58,15 @@ describe("evaluateRepo", () => {
     expect(agent.excerpt).toContain("the trust (Auto Receivables 2022-D Owner Trust) is the secured party the notice had to name");
     expect(agent.excerpt).not.toContain("Check the Sale & Servicing Agreement");
     expect(agent.statute).toContain("SSA §4.06");
+    expect(agent.statute).toContain("UCC 9-318(a)");
+    expect(agent.excerpt).toContain("the seller kept no legal or equitable interest in it (§9-318(a))");
 
     expect(evaluateRepo({ ...sentByTitled, servicerTitledAsTrustAgent: "yes", noticeIdentifiesSecuredParty: "yes" }).some((h) => h.ruleId === "REPO-002")).toBe(false);
 
     const notAgent = evaluateRepo({ ...sentByTitled, servicerTitledAsTrustAgent: "no", noticeIdentifiesSecuredParty: "no" }).find((h) => h.ruleId === "REPO-002")!;
     expect(notAgent.excerpt).not.toContain("title-agent");
     expect(notAgent.excerpt).not.toContain("as agent of the Issuer");
+    expect(evaluateRepo({ ...EMPTY_REPO_FACTS, noticeIdentifiesSecuredParty: "no" }).find((h) => h.ruleId === "REPO-002")!.excerpt).not.toContain("9-318");
   });
 
   it("flags repledge money not applied (REPO-009) only when the pool was pledged and no credit is confirmed", () => {

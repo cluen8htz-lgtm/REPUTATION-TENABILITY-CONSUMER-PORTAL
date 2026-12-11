@@ -136,6 +136,9 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
       ? " Confirm the contract's primary-use box: personal, family or household use means §9-614 governs the notice; otherwise §9-613."
       : "";
     const trustLabel = facts.trustName ? ` (${facts.trustName})` : "";
+    const soldNote = facts.receivableSoldToTrustDate || facts.trustName
+      ? ` Once the contract was sold${facts.receivableSoldToTrustDate ? ` on ${facts.receivableSoldToTrustDate}` : ""}, the seller kept no legal or equitable interest in it (§9-318(a)), so a notice from the original creditor or servicer alone did not name the secured party.`
+      : "";
     const titleAgentNote = facts.servicerTitledAsTrustAgent === "yes"
       ? ` The Sale & Servicing Agreement lists the servicer as secured party on the title only "as agent of the Issuer" (e.g., Toyota 2022-D SSA §4.06), so the trust${trustLabel} is the secured party the notice had to name.`
       : facts.servicerTitledAsTrustAgent === "unknown" && (facts.receivableSoldToTrustDate || facts.trustName)
@@ -145,8 +148,8 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
       ? `Notice sent by "${facts.noticeSenderName}" but the secured party of record is "${facts.securedPartyOfRecord}".`
       : titledAgentSentNotice
       ? `Notice sent by "${facts.noticeSenderName}", which is on the title only as the trust's agent.`
-      : "The disposition notice does not identify the secured party.") + titleAgentNote + purposeNote,
-      titleAgentNote && facts.personalUse !== "unknown" ? "Sale & Servicing Agreement title-agent clause (e.g., Toyota 2022-D SSA §4.06)" : undefined,
+      : "The disposition notice does not identify the secured party.") + soldNote + titleAgentNote + purposeNote,
+      titleAgentNote && facts.personalUse !== "unknown" ? "UCC 9-318(a); Sale & Servicing Agreement title-agent clause (e.g., Toyota 2022-D SSA §4.06)" : undefined,
       noticeContentStatute(facts));
   }
   const noticeGap = facts.noticeDate && facts.saleDate ? daysBetween(facts.noticeDate, facts.saleDate) : null;
