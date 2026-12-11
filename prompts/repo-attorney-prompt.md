@@ -27,10 +27,20 @@ uploaded before analysis; citations are [VERIFY] until checked):
 
 ## Key cases and sources
 Mirror the repo screen's Key cases panel. Keep the three tiers apart:
-- **Case law (authority):** Wright v. Santander (M.D. Fla.), Lee v. Toyota
-  Motor Sales (N.D. Cal.), Branch v. Credit Union of Texas (M.D. Fla.), Leal v.
-  Toyota Motor Credit (California). Every citation stays [VERIFY] until the
-  opinion is uploaded and checked.
+- **Case law (authority, persuasive district-court decisions):** every
+  citation stays [VERIFY] until the opinion is uploaded and checked; pair each
+  with Eleventh Circuit authority before filing.
+  - Wright v. Santander (M.D. Fla.) — an agency that breached the peace had
+    no present right to possession and was a debt collector for §1692f(6)
+    (REPO-001, REPO-005, REPO-006).
+  - Lee v. Toyota Motor Sales (N.D. Cal. 2016) — §1692a(6) security-interest-
+    enforcer exception; an agency violates §1692f(6) by dispossessing without
+    a present right to possession (REPO-001, REPO-006). [VERIFY case name and
+    judge initials; it may be the same case as Leal.]
+  - Branch v. Credit Union of Texas (M.D. Fla.) — a §9-613/§9-614 disposition
+    notice must identify the secured party (REPO-002, REPO-008). [VERIFY
+    docket year, holding and pinpoint.]
+  - Leal v. Toyota Motor Credit (California) — [NEED citation and holding].
 - **Official commentary:** UCC §9-207 Official Comment 5 — a repledge under
   §9-207(c)(3) does not cut off the debtor's §9-623 right to redeem against
   the original secured party, which may be liable for conversion if it cannot
