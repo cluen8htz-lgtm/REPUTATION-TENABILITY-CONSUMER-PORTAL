@@ -2,7 +2,7 @@
  * repo-engine.ts — deterministic repossession screening (FL + CA).
  *
  * Turns the client's answers (and facts read from uploaded notices) into
- * REPO-001…008 screening indicators. Indicators are *issues to investigate*,
+ * REPO-001…009 screening indicators. Indicators are *issues to investigate*,
  * worded conservatively: e.g. a receivable sold into a securitization trust is
  * commonly still serviced — and lawfully repossessed — by the original lender
  * acting for the trust, so REPO-001/008 flag a question for the SEC/Article 9
@@ -29,6 +29,10 @@ export const RepoFactsSchema = z.object({
   securedPartyOfRecord: z.string().max(255).nullable(),
   receivableSoldToTrustDate: isoDate,
   trustName: z.string().max(255).nullable(),
+  /** The trust's pool was pledged to an indenture trustee to secure notes sold to investors (8-K Ex. 4.2; 424(b)(5)). */
+  poolPledgedForNotes: tri.default("unknown"),
+  /** The payment ledger shows a credit or remittance of that offering money to this account. */
+  repledgeProceedsCredited: tri.default("unknown"),
   dmvLienholder: z.string().max(255).nullable(),
   breachOfPeace: z.object({
     objectedAtScene: z.boolean(),
@@ -58,6 +62,8 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
   securedPartyOfRecord: null,
   receivableSoldToTrustDate: null,
   trustName: null,
+  poolPledgedForNotes: "unknown",
+  repledgeProceedsCredited: "unknown",
   dmvLienholder: null,
   breachOfPeace: { objectedAtScene: false, enteredClosedGarageOrGate: false, threatsOrConfrontation: false, policeAssistedWithoutCourtOrder: false },
   repoAgentMisrepresentation: false,
@@ -161,6 +167,13 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
   if (sold && (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record))) {
     fire("REPO-008", "major", "SEC filings indicate the receivable was securitized, yet the notices did not disclose the trust as secured party. Confirm against the 424B5, 10-K, 8-K, and UCC-1.");
   }
+  if (facts.poolPledgedForNotes === "yes" && facts.repledgeProceedsCredited !== "yes") {
+    const pool = facts.trustName ? `${facts.trustName}'s pool` : "The trust's pool";
+    const ledger = facts.repledgeProceedsCredited === "no"
+      ? "the payment ledger shows no credit or remittance of that money"
+      : "no credit or remittance of that money has been confirmed on the payment ledger";
+    fire("REPO-009", "major", `${pool}, including this receivable, was pledged to an indenture trustee to back notes sold to investors, and ${ledger}. If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). Prove it with the 424(b)(5) Use of Proceeds section, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff, and the full ledger.`);
+  }
   return hits;
 }
 
@@ -179,6 +192,10 @@ export function missingEvidence(facts: RepoFacts, uploadedDocTypes: string[]): s
   if (!has("prospectus_424b5")) out.push("424B5 prospectus for the auto-receivables trust (SEC EDGAR)");
   if (!has("sales_servicing_agreement")) out.push("Sale & Servicing Agreement (424B5 exhibit or 8-K)");
   if (!has("repo_work_order")) out.push("Repossession agency work order and assignment");
+  if (facts.poolPledgedForNotes === "yes") {
+    out.push("424(b)(5) Use of Proceeds section and the Receivables Purchase Agreement purchase-price clause (REPO-009)");
+    if (facts.repledgeProceedsCredited !== "yes") out.push("Complete payment ledger showing every credit posted to the account (REPO-009)");
+  }
   if (!facts.repossessionDate) out.push("Exact date and time of the repossession");
   return out;
 }

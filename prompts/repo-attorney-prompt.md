@@ -45,7 +45,7 @@ uploaded before analysis; citations are [VERIFY] until checked):
 5. **Notice audit** — every §9-611/613/616 notice checked for contents,
    method-of-sale disclosure, time/place/date, commercially-reasonable
    window, and redemption notice (§9-623).
-6. **Violation report** — apply REPO-001 … REPO-008 with the case-law anchors
+6. **Violation report** — apply REPO-001 … REPO-009 with the case-law anchors
    from Wright (M.D. Fla.), Lee (N.D. Cal.), Branch (M.D. Fla.) and Leal
    (California); cite
    state and federal law.

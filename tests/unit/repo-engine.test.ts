@@ -41,6 +41,19 @@ describe("evaluateRepo", () => {
     expect(unknown.excerpt).toContain("primary-use box");
   });
 
+  it("flags repledge money not applied (REPO-009) only when the pool was pledged and no credit is confirmed", () => {
+    const pledged = { ...EMPTY_REPO_FACTS, poolPledgedForNotes: "yes" as const, trustName: "Auto Receivables 2022-D Owner Trust" };
+    const hit = evaluateRepo(pledged).find((h) => h.ruleId === "REPO-009")!;
+    expect(hit.severity).toBe("major");
+    expect(hit.statute).toContain("9-207(c)(2)");
+    expect(hit.excerpt).toContain("Auto Receivables 2022-D Owner Trust's pool");
+    expect(hit.excerpt).toContain("no credit or remittance of that money has been confirmed");
+    expect(evaluateRepo({ ...pledged, repledgeProceedsCredited: "no" }).find((h) => h.ruleId === "REPO-009")!.excerpt).toContain("the payment ledger shows no credit");
+    expect(evaluateRepo({ ...pledged, repledgeProceedsCredited: "yes" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
+    expect(evaluateRepo({ ...EMPTY_REPO_FACTS, repledgeProceedsCredited: "no" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
+    expect(missingEvidence(pledged, [])).toContain("Complete payment ledger showing every credit posted to the account (REPO-009)");
+  });
+
   it("applies California's 15-day Notice of Intent rule", () => {
     const hits = evaluateRepo({ ...EMPTY_REPO_FACTS, state: "CA", noticeOfSaleReceived: "yes", noticeStatesTimePlaceOrMethod: "yes", noticeDate: "2026-03-01", saleDate: "2026-03-12" });
     expect(hits).toHaveLength(1);

@@ -2,7 +2,7 @@
  * RepoPage.tsx — Self-help repossession workspace. Route: /portal/repossession
  *
  * Case list → case workspace: exhibits, screening questionnaire with live
- * REPO-001…008 preview (optionally pre-filled by AI from the notices),
+ * REPO-001…009 preview (optionally pre-filled by AI from the notices),
  * redemption window, missing-evidence checklist, drafts, ZIP bundle.
  * Both views show the key cases (CASE_ANCHORS) with their [VERIFY] flags.
  */
@@ -151,6 +151,8 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
       <fieldset><legend>Ownership & securitization</legend><div className="field-grid">
         {text("securedPartyOfRecord", "Secured party of record (title / UCC-1)")}{text("dmvLienholder", "Lienholder on DMV title")}
         {text("trustName", "Securitization trust (from SEC filings)")}{date("receivableSoldToTrustDate", "Date receivable sold to trust")}
+        <TriSelect label="Was the trust's pool pledged to an indenture trustee to back notes sold to investors? (8-K Ex. 4.2 / 424(b)(5))" value={facts.poolPledgedForNotes} onChange={(v) => set("poolPledgedForNotes", v)} />
+        <TriSelect label="Does the payment ledger show any credit to your account from that offering money?" value={facts.repledgeProceedsCredited} onChange={(v) => set("repledgeProceedsCredited", v)} />
       </div></fieldset>
       <fieldset><legend>The repossession</legend><div className="check-grid">
         {([["objectedAtScene", "I objected at the scene"], ["enteredClosedGarageOrGate", "They entered a closed garage or gate"], ["threatsOrConfrontation", "There were threats or a confrontation"], ["policeAssistedWithoutCourtOrder", "Police helped without a court order"]] as const).map(([key, label]) =>
