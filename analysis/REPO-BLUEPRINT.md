@@ -49,6 +49,14 @@ cutoff.
 ## Case anchors (upload full PACER files first)
 - Wright v. Santander Consumer USA, Inc. — M.D. Fla. — federal-complaint
   structure, wrongful repossession theory.
+- Lee v. Toyota Motor Sales, U.S.A., Inc. — No. 16-cv-03195 (N.D. Cal. 2016)
+  — §1692a(6) security-interest-enforcer exception: a repossession agency is
+  a debt collector for §1692f(6) and violates it by dispossessing without a
+  present right to possession (REPO-001, REPO-006). [VERIFY case name, judge
+  initials and reporter cite]
+- Branch v. Credit Union of Texas — No. 8:__-cv-467-T-27EAJ (M.D. Fla.) —
+  the §9-613/§9-614 disposition notice must identify the secured party
+  (REPO-002, REPO-008). [VERIFY docket year, decision date, cite and holding]
 - Leal v. Toyota Motor Credit Corp. — California — Toyota/trust authority,
   embodies the SEC-attorney + consumer-attorney frame.
 
