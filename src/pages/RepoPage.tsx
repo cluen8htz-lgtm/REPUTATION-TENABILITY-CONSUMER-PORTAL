@@ -4,7 +4,7 @@
  * Case list → case workspace: exhibits, screening questionnaire with live
  * REPO-001…009 preview (optionally pre-filled by AI from the notices),
  * redemption window, missing-evidence checklist, drafts, ZIP bundle.
- * Both views show the key cases (CASE_ANCHORS) and official commentary (OFFICIAL_COMMENTARY) with their [VERIFY] flags.
+ * Both views show the key cases (CASE_ANCHORS) and official commentary (OFFICIAL_COMMENTARY) with their [VERIFY] flags, plus secondary sources (SECONDARY_SOURCES).
  */
 import { useMemo, useState } from "react";
 import { ArrowLeft, Car, Download, FileText, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
@@ -13,7 +13,7 @@ import { EmptyState, LoadingPanel, PageTitle, StatusBadge } from "@/components/P
 import { FileDrop, Notice, ScoreGauge, SeverityBadge, Steps, Tabs } from "@/components/ModuleKit";
 import { fileToBase64, todayIso } from "@/lib/files";
 import { EMPTY_REPO_FACTS, evaluateRepo, repoRiskScore, type RepoFacts } from "@contracts/repo-engine";
-import { CASE_ANCHORS, OFFICIAL_COMMENTARY } from "@contracts/repo";
+import { CASE_ANCHORS, OFFICIAL_COMMENTARY, SECONDARY_SOURCES } from "@contracts/repo";
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   contract: "Retail installment contract", notice_611: "Notice of intent / §9-611", notice_613: "Disposition notice / §9-613 or §9-614", notice_616: "Deficiency explanation / §9-616",
@@ -66,6 +66,16 @@ function KeyCases() {
       <small className="statute">{c.citation}</small>
       <blockquote>{c.text}</blockquote>
       <p>{c.summary}</p>
+      <small>Supports {c.supports.join(", ")} · {c.statutes.join("; ")}</small>
+    </li>)}</ul>
+    <h3>Secondary sources</h3>
+    <p className="muted-copy">Persuasive only. Do not cite these as authority.</p>
+    <ul>{SECONDARY_SOURCES.map((c) => <li key={c.id}>
+      <strong><em>{c.name}</em></strong>
+      <small className="statute">{c.citation}</small>
+      <blockquote>{c.quote}</blockquote>
+      <p>{c.summary}</p>
+      <p className="muted-copy">{c.caveat}</p>
       <small>Supports {c.supports.join(", ")} · {c.statutes.join("; ")}</small>
     </li>)}</ul>
   </section>;

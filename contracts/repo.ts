@@ -105,6 +105,20 @@ export const OFFICIAL_COMMENTARY = [
   },
 ] as const;
 
+/** Secondary sources (law-firm alerts, articles): persuasive only, never cited as authority. Shown in the Key cases panel. */
+export const SECONDARY_SOURCES = [
+  {
+    id: "afs-repledge-2024",
+    name: "Avoiding Collateral Damage: Taking the (Re)Pledge",
+    citation: "ArentFox Schiff LLP client alert (Jan. 5, 2024) (Jacobowitz, Dubin, Fodor, Woodward, Kesselman & Bentley), Part III of a four-part series on repledging",
+    quote: "\"Under UCC §9-623, Borrower always has the right to redeem its collateral from Original Lender by repaying the secured obligation. But having the right is not equivalent to having the power.\"",
+    summary: "Current §9-207(c)(3) lets a secured party with possession or control repledge collateral to secure any obligation; the pre-2000 rule that a repledge may not impair the right to redeem was removed, and per the alert the Comments leave any cap on the repledged amount to the parties' agreement. If the repledge secures more than the borrower owes, the borrower's power to redeem depends on the original lender clearing the new lender's lien; a borrower who has paid in full but cannot recover the collateral has a damages claim against the original lender.",
+    caveat: "Written about securities and promissory notes, not consumer goods (its n.1); apply to chattel paper under §9-105 control by analogy only.",
+    statutes: ["UCC 9-207(c)(3)", "UCC 9-623"],
+    supports: ["REPO-009"],
+  },
+] as const;
+
 /**
  * SEC evidence chain the agent must reconstruct (the securitization blueprint):
  * 424B5 prospectus → 10-K → 8-K (contract year) → UCC-1 → Sales & Servicing
