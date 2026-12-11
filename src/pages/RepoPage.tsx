@@ -14,7 +14,7 @@ import { fileToBase64, todayIso } from "@/lib/files";
 import { EMPTY_REPO_FACTS, evaluateRepo, repoRiskScore, type RepoFacts } from "@contracts/repo-engine";
 
 const DOC_TYPE_LABELS: Record<string, string> = {
-  contract: "Retail installment contract", notice_611: "Notice of intent / §9-611", notice_613: "Disposition notice / §9-613", notice_616: "Deficiency explanation / §9-616",
+  contract: "Retail installment contract", notice_611: "Notice of intent / §9-611", notice_613: "Disposition notice / §9-613 or §9-614", notice_616: "Deficiency explanation / §9-616",
   default_notice: "Default / right-to-cure notice", notice_of_sale: "Notice of sale", ucc1: "UCC-1 financing statement", prospectus_424b5: "424B5 prospectus",
   report_10k: "10-K annual report", report_8k: "8-K current report", sales_servicing_agreement: "Sale & Servicing Agreement", pacer_case: "PACER case file",
   dmv_title: "DMV title record", repo_work_order: "Repo agency work order", other: "Other",
