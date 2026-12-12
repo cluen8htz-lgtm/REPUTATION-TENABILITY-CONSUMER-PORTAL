@@ -94,6 +94,34 @@ describe("evaluateRepo", () => {
     expect(evaluateRepo({ ...EMPTY_REPO_FACTS, assignmentClauseLimitsRepledge: "yes" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
   });
 
+  it("flags REPO-009 for a confirmed private conduit pledge", () => {
+    const conduit = { ...EMPTY_REPO_FACTS, contractPledgedToPrivateConduit: "yes" as const };
+    const hit = evaluateRepo(conduit).find((h) => h.ruleId === "REPO-009")!;
+    expect(hit.severity).toBe("major");
+    expect(hit.excerpt).toContain("Your contract was transferred to a special-purpose entity and pledged to bank-sponsored asset-backed conduits");
+    expect(hit.excerpt).toContain("no credit or remittance of that money has been confirmed");
+    expect(hit.excerpt).toContain("even though the conduit lenders hold the pledge");
+    expect(hit.excerpt).toContain("get the vehicle back from the conduit lenders");
+    expect(hit.excerpt).toContain("the receivables transfer agreement and the schedule listing this contract");
+    expect(hit.excerpt).not.toContain("424(b)(5)");
+    expect(hit.excerpt).not.toContain("trust's pool");
+    expect(evaluateRepo({ ...conduit, assignmentClauseLimitsRepledge: "yes" }).find((h) => h.ruleId === "REPO-009")!.excerpt).toContain("compare the clause with the facility's security agreement");
+    expect(evaluateRepo({ ...conduit, repledgeProceedsCredited: "yes" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
+    expect(evaluateRepo({ ...EMPTY_REPO_FACTS, contractPledgedToPrivateConduit: "no" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
+    expect(evaluateRepo({ ...EMPTY_REPO_FACTS, contractPledgedToPrivateConduit: "unknown" }).some((h) => h.ruleId === "REPO-009")).toBe(false);
+    const missing = missingEvidence(conduit, []);
+    expect(missing.some((m) => m.startsWith("Private conduit facility documents"))).toBe(true);
+    expect(missing).toContain("Complete payment ledger showing every credit posted to the account (REPO-009)");
+    expect(missing.some((m) => m.startsWith("424(b)(5) Underwriting"))).toBe(false);
+
+    const both = evaluateRepo({ ...conduit, poolPledgedForNotes: "yes" }).filter((h) => h.ruleId === "REPO-009");
+    expect(both).toHaveLength(1);
+    expect(both[0].excerpt).toContain("was also transferred to a special-purpose entity");
+    expect(both[0].excerpt).toContain("424(b)(5) Underwriting");
+    expect(both[0].excerpt).toContain("the loan and security agreement");
+    expect(missingEvidence({ ...conduit, poolPledgedForNotes: "yes" }, []).filter((m) => m.startsWith("Complete payment ledger"))).toHaveLength(1);
+  });
+
   it("applies California's 15-day Notice of Intent rule", () => {
     const hits = evaluateRepo({ ...EMPTY_REPO_FACTS, state: "CA", noticeOfSaleReceived: "yes", noticeStatesTimePlaceOrMethod: "yes", noticeDate: "2026-03-01", saleDate: "2026-03-12" });
     expect(hits).toHaveLength(1);

@@ -35,7 +35,9 @@ export const RepoFactsSchema = z.object({
   servicerTitledAsTrustAgent: tri.default("unknown"),
   /** The trust's pool was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for (8-K Ex. 4.2; 424(b)(5)). */
   poolPledgedForNotes: tri.default("unknown"),
-  /** The payment ledger shows a credit or remittance to this account of the money the investment banks paid. */
+  /** The contract was transferred to a special-purpose entity and pledged to bank-sponsored asset-backed conduits or other lenders under a private securitization facility (the creditor's response to a §9-210 request, a receivables transfer schedule, or discovery). The creditor's 10-K describing such a facility is not enough by itself. */
+  contractPledgedToPrivateConduit: tri.default("unknown"),
+  /** The payment ledger shows a credit or remittance to this account of the money paid on the sale or pledge (by the investment banks or the conduit lenders). */
   repledgeProceedsCredited: tri.default("unknown"),
   dmvLienholder: z.string().max(255).nullable(),
   breachOfPeace: z.object({
@@ -69,6 +71,7 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
   assignmentClauseLimitsRepledge: "unknown",
   servicerTitledAsTrustAgent: "unknown",
   poolPledgedForNotes: "unknown",
+  contractPledgedToPrivateConduit: "unknown",
   repledgeProceedsCredited: "unknown",
   dmvLienholder: null,
   breachOfPeace: { objectedAtScene: false, enteredClosedGarageOrGate: false, threatsOrConfrontation: false, policeAssistedWithoutCourtOrder: false },
@@ -187,17 +190,33 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
   if (sold && (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record))) {
     fire("REPO-008", "major", "SEC filings indicate the receivable was securitized, yet the notices did not disclose the trust as secured party. Confirm against the 424B5, 10-K, 8-K, and UCC-1.");
   }
-  if (facts.poolPledgedForNotes === "yes" && facts.repledgeProceedsCredited !== "yes") {
+  const publicPledge = facts.poolPledgedForNotes === "yes";
+  const conduitPledge = facts.contractPledgedToPrivateConduit === "yes";
+  if ((publicPledge || conduitPledge) && facts.repledgeProceedsCredited !== "yes") {
     const pool = facts.trustName ? `${facts.trustName}'s pool` : "The trust's pool";
     const ledger = facts.repledgeProceedsCredited === "no"
       ? "the payment ledger shows no credit or remittance of that money"
       : "no credit or remittance of that money has been confirmed on the payment ledger";
     const clause = facts.assignmentClauseLimitsRepledge === "yes"
-      ? " Your contract's assignment clause limits how the creditor may pledge it, yet the pool was pledged to secure all of the trust's notes: compare the clause with the indenture's Granting Clause."
+      ? publicPledge
+        ? " Your contract's assignment clause limits how the creditor may pledge it, yet the pool was pledged to secure all of the trust's notes: compare the clause with the indenture's Granting Clause."
+        : " Your contract's assignment clause limits how the creditor may pledge it, yet the receivables were pledged to secure the special-purpose entity's borrowings from the conduits: compare the clause with the facility's security agreement."
       : facts.assignmentClauseLimitsRepledge === "no"
       ? " Your contract's assignment clause sets no limit on pledging it. A secondary source (ArentFox Schiff, \"Avoiding Collateral Damage: Taking the (Re)Pledge,\" Jan. 5, 2024) reads the §9-207 Comments as leaving any cap to the agreement, so the pledge may secure more than you owe, which is why the right to redeem and the damages claim below matter."
       : " Check your contract's assignment clause: a secondary source (ArentFox Schiff, \"Avoiding Collateral Damage: Taking the (Re)Pledge,\" Jan. 5, 2024) reads the §9-207 Comments as leaving to the agreement whether the creditor may pledge it to secure more than you owe.";
-    fire("REPO-009", "major", `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for, and ${ledger}.${clause} If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). The repledge also did not cut off the right to redeem: under §9-623 and Official Comment 5 to §9-207 you keep that right against the original creditor on payment of all obligations secured, even though the indenture trustee holds the pool, and if the original creditor cannot get the vehicle back from the trustee and return it, it may be liable to you for conversion or damages. Prove it with the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff, the contract's assignment clause, and the full ledger.`);
+    const pledgeLine = publicPledge && conduitPledge
+      ? `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for, and the contract was also transferred to a special-purpose entity and pledged to bank-sponsored asset-backed conduits under a private securitization facility`
+      : publicPledge
+      ? `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for`
+      : "Your contract was transferred to a special-purpose entity and pledged to bank-sponsored asset-backed conduits or other lenders under a private securitization facility";
+    const holder = publicPledge ? "the indenture trustee holds the pool" : "the conduit lenders hold the pledge";
+    const from = publicPledge ? "the trustee" : "the conduit lenders";
+    const proof = [
+      ...(publicPledge ? ["the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff"] : []),
+      ...(conduitPledge ? ["the creditor's 10-K description of the conduit facility, the receivables transfer agreement and the schedule listing this contract, the loan and security agreement and the collateral agent, the advance rate and purchase price paid for the pool, any release of this contract from the facility"] : []),
+      "the contract's assignment clause, and the full ledger",
+    ].join(", ");
+    fire("REPO-009", "major", `${pledgeLine}, and ${ledger}.${clause} If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). The repledge also did not cut off the right to redeem: under §9-623 and Official Comment 5 to §9-207 you keep that right against the original creditor on payment of all obligations secured, even though ${holder}, and if the original creditor cannot get the vehicle back from ${from} and return it, it may be liable to you for conversion or damages. Prove it with ${proof}.`);
   }
   return hits;
 }
@@ -219,7 +238,12 @@ export function missingEvidence(facts: RepoFacts, uploadedDocTypes: string[]): s
   if (!has("repo_work_order")) out.push("Repossession agency work order and assignment");
   if (facts.poolPledgedForNotes === "yes") {
     out.push("424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement (8-K exhibit), the Receivables Purchase Agreement purchase-price clause, and the contract's assignment / repledge clause (REPO-009)");
-    if (facts.repledgeProceedsCredited !== "yes") out.push("Complete payment ledger showing every credit posted to the account (REPO-009)");
+  }
+  if (facts.contractPledgedToPrivateConduit === "yes") {
+    out.push("Private conduit facility documents: the receivables transfer agreement and the schedule listing this contract, the loan and security agreement and the collateral agent, the advance rate and purchase price, and any release of this contract from the facility (REPO-009)");
+  }
+  if ((facts.poolPledgedForNotes === "yes" || facts.contractPledgedToPrivateConduit === "yes") && facts.repledgeProceedsCredited !== "yes") {
+    out.push("Complete payment ledger showing every credit posted to the account (REPO-009)");
   }
   if (!facts.repossessionDate) out.push("Exact date and time of the repossession");
   return out;
