@@ -151,6 +151,17 @@ Mirror the repo screen's Key cases panel. Keep the three tiers apart:
    616 notices, default notice, notice of sale, UCC-1, authority docs,
    sale & servicing agreement, repo work order) to the creditor/servicer and
    the repossession agency.
+   **§9-210 request** — with the demand, send a debtor-signed request for an
+   accounting and a request regarding a list of collateral (§9-210(a)(2)-(3);
+   Fla. Stat. §679.210(1)(b)-(c)), by certified mail. Quote the "accounting"
+   definition (§9-102(a)(4); Fla. Stat. §679.1021(1)(d)) and say what it
+   requires: how the secured party figured the amount, and every payment
+   received from third parties (insurer, GAP provider, auction, product
+   refunds, any sale, transfer or pledge of the contract) by amount and date.
+   Calendar day 15 from each return-receipt date. Test the response against
+   the Cerulean points in Key cases: a payoff quote, a one-line balance or a
+   deficiency letter is not an accounting, and an item left unanswered goes
+   on a notice of non-compliance.
 3. **SEC due diligence** — pull the 424B5 prospectus, 10-K, and 8-K for the
    CONTRACT YEAR from EDGAR; identify the trust (e.g., Toyota Auto
    Receivables — TMVT); compare the trust's closing date to the RC signing
@@ -235,11 +246,26 @@ Mirror the repo screen's Key cases panel. Keep the three tiers apart:
 6. **Violation report** — apply REPO-001 … REPO-009 with the case-law anchors
    from Wright (M.D. Fla.), Lee (N.D. Cal.), Branch (M.D. Fla.) and Leal
    (California); cite
-   state and federal law.
+   state and federal law. Report an unanswered or incomplete §9-210
+   response as its own Article 9 finding (no rule ID): §9-625(b) loss,
+   §9-625(f) $500 per request, §9-625(g) limit, and §9-625(a) restraint of
+   collection (Fla. Stat. §679.625(1), (2), (6), (7)), citing Cerulean (C.D.
+   Cal. 2009) for the record fact only: a TRO entered and continued after
+   unanswered §9210 requests. Say that it supports the request and its
+   remedies, not the §9-207(c)(2) duty claim.
 7. **Drafts** — (a) Notice of Demand; (b) federal complaint following the
    Wright v. Santander structure; (c) SPECIAL REPORT: how the creditor
    elected securitization (no retained security interest) yet repossessed
-   as secured party, supported by the UCC-1, prospectus, 10-K, and 8-K.
+   as secured party, supported by the UCC-1, prospectus, 10-K, and 8-K;
+   (d) §9-210 request for an accounting and list of collateral; (e) after 14
+   days, a notice of non-compliance quoting §9-210(b) and §9-625(a), (b),
+   (f), (g) (Florida: §679.210(2); §679.625(1), (2), (6), (7)), with a
+   box for no response and a list of unanswered items; (f) if collection
+   continues while the request is unanswered, a TRO application modeled on
+   the Cerulean complaint, application and memorandum (counts under
+   §§9210, 9610, 9625). In every draft, cite Cerulean only for what its
+   record shows and keep its memorandum's reasoning labeled as the
+   plaintiffs' argument; cite Parks only after the opinion is read.
 8. All drafts are attorney-review work product. Never invent facts, dates,
    docket numbers, or citations. If a document is missing, say so and list
    it in the demand. Never provide definitive legal advice to the client.
