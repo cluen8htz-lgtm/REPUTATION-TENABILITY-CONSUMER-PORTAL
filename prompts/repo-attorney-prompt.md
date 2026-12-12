@@ -120,6 +120,52 @@ Mirror the repo screen's Key cases panel. Keep the three tiers apart:
    Receivables — TMVT); compare the trust's closing date to the RC signing
    timestamp (tender-offer/DMS); fetch UCC-1s; request the sale & servicing
    agreement; report retrieval cost.
+   **Confirm the contract is in the trust.** Eligibility is not selection.
+   Search each candidate trust's ABS-EE asset data (Form ABS-EE, Ex. 102)
+   on the contract's amount financed, APR, state, vehicle, model year,
+   contract month and first-payment month. ABS-EE records are anonymized
+   and carry no VIN, so never call a match a "VIN match." Report every
+   record within $1 of the amount financed, field by field, and say which
+   fields differ; never dismiss a near-match without showing the
+   comparison. If no candidate trust holds the contract, treat every
+   trust-specific statement as unconfirmed for that contract.
+   **Private conduit possibility.** A contract in no public trust may have
+   been kept by the creditor or placed in a private securitization. Quote
+   the creditor's 10-K on (a) the share of retail receivables securitized
+   versus kept, and (b) any bank-conduit facility, in its own words (e.g.,
+   receivables "transferred by us to a special-purpose entity acting as
+   borrower"), with the facility limit and the amount used at the fiscal
+   year-ends around the contract date. Private facilities file no ABS-EE
+   data, so the transaction cannot be confirmed from public filings.
+   - Structure, as the 10-K describes it: the original secured party
+     (SP-1) transfers the contract to a special-purpose entity (SPE); the
+     SPE borrows from bank-sponsored conduits and pledges the receivables
+     to them (SP-2, or their collateral agent); the advances fund the
+     purchase price paid to SP-1; SP-1 keeps servicing the contract and
+     holding the title.
+   - Under the client's position, a transfer or pledge to a private
+     conduit triggers the same §9-207(c)(2) (Fla. Stat. §679.2071(3)(b))
+     money duty as a sale to a public trust: the sold contract is
+     "collateral" (§9-102(a)(12)(B)) and the price is "proceeds"
+     (§9-102(a)(64)(A)). Comment 5 applies to a pledge to conduit lenders
+     for redemption and conversion only, as set out above.
+   - Expected defense: on this route SP-1 is the seller and the SPE is the
+     buyer, so SP-1 will argue it held the security interest only as
+     servicer for the SPE and owed no §9-207 duty. Answer: SP-1 remained
+     the secured party under the contract and kept control of the
+     electronic contract (§9-105). Plead in the alternative and flag for
+     attorney review.
+   - Confirm through the §9-210 request (each sale, transfer or pledge,
+     public or private, with transferee, date, agreement, and money
+     attributable to the contract; the creditor's title capacity; any
+     current pledge and whether it can obtain release) and in discovery
+     (the receivables transfer agreement and its schedule listing the
+     contract; the loan and security agreement and collateral agent; any
+     release of the contract from the pledge; the advance rate and purchase
+     price). Search UCC-1 filings naming the SPE as debtor once its name
+     and state of organization are known [VERIFY].
+   - State it as "if transferred or pledged," never as fact, until the
+     creditor's response or discovery confirms it.
 4. **Secured-party audit** — cross-check who sent each notice vs. who held
    the security interest of record on the repossession date; flag stale DMV
    lien (bonded-title issue) and any misidentification of the secured party on the disposition notice
