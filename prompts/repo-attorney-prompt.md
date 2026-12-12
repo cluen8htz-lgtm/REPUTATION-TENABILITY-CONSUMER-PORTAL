@@ -41,6 +41,42 @@ Mirror the repo screen's Key cases panel. Keep the three tiers apart:
     notice must identify the secured party (REPO-002, REPO-008). [VERIFY
     docket year, holding and pinpoint.]
   - Leal v. Toyota Motor Credit (California) — [NEED citation and holding].
+  - §9-210 request for an accounting / list of collateral. No rule ID; use
+    for every §9-210 request and non-compliance notice.
+    - Cerulean Productions, LLC v. Aramid Entertainment Fund Ltd., No.
+      2:09-cv-05926-SVW (JCx) (C.D. Cal. 2009) (commercial film loans, Cal.
+      Com. Code §9210). The record shows only that a TRO was entered and
+      continued (Order, Doc. 45, Aug. 31, 2009). The points below are the
+      plaintiffs' memorandum (Doc. 3), argument not holding; never present
+      them as the court's reasoning. [VERIFY the TRO order and the later
+      disposition on PACER.]
+      - An accounting must identify the components "in reasonable detail"
+        (§9-102(a)(4)(C)): it explains how the secured party "figured the
+        amount" (the consumer notice form's words, §9-614(3)) so the debtor
+        can verify, redeem (§9-623) or refinance.
+      - A payoff statement or summary that does not show how the figures
+        were reached, or cannot be reconciled with the documents, is not an
+        accounting.
+      - Payments the secured party received from third parties must be
+        shown with amounts and dates, so the debtor can check how they were
+        applied.
+      - A response after the 14 days (§9-210(b)) is untimely; §9-625(a)
+        lets a court restrain collection, enforcement or disposition while
+        the secured party is not complying.
+      - Use the complaint (counts under §§9210, 9610, 9625) and the TRO
+        application as model pleadings.
+    - Parks v. CNAC-Joliet, Inc., 381 Ill. App. 3d 586, 886 N.E.2d 376
+      (2008) (repossessed vehicle). As described in the Cerulean
+      memorandum: a six-line redemption schedule (unpaid balance,
+      delinquency, retaking, repair, storage, total) was not a sufficient
+      accounting where it did not let the obligor tell whether the account
+      was in default. [VERIFY: read the opinion; pinpoint 886 N.E.2d at
+      380-81 & n.6.] Persuasive only outside Illinois.
+    - Statute to quote with them: Fla. Stat. §679.1021(1)(d) ("accounting":
+      authenticated by the secured party; aggregate unpaid secured
+      obligations as of a date within 35 days; components "in reasonable
+      detail"); §679.210(1)(b)-(c), (2), (4)-(5); §679.625(1), (2), (6),
+      (7). [NEED Florida or Eleventh Circuit authority on §679.210.]
 - **Statutory definitions (statute text, checked against the official
   text):**
   - "Collateral" (UCC §9-102(a)(12); Fla. Stat. §679.1021(1)(l)): "the
