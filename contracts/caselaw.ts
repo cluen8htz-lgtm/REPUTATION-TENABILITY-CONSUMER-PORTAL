@@ -402,6 +402,8 @@ export const PATTERN_BANKS: { bank: string; statute: Statute; topics: { label: s
       { label: "Breach of the peace in self-help repossession", topic: "breach_of_peace" },
       { label: "Commercial reasonableness of the disposition", topic: "commercial_reasonableness" },
       { label: "§ 9-210 non-response penalties", topic: null },
+      { label: "Cerulean Productions, LLC v. Aramid Entertainment Fund Ltd., No. 2:09-cv-05926-SVW (C.D. Cal. 2009) — TRO entered and continued where the lender noticed sales without answering § 9210 accounting requests; the reasoning is the plaintiffs' brief, not a holding [VERIFY the TRO order on PACER]", topic: null },
+      { label: "Parks v. CNAC-Joliet, Inc., 381 Ill. App. 3d 586, 886 N.E.2d 376 (2008) — a summary redemption schedule was not an accounting \"in reasonable detail\" (as described in the Cerulean brief) [VERIFY holding and pinpoints]", topic: null },
       { label: "Consumer-goods § 9-614 notice defects", topic: null },
     ],
   },

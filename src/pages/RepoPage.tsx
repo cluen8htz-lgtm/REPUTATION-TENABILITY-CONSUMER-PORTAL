@@ -2,8 +2,9 @@
  * RepoPage.tsx — Self-help repossession workspace. Route: /portal/repossession
  *
  * Case list → case workspace: exhibits, screening questionnaire with live
- * REPO-001…008 preview (optionally pre-filled by AI from the notices),
+ * REPO-001…009 preview (optionally pre-filled by AI from the notices),
  * redemption window, missing-evidence checklist, drafts, ZIP bundle.
+ * Both views show the key cases (CASE_ANCHORS) and official commentary (OFFICIAL_COMMENTARY) with their [VERIFY] flags, plus secondary sources (SECONDARY_SOURCES).
  */
 import { useMemo, useState } from "react";
 import { ArrowLeft, Car, Download, FileText, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
@@ -12,9 +13,10 @@ import { EmptyState, LoadingPanel, PageTitle, StatusBadge } from "@/components/P
 import { FileDrop, Notice, ScoreGauge, SeverityBadge, Steps, Tabs } from "@/components/ModuleKit";
 import { fileToBase64, todayIso } from "@/lib/files";
 import { EMPTY_REPO_FACTS, evaluateRepo, repoRiskScore, type RepoFacts } from "@contracts/repo-engine";
+import { CASE_ANCHORS, OFFICIAL_COMMENTARY, SECONDARY_SOURCES } from "@contracts/repo";
 
 const DOC_TYPE_LABELS: Record<string, string> = {
-  contract: "Retail installment contract", notice_611: "Notice of intent / §9-611", notice_613: "Disposition notice / §9-613", notice_616: "Deficiency explanation / §9-616",
+  contract: "Retail installment contract", notice_611: "Notice of intent / §9-611", notice_613: "Disposition notice / §9-613 or §9-614", notice_616: "Deficiency explanation / §9-616",
   default_notice: "Default / right-to-cure notice", notice_of_sale: "Notice of sale", ucc1: "UCC-1 financing statement", prospectus_424b5: "424B5 prospectus",
   report_10k: "10-K annual report", report_8k: "8-K current report", sales_servicing_agreement: "Sale & Servicing Agreement", pacer_case: "PACER case file",
   dmv_title: "DMV title record", repo_work_order: "Repo agency work order", other: "Other",
@@ -44,7 +46,39 @@ export default function RepoPage() {
         <h2><Car />{k.vehicle}</h2><p className="case-caption">{k.creditorName}{k.repoAgencyName ? ` · ${k.repoAgencyName}` : ""} · {k.state}</p>
         <dl><div><dt>Repossessed</dt><dd>{k.repossessionDate ?? "—"}</dd></div><div><dt>Sale</dt><dd>{k.saleDate ?? "—"}</dd></div></dl>
       </button>)}</div>}
+    <KeyCases />
   </div>;
+}
+
+/** The case-law anchors the screening, drafts and AI rely on. Citations stay flagged until checked. */
+function KeyCases() {
+  return <section className="work-section timeline-section key-cases"><div className="work-section-heading"><h2>Key cases</h2></div>
+    <p className="muted-copy">Upload each full opinion to the case before relying on it. Text in [brackets] still needs checking against PACER, Westlaw or Lexis.</p>
+    <ul>{CASE_ANCHORS.map((c) => <li key={c.id}>
+      <strong><em>{c.name}</em></strong>
+      <small className="statute">{c.citation}</small>
+      <p>{c.holding}</p>
+      <small>Supports {c.supports.join(", ")} · {c.statutes.join("; ")}</small>
+    </li>)}</ul>
+    <h3>Official commentary</h3>
+    <ul>{OFFICIAL_COMMENTARY.map((c) => <li key={c.id}>
+      <strong>{c.name}</strong>
+      <small className="statute">{c.citation}</small>
+      <blockquote>{c.text}</blockquote>
+      <p>{c.summary}</p>
+      <small>Supports {c.supports.join(", ")} · {c.statutes.join("; ")}</small>
+    </li>)}</ul>
+    <h3>Secondary sources</h3>
+    <p className="muted-copy">Persuasive only. Do not cite these as authority.</p>
+    <ul>{SECONDARY_SOURCES.map((c) => <li key={c.id}>
+      <strong><em>{c.name}</em></strong>
+      <small className="statute">{c.citation}</small>
+      <blockquote>{c.quote}</blockquote>
+      <p>{c.summary}</p>
+      <p className="muted-copy">{c.caveat}</p>
+      <small>Supports {c.supports.join(", ")} · {c.statutes.join("; ")}</small>
+    </li>)}</ul>
+  </section>;
 }
 
 function NewCaseForm({ onCreated }: { onCreated: (id: number) => void }) {
@@ -95,6 +129,7 @@ function CaseWorkspace({ id, onBack }: { id: number; onBack: () => void }) {
     {tab === "screen" && <Screening caseId={id} initial={d.facts} hasDocs={d.documents.length > 0} saved={d.violations} onNotice={setNotice} onSaved={refresh} />}
     {tab === "exhibits" && <Exhibits caseId={id} docs={d.documents} missing={d.missing} onNotice={setNotice} onChanged={refresh} />}
     {tab === "drafts" && <Drafts caseId={id} drafts={d.drafts} onNotice={setNotice} onChanged={refresh} />}
+    <KeyCases />
     <section className="work-section timeline-section"><div className="work-section-heading"><h2>Activity</h2></div>
       <ol className="timeline">{d.events.map((e) => <li key={e.id}><time>{new Date(e.createdAt).toLocaleString()}</time><p>{e.message}</p></li>)}</ol></section>
   </div>;
@@ -118,6 +153,10 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
   return <div className="facts-body inline">
     <form onSubmit={(e) => { e.preventDefault(); save.mutate({ caseId, facts }); }}>
       {hasDocs && <div className="form-actions start"><button type="button" className="outline-button" onClick={() => suggest.mutate({ caseId })} disabled={suggest.isPending}><Sparkles />{suggest.isPending ? "Reading exhibits…" : "Pre-fill from my documents"}</button></div>}
+      <fieldset><legend>The contract</legend><div className="field-grid">
+        <TriSelect label="Was the vehicle bought mainly for personal, family or household use? (See the primary-use box on the contract.)" value={facts.personalUse} onChange={(v) => set("personalUse", v)} />
+        <TriSelect label="Does the contract's assignment clause limit how the creditor may pledge or repledge your contract (for example, only to secure no more than you owe)?" value={facts.assignmentClauseLimitsRepledge} onChange={(v) => set("assignmentClauseLimitsRepledge", v)} />
+      </div></fieldset>
       <fieldset><legend>Dates</legend><div className="field-grid">
         <label>State<select value={facts.state} onChange={(e) => set("state", e.target.value as "FL" | "CA")}><option value="FL">Florida</option><option value="CA">California</option></select></label>
         {date("repossessionDate", "Repossession date")}{date("saleDate", "Sale / disposition date")}{date("noticeDate", "Date on the sale notice")}
@@ -131,6 +170,10 @@ function Screening({ caseId, initial, hasDocs, saved, onNotice, onSaved }: { cas
       <fieldset><legend>Ownership & securitization</legend><div className="field-grid">
         {text("securedPartyOfRecord", "Secured party of record (title / UCC-1)")}{text("dmvLienholder", "Lienholder on DMV title")}
         {text("trustName", "Securitization trust (from SEC filings)")}{date("receivableSoldToTrustDate", "Date receivable sold to trust")}
+        <TriSelect label="Does the Sale & Servicing Agreement say the servicer is listed on the title only as agent of the trust? (e.g., SSA §4.06, 8-K Ex. 4.3)" value={facts.servicerTitledAsTrustAgent} onChange={(v) => set("servicerTitledAsTrustAgent", v)} />
+        <TriSelect label="Was the trust's pool pledged to back notes that outside investment banks (the underwriters in the 424(b)(5)) paid for? (424(b)(5) Underwriting section / 8-K Ex. 4.2)" value={facts.poolPledgedForNotes} onChange={(v) => set("poolPledgedForNotes", v)} />
+        <TriSelect label="If your contract is in no public trust: was it transferred to a special-purpose entity and pledged to bank-sponsored conduits or other lenders under a private securitization facility? (Answer Yes only if the creditor's response, a transfer schedule or discovery confirms it; the 10-K alone is not enough)" value={facts.contractPledgedToPrivateConduit} onChange={(v) => set("contractPledgedToPrivateConduit", v)} />
+        <TriSelect label="Does the payment ledger show any credit to your account from the money paid on the sale or pledge (by the investment banks or conduit lenders)?" value={facts.repledgeProceedsCredited} onChange={(v) => set("repledgeProceedsCredited", v)} />
       </div></fieldset>
       <fieldset><legend>The repossession</legend><div className="check-grid">
         {([["objectedAtScene", "I objected at the scene"], ["enteredClosedGarageOrGate", "They entered a closed garage or gate"], ["threatsOrConfrontation", "There were threats or a confrontation"], ["policeAssistedWithoutCourtOrder", "Police helped without a court order"]] as const).map(([key, label]) =>

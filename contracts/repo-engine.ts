@@ -2,7 +2,7 @@
  * repo-engine.ts — deterministic repossession screening (FL + CA).
  *
  * Turns the client's answers (and facts read from uploaded notices) into
- * REPO-001…008 screening indicators. Indicators are *issues to investigate*,
+ * REPO-001…009 screening indicators. Indicators are *issues to investigate*,
  * worded conservatively: e.g. a receivable sold into a securitization trust is
  * commonly still serviced — and lawfully repossessed — by the original lender
  * acting for the trust, so REPO-001/008 flag a question for the SEC/Article 9
@@ -17,6 +17,8 @@ const tri = z.enum(["yes", "no", "unknown"]);
 
 export const RepoFactsSchema = z.object({
   state: z.enum(["FL", "CA"]),
+  /** Vehicle bought primarily for personal, family or household use (the contract's "primary use" box). Decides §9-614 vs §9-613. */
+  personalUse: tri.default("unknown"),
   repossessionDate: isoDate,
   saleDate: isoDate,
   noticeOfSaleReceived: tri,
@@ -27,6 +29,16 @@ export const RepoFactsSchema = z.object({
   securedPartyOfRecord: z.string().max(255).nullable(),
   receivableSoldToTrustDate: isoDate,
   trustName: z.string().max(255).nullable(),
+  /** The contract's assignment clause limits how the creditor may pledge or repledge the contract (e.g., only to secure no more than the buyer owes). */
+  assignmentClauseLimitsRepledge: tri.default("unknown"),
+  /** The Sale & Servicing Agreement says the servicer is listed as secured party on the title only as agent of the trust (e.g., Toyota 2022-D SSA §4.06). */
+  servicerTitledAsTrustAgent: tri.default("unknown"),
+  /** The trust's pool was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for (8-K Ex. 4.2; 424(b)(5)). */
+  poolPledgedForNotes: tri.default("unknown"),
+  /** The contract was transferred to a special-purpose entity and pledged to bank-sponsored asset-backed conduits or other lenders under a private securitization facility (the creditor's response to a §9-210 request, a receivables transfer schedule, or discovery). The creditor's 10-K describing such a facility is not enough by itself. */
+  contractPledgedToPrivateConduit: tri.default("unknown"),
+  /** The payment ledger shows a credit or remittance to this account of the money paid on the sale or pledge (by the investment banks or the conduit lenders). */
+  repledgeProceedsCredited: tri.default("unknown"),
   dmvLienholder: z.string().max(255).nullable(),
   breachOfPeace: z.object({
     objectedAtScene: z.boolean(),
@@ -45,6 +57,7 @@ export type RepoFacts = z.infer<typeof RepoFactsSchema>;
 
 export const EMPTY_REPO_FACTS: RepoFacts = {
   state: "FL",
+  personalUse: "unknown",
   repossessionDate: null,
   saleDate: null,
   noticeOfSaleReceived: "unknown",
@@ -55,6 +68,11 @@ export const EMPTY_REPO_FACTS: RepoFacts = {
   securedPartyOfRecord: null,
   receivableSoldToTrustDate: null,
   trustName: null,
+  assignmentClauseLimitsRepledge: "unknown",
+  servicerTitledAsTrustAgent: "unknown",
+  poolPledgedForNotes: "unknown",
+  contractPledgedToPrivateConduit: "unknown",
+  repledgeProceedsCredited: "unknown",
   dmvLienholder: null,
   breachOfPeace: { objectedAtScene: false, enteredClosedGarageOrGate: false, threatsOrConfrontation: false, policeAssistedWithoutCourtOrder: false },
   repoAgentMisrepresentation: false,
@@ -74,6 +92,26 @@ export type RepoHit = {
   annotation: string;
 };
 
+/**
+ * Statute for REPO-002 (secured party not identified on the disposition notice). A consumer-goods transaction
+ * (personal, family or household use) is governed by §9-614, which incorporates the §9-613(1) contents; any other
+ * transaction by §9-613 alone. With the purpose unknown, both are cited.
+ */
+export function noticeContentStatute(facts: Pick<RepoFacts, "state" | "personalUse">): string {
+  const fl = facts.state === "FL";
+  if (facts.personalUse === "yes") {
+    return fl
+      ? "UCC 9-614(1)(A) (consumer goods; incorporates 9-613(1)(A)); Fla. Stat. §679.614 (incorporating §679.613); Branch v. Credit Union of Texas (M.D. Fla.)"
+      : "UCC 9-614(1)(A) (consumer goods; incorporates 9-613(1)(A)); Cal. Com. Code §9614 (incorporating §9613); Branch v. Credit Union of Texas (M.D. Fla.)";
+  }
+  if (facts.personalUse === "no") {
+    return fl
+      ? "UCC 9-613(1)(A) (non-consumer goods); Fla. Stat. §679.613; Branch v. Credit Union of Texas (M.D. Fla.)"
+      : "UCC 9-613(1)(A) (non-consumer goods); Cal. Com. Code §9613; Branch v. Credit Union of Texas (M.D. Fla.)";
+  }
+  return REPO_RULES.find((rule) => rule.id === "REPO-002")!.statute;
+}
+
 const norm = (value: string | null) => (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** California's Notice of Intent must precede disposition by at least 15 days (Cal. Civ. Code §2983.2). */
@@ -83,9 +121,10 @@ export const SAFE_HARBOR_DAYS = 10;
 
 export function evaluateRepo(facts: RepoFacts): RepoHit[] {
   const hits: RepoHit[] = [];
-  const fire = (id: RepoHit["ruleId"], severity: Severity, excerpt: string, statuteExtra?: string) => {
+  const fire = (id: RepoHit["ruleId"], severity: Severity, excerpt: string, statuteExtra?: string, statuteBase?: string) => {
     const rule = REPO_RULES.find((item) => item.id === id)!;
-    hits.push({ ruleId: id, title: rule.title, statute: statuteExtra ? `${rule.statute}; ${statuteExtra}` : rule.statute, severity, excerpt, annotation: rule.annotation });
+    const base = statuteBase ?? rule.statute;
+    hits.push({ ruleId: id, title: rule.title, statute: statuteExtra ? `${base}; ${statuteExtra}` : base, severity, excerpt, annotation: rule.annotation });
   };
   const sold = facts.receivableSoldToTrustDate;
   const sender = norm(facts.noticeSenderName);
@@ -94,10 +133,27 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
   if (sold && facts.repossessionDate && daysBetween(sold, facts.repossessionDate) > 0) {
     fire("REPO-001", "major", `Receivable appears to have been sold${facts.trustName ? ` to ${facts.trustName}` : " to a trust"} on ${sold}, before the ${facts.repossessionDate} repossession. Verify in the Sale & Servicing Agreement whether the repossessing entity held authority (servicers often act for the trust).`);
   }
-  if (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record)) {
-    fire("REPO-002", "major", sender && record && sender !== record
+  const titledAgentSentNotice = facts.servicerTitledAsTrustAgent === "yes" && facts.noticeIdentifiesSecuredParty !== "yes" && !!sender && !!record && sender === record;
+  if (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record) || titledAgentSentNotice) {
+    const purposeNote = facts.personalUse === "unknown"
+      ? " Confirm the contract's primary-use box: personal, family or household use means §9-614 governs the notice; otherwise §9-613."
+      : "";
+    const trustLabel = facts.trustName ? ` (${facts.trustName})` : "";
+    const soldNote = facts.receivableSoldToTrustDate || facts.trustName
+      ? ` Once the contract was sold${facts.receivableSoldToTrustDate ? ` on ${facts.receivableSoldToTrustDate}` : ""}, the seller kept no legal or equitable interest in it (§9-318(a)), so a notice from the original creditor or servicer alone did not name the secured party.`
+      : "";
+    const titleAgentNote = facts.servicerTitledAsTrustAgent === "yes"
+      ? ` The Sale & Servicing Agreement lists the servicer as secured party on the title only "as agent of the Issuer" (e.g., Toyota 2022-D SSA §4.06), so the trust${trustLabel} is the secured party the notice had to name.`
+      : facts.servicerTitledAsTrustAgent === "unknown" && (facts.receivableSoldToTrustDate || facts.trustName)
+      ? ` Check the Sale & Servicing Agreement's title-agent clause (e.g., Toyota 2022-D SSA §4.06): if the servicer is listed on the title only "as agent of the Issuer," the trust${trustLabel} is the secured party the notice had to name.`
+      : "";
+    fire("REPO-002", "major", (sender && record && sender !== record
       ? `Notice sent by "${facts.noticeSenderName}" but the secured party of record is "${facts.securedPartyOfRecord}".`
-      : "The disposition notice does not identify the secured party.");
+      : titledAgentSentNotice
+      ? `Notice sent by "${facts.noticeSenderName}", which is on the title only as the trust's agent.`
+      : "The disposition notice does not identify the secured party.") + soldNote + titleAgentNote + purposeNote,
+      titleAgentNote && facts.personalUse !== "unknown" ? "UCC 9-318(a); Sale & Servicing Agreement title-agent clause (e.g., Toyota 2022-D SSA §4.06)" : undefined,
+      noticeContentStatute(facts));
   }
   const noticeGap = facts.noticeDate && facts.saleDate ? daysBetween(facts.noticeDate, facts.saleDate) : null;
   if (facts.noticeOfSaleReceived === "no") {
@@ -134,6 +190,34 @@ export function evaluateRepo(facts: RepoFacts): RepoHit[] {
   if (sold && (facts.noticeIdentifiesSecuredParty === "no" || (sender && record && sender !== record))) {
     fire("REPO-008", "major", "SEC filings indicate the receivable was securitized, yet the notices did not disclose the trust as secured party. Confirm against the 424B5, 10-K, 8-K, and UCC-1.");
   }
+  const publicPledge = facts.poolPledgedForNotes === "yes";
+  const conduitPledge = facts.contractPledgedToPrivateConduit === "yes";
+  if ((publicPledge || conduitPledge) && facts.repledgeProceedsCredited !== "yes") {
+    const pool = facts.trustName ? `${facts.trustName}'s pool` : "The trust's pool";
+    const ledger = facts.repledgeProceedsCredited === "no"
+      ? "the payment ledger shows no credit or remittance of that money"
+      : "no credit or remittance of that money has been confirmed on the payment ledger";
+    const clause = facts.assignmentClauseLimitsRepledge === "yes"
+      ? publicPledge
+        ? " Your contract's assignment clause limits how the creditor may pledge it, yet the pool was pledged to secure all of the trust's notes: compare the clause with the indenture's Granting Clause."
+        : " Your contract's assignment clause limits how the creditor may pledge it, yet the receivables were pledged to secure the special-purpose entity's borrowings from the conduits: compare the clause with the facility's security agreement."
+      : facts.assignmentClauseLimitsRepledge === "no"
+      ? " Your contract's assignment clause sets no limit on pledging it. A secondary source (ArentFox Schiff, \"Avoiding Collateral Damage: Taking the (Re)Pledge,\" Jan. 5, 2024) reads the §9-207 Comments as leaving any cap to the agreement, so the pledge may secure more than you owe, which is why the right to redeem and the damages claim below matter."
+      : " Check your contract's assignment clause: a secondary source (ArentFox Schiff, \"Avoiding Collateral Damage: Taking the (Re)Pledge,\" Jan. 5, 2024) reads the §9-207 Comments as leaving to the agreement whether the creditor may pledge it to secure more than you owe.";
+    const pledgeLine = publicPledge && conduitPledge
+      ? `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for, and the contract was also transferred to a special-purpose entity and pledged to bank-sponsored asset-backed conduits under a private securitization facility`
+      : publicPledge
+      ? `${pool}, including this receivable, was pledged to back notes that outside investment banks (the 424(b)(5) underwriters) paid for`
+      : "Your contract was transferred to a special-purpose entity and pledged to bank-sponsored asset-backed conduits or other lenders under a private securitization facility";
+    const holder = publicPledge ? "the indenture trustee holds the pool" : "the conduit lenders hold the pledge";
+    const from = publicPledge ? "the trustee" : "the conduit lenders";
+    const proof = [
+      ...(publicPledge ? ["the 424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement, the purchase-price clause of the Receivables Purchase Agreement, the ABS-EE balance at cutoff"] : []),
+      ...(conduitPledge ? ["the creditor's 10-K description of the conduit facility, the receivables transfer agreement and the schedule listing this contract, the loan and security agreement and the collateral agent, the advance rate and purchase price paid for the pool, any release of this contract from the facility"] : []),
+      "the contract's assignment clause, and the full ledger",
+    ].join(", ");
+    fire("REPO-009", "major", `${pledgeLine}, and ${ledger}.${clause} If this receivable's share had been applied under §9-207(c)(2), the balance may have been reduced or satisfied before the repossession (no default, so no present right to possession). The repledge also did not cut off the right to redeem: under §9-623 and Official Comment 5 to §9-207 you keep that right against the original creditor on payment of all obligations secured, even though ${holder}, and if the original creditor cannot get the vehicle back from ${from} and return it, it may be liable to you for conversion or damages. Prove it with ${proof}.`);
+  }
   return hits;
 }
 
@@ -150,8 +234,17 @@ export function missingEvidence(facts: RepoFacts, uploadedDocTypes: string[]): s
   if (facts.deficiencyDemanded === "yes" && !has("notice_616")) out.push("Deficiency explanation (§9-616) — request it in writing");
   if (!has("ucc1") && !has("dmv_title")) out.push("Title / UCC-1 showing the lienholder of record");
   if (!has("prospectus_424b5")) out.push("424B5 prospectus for the auto-receivables trust (SEC EDGAR)");
-  if (!has("sales_servicing_agreement")) out.push("Sale & Servicing Agreement (424B5 exhibit or 8-K)");
+  if (!has("sales_servicing_agreement")) out.push("Sale & Servicing Agreement (424B5 exhibit or 8-K), including the title-agent clause on whose behalf the servicer is listed on the title (REPO-002)");
   if (!has("repo_work_order")) out.push("Repossession agency work order and assignment");
+  if (facts.poolPledgedForNotes === "yes") {
+    out.push("424(b)(5) Underwriting and Use of Proceeds sections, the underwriting agreement (8-K exhibit), the Receivables Purchase Agreement purchase-price clause, and the contract's assignment / repledge clause (REPO-009)");
+  }
+  if (facts.contractPledgedToPrivateConduit === "yes") {
+    out.push("Private conduit facility documents: the receivables transfer agreement and the schedule listing this contract, the loan and security agreement and the collateral agent, the advance rate and purchase price, and any release of this contract from the facility (REPO-009)");
+  }
+  if ((facts.poolPledgedForNotes === "yes" || facts.contractPledgedToPrivateConduit === "yes") && facts.repledgeProceedsCredited !== "yes") {
+    out.push("Complete payment ledger showing every credit posted to the account (REPO-009)");
+  }
   if (!facts.repossessionDate) out.push("Exact date and time of the repossession");
   return out;
 }
